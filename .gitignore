@@ -1,0 +1,25 @@
+# Godot 4
+.godot/
+*.translation
+export_presets.cfg
+
+# Build output
+builds/
+*.exe
+*.pck
+*.wasm
+*.zip
+
+*.psd
+*.afdesign
+*.afphoto
+*.clip
+*.aseprite
+*.blend
+*.blend1
+*.flp
+*.als
+
+# OS
+.DS_Store
+Thumbs.db
