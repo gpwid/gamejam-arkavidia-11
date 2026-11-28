@@ -1,0 +1,37 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/drop_zone_widget.gd" id="1_script"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_zone"]
+content_margin_left = 10.0
+content_margin_top = 8.0
+content_margin_right = 10.0
+content_margin_bottom = 8.0
+bg_color = Color(0.0823529, 0.14902, 0.113725, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.219608, 0.788235, 0.462745, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+shadow_color = Color(0.03, 0.02, 0.05, 0.9)
+shadow_size = 0
+shadow_offset = Vector2(4, 4)
+
+[node name="DropZone" type="PanelContainer"]
+custom_minimum_size = Vector2(220, 84)
+mouse_filter = 0
+theme_override_styles/panel = SubResource("StyleBoxFlat_zone")
+script = ExtResource("1_script")
+
+[node name="ZoneLabel" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "ZONA DROP"
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 3
