@@ -15,7 +15,12 @@ const MAIN_SCENE_PATH := "res://scenes/main.tscn"
 @onready var _credit_popup: ColorRect = %CreditPopup
 @onready var _close_credit_btn: DialogButton = %CloseCreditBtn
 @onready var _settings_popup: ColorRect = %SettingsPopup
-@onready var _volume_slider: HSlider = %VolumeSlider
+@onready var _master_volume_slider: HSlider = %MasterVolumeSlider
+@onready var _master_vol_value: Label = %MasterVolValue
+@onready var _music_volume_slider: HSlider = %MusicVolumeSlider
+@onready var _music_vol_value: Label = %MusicVolValue
+@onready var _sfx_volume_slider: HSlider = %SfxVolumeSlider
+@onready var _sfx_vol_value: Label = %SfxVolValue
 @onready var _fullscreen_check: CheckButton = %FullscreenCheck
 @onready var _close_settings_btn: DialogButton = %CloseSettingsBtn
 @onready var _quit_dialog: ColorRect = %QuitDialog
@@ -79,13 +84,23 @@ func _refresh_continue_state() -> void:
 
 
 func _sync_settings_ui() -> void:
-	var bus := AudioServer.get_bus_index("Master")
-	if bus >= 0:
-		_volume_slider.value = db_to_linear(AudioServer.get_bus_volume_db(bus))
-	var mode := DisplayServer.window_get_mode()
-	_fullscreen_check.button_pressed = (mode == DisplayServer.WINDOW_MODE_FULLSCREEN or mode == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN)
+	var settings := _get_settings()
+	if settings != null:
+		_set_volume_control(_master_volume_slider, _master_vol_value, settings.get_bus_volume_percent(settings.KEY_MASTER))
+		_set_volume_control(_music_volume_slider, _music_vol_value, settings.get_bus_volume_percent(settings.KEY_MUSIC))
+		_set_volume_control(_sfx_volume_slider, _sfx_vol_value, settings.get_bus_volume_percent(settings.KEY_SFX))
+		_fullscreen_check.set_pressed_no_signal(settings.fullscreen_mode)
 	if OS.has_feature("web"):
 		_btn_quit.visible = false
+
+
+func _set_volume_control(slider: HSlider, value_lbl: Label, percent: float) -> void:
+	slider.set_value_no_signal(percent)
+	value_lbl.text = "%d%%" % int(round(percent))
+
+
+func _get_settings() -> Node:
+	return get_node_or_null("/root/GameSettings")
 
 
 func _connect_signals() -> void:
@@ -93,12 +108,14 @@ func _connect_signals() -> void:
 	_btn_new_game.pressed.connect(_on_new_game_pressed)
 	_btn_credit.pressed.connect(func() -> void: _credit_popup.visible = true)
 	_close_credit_btn.pressed.connect(func() -> void: _credit_popup.visible = false)
-	_btn_settings.pressed.connect(func() -> void: _settings_popup.visible = true)
-	_close_settings_btn.pressed.connect(func() -> void: _settings_popup.visible = false)
+	_btn_settings.pressed.connect(_on_open_settings)
+	_close_settings_btn.pressed.connect(_on_save_and_close_settings)
 	_btn_quit.pressed.connect(func() -> void: _quit_dialog.visible = true)
 	_quit_yes_btn.pressed.connect(_on_quit_confirmed)
 	_quit_no_btn.pressed.connect(func() -> void: _quit_dialog.visible = false)
-	_volume_slider.value_changed.connect(_on_volume_changed)
+	_master_volume_slider.value_changed.connect(_on_volume_slider_changed.bind("master_volume", _master_vol_value))
+	_music_volume_slider.value_changed.connect(_on_volume_slider_changed.bind("music_volume", _music_vol_value))
+	_sfx_volume_slider.value_changed.connect(_on_volume_slider_changed.bind("sfx_volume", _sfx_vol_value))
 	_fullscreen_check.toggled.connect(_on_fullscreen_toggled)
 
 	for btn: TextureButton in [_btn_continue, _btn_new_game, _btn_credit, _btn_quit, _btn_settings]:
@@ -211,17 +228,30 @@ func _on_new_game_pressed() -> void:
 	get_tree().change_scene_to_file(MAIN_SCENE_PATH)
 
 
-func _on_volume_changed(val: float) -> void:
-	var bus := AudioServer.get_bus_index("Master")
-	if bus >= 0:
-		AudioServer.set_bus_volume_db(bus, linear_to_db(maxf(val, 0.0001)))
-		AudioServer.set_bus_mute(bus, val <= 0.001)
+func _on_open_settings() -> void:
+	_sync_settings_ui()
+	_settings_popup.visible = true
+
+
+func _on_save_and_close_settings() -> void:
+	var settings := _get_settings()
+	if settings != null:
+		settings.save_settings()
+	_settings_popup.visible = false
+
+
+func _on_volume_slider_changed(val: float, key: String, value_lbl: Label) -> void:
+	var settings := _get_settings()
+	if settings != null:
+		settings.set_bus_volume_percent(key, val)
+	if value_lbl != null:
+		value_lbl.text = "%d%%" % int(round(val))
 
 
 func _on_fullscreen_toggled(enabled: bool) -> void:
-	DisplayServer.window_set_mode(
-		DisplayServer.WINDOW_MODE_FULLSCREEN if enabled else DisplayServer.WINDOW_MODE_WINDOWED
-	)
+	var settings := _get_settings()
+	if settings != null:
+		settings.set_fullscreen(enabled)
 
 
 func _on_quit_confirmed() -> void:
