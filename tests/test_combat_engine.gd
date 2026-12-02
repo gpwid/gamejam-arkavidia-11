@@ -169,6 +169,20 @@ func _test_prototype_scene_and_shop() -> void:
 
 func _test_start_menu_and_save() -> void:
 	RunState.clear_save()
+	var gs := root.get_node_or_null("GameSettings")
+	_check(gs != null, "GameSettings autoload exists")
+	gs.config_path = "user://test_settings.cfg"
+	if FileAccess.file_exists(gs.config_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(gs.config_path))
+	gs.load_and_apply()
+
+	var m_idx := AudioServer.get_bus_index("Master")
+	var mu_idx := AudioServer.get_bus_index("Music")
+	var sf_idx := AudioServer.get_bus_index("SFX")
+	_check(m_idx == 0 and mu_idx > 0 and sf_idx > 0, "Audio buses Master, Music, and SFX exist")
+	_check(AudioServer.get_bus_send(mu_idx) == &"Master", "Music bus routes to Master")
+	_check(AudioServer.get_bus_send(sf_idx) == &"Master", "SFX bus routes to Master")
+
 	var packed := load("res://scenes/start_menu.tscn") as PackedScene
 	_check(packed != null, "start_menu.tscn loads as PackedScene")
 	var menu = packed.instantiate()
@@ -181,13 +195,15 @@ func _test_start_menu_and_save() -> void:
 	_check(menu._btn_quit.texture_click_mask != null, "Quit button has alpha BitMap click mask")
 	_check(menu._btn_settings.texture_click_mask != null, "Settings button has alpha BitMap click mask")
 	_check(menu._quit_dialog.visible == false, "QuitDialog starts hidden")
-	_check(menu._bgm_player is AudioStreamPlayer, "StartMenu uses AudioStreamPlayer for global BGM")
+	_check(menu._bgm_player is AudioStreamPlayer and menu._bgm_player.bus == &"Music", "BgmPlayer routes to Music bus")
 	_check(menu._bgm_player.stream != null, "BGM stream is assigned on BgmPlayer")
 	_check(menu._bgm_player.stream is AudioStreamOggVorbis and menu._bgm_player.stream.loop == true, "BGM OGG stream has loop enabled")
 	_check(menu._bgm_player.volume_db <= -5.0, "BGM volume_db adjusted below 0 dB (%s)" % str(menu._bgm_player.volume_db))
 	_check(menu._bgm_player.playing == true, "BGM automatically plays when Main Menu is shown")
 	menu._btn_settings.pressed.emit()
+	_check(menu._settings_popup.visible == true, "Settings button opens SettingsPopup")
 	menu._close_settings_btn.pressed.emit()
+	_check(menu._settings_popup.visible == false, "Save & Close closes SettingsPopup")
 	menu._start_menu_bgm()
 	_check(menu._bgm_player.playing == true, "BGM continues cleanly across UI popups and repeated _start_menu_bgm calls")
 	menu._stop_menu_bgm()
@@ -221,23 +237,70 @@ func _test_start_menu_and_save() -> void:
 	_check(rs_loaded.ring_slots[0] != null and rs_loaded.ring_slots[0]["id"] == "coal", "Save restores equipped ring")
 	RunState.clear_save()
 
-	# Verify full scene transition lifecycle: StartMenu -> Main -> StartMenu
+	# Verify full scene transition lifecycle, Audio Bus routing, Settings UI, and Persistence
 	change_scene_to_file("res://scenes/start_menu.tscn")
 	await process_frame
 	await process_frame
 	var s1 := current_scene
 	_check(s1 != null and s1.name == "StartMenu", "SceneTree loaded StartMenu")
 	_check(s1._bgm_player.playing == true, "BGM playing after scene load of StartMenu")
-	_check(s1._hover_sfx_player is AudioStreamPlayer and s1._hover_sfx_player.stream == null, "HoverSFXPlayer exists with empty default stream")
-	_check(s1._click_sfx_player is AudioStreamPlayer and s1._click_sfx_player.stream == null, "ClickSFXPlayer exists with empty default stream")
+	_check(s1._hover_sfx_player is AudioStreamPlayer and s1._hover_sfx_player.bus == &"SFX", "HoverSFXPlayer routes to SFX bus")
+	_check(s1._click_sfx_player is AudioStreamPlayer and s1._click_sfx_player.bus == &"SFX", "ClickSFXPlayer routes to SFX bus")
 	_check(s1._hover_sfx_player.volume_db < s1._click_sfx_player.volume_db, "Hover SFX volume is quieter than Click SFX volume")
+
 	# Empty streams must work without error on hover/click
+	var orig_hover_stream: AudioStream = s1._hover_sfx_player.stream
+	var orig_click_stream: AudioStream = s1._click_sfx_player.stream
+	s1._hover_sfx_player.stream = null
+	s1._click_sfx_player.stream = null
 	s1._btn_settings.mouse_entered.emit()
 	s1._btn_settings.pressed.emit()
 	s1._close_settings_btn.pressed.emit()
 	await process_frame
+	s1._hover_sfx_player.stream = orig_hover_stream
+	s1._click_sfx_player.stream = orig_click_stream
 
-	# In-memory AudioStreamGenerator verifies hover/disabled/exit/click without temp audio files
+	# Verify real-time sliders, 0% mute, 100% == 0 dB, linear-to-dB conversion, and persistence
+	s1._btn_settings.pressed.emit()
+	_check(is_equal_approx(s1._master_volume_slider.value, 100.0) and s1._master_vol_value.text == "100%", "Master slider defaults to 100%")
+	_check(is_equal_approx(AudioServer.get_bus_volume_db(m_idx), 0.0), "100% Master volume equals 0 dB")
+
+	s1._music_volume_slider.value = 0.0
+	_check(AudioServer.is_bus_mute(mu_idx) == true, "Music 0% mutes Music bus")
+	_check(AudioServer.is_bus_mute(sf_idx) == false and AudioServer.is_bus_mute(m_idx) == false, "Music 0% does not mute SFX or Master")
+
+	s1._sfx_volume_slider.value = 0.0
+	_check(AudioServer.is_bus_mute(sf_idx) == true, "SFX 0% mutes SFX bus")
+
+	s1._master_volume_slider.value = 0.0
+	_check(AudioServer.is_bus_mute(m_idx) == true, "Master 0% mutes Master bus")
+
+	s1._master_volume_slider.value = 80.0
+	s1._music_volume_slider.value = 50.0
+	s1._sfx_volume_slider.value = 60.0
+	s1._fullscreen_check.button_pressed = true
+	_check(AudioServer.is_bus_mute(m_idx) == false and absf(AudioServer.get_bus_volume_db(mu_idx) - linear_to_db(0.5)) < 0.05, "50% Music uses linear_to_db(0.5)")
+	_check(s1._music_vol_value.text == "50%" and s1._sfx_vol_value.text == "60%" and s1._master_vol_value.text == "80%", "Percentage labels update live")
+	s1._close_settings_btn.pressed.emit()
+	await process_frame
+
+	# Reopen SettingsPopup and verify sliders do not reset to default
+	s1._btn_settings.pressed.emit()
+	_check(is_equal_approx(s1._master_volume_slider.value, 80.0) and is_equal_approx(s1._music_volume_slider.value, 50.0) and is_equal_approx(s1._sfx_volume_slider.value, 60.0), "Reopening Settings preserves slider values")
+	_check(s1._fullscreen_check.button_pressed == true, "Reopening Settings preserves Fullscreen toggle")
+	s1._close_settings_btn.pressed.emit()
+	await process_frame
+
+	# Simulate cold restart reload from ConfigFile
+	gs.volumes = {"master_volume": 100.0, "music_volume": 100.0, "sfx_volume": 100.0}
+	gs.fullscreen_mode = false
+	gs.load_and_apply()
+	_check(is_equal_approx(gs.get_bus_volume_percent("master_volume"), 80.0), "Saved Master volume reloads from ConfigFile")
+	_check(is_equal_approx(gs.get_bus_volume_percent("music_volume"), 50.0), "Saved Music volume reloads from ConfigFile")
+	_check(is_equal_approx(gs.get_bus_volume_percent("sfx_volume"), 60.0), "Saved SFX volume reloads from ConfigFile")
+	_check(gs.fullscreen_mode == true, "Saved Fullscreen mode reloads from ConfigFile")
+
+	# Verify hover/disabled/exit/click SFX behavior
 	var gen_hover := AudioStreamGenerator.new()
 	var gen_click := AudioStreamGenerator.new()
 	s1._hover_sfx_player.stream = gen_hover
@@ -254,7 +317,7 @@ func _test_start_menu_and_save() -> void:
 	s1._click_sfx_player.stop()
 	await process_frame
 	s1._close_settings_btn.pressed.emit()
-	_check(s1._click_sfx_player.playing == true, "Closing popup Back/Close button plays Click SFX")
+	_check(s1._click_sfx_player.playing == true, "Closing popup Save & Close button plays Click SFX")
 	s1._hover_sfx_player.stop()
 	s1._click_sfx_player.stop()
 	s1._hover_sfx_player.stream = null
@@ -267,14 +330,20 @@ func _test_start_menu_and_save() -> void:
 	var s_main := current_scene
 	_check(s_main != null and s_main.name == "MainPrototype", "Transitioned to MainPrototype gameplay scene")
 	_check(s_main.find_child("BgmPlayer", true, false) == null, "No menu BgmPlayer active in gameplay scene")
+	_check(absf(AudioServer.get_bus_volume_db(mu_idx) - linear_to_db(0.5)) < 0.05, "Audio Bus settings persist across scene change")
 	s_main._menu_btn.pressed.emit()
 	await process_frame
 	await process_frame
 	var s2 := current_scene
 	_check(s2 != null and s2.name == "StartMenu", "Returned to StartMenu from gameplay")
 	_check(s2._bgm_player.playing == true, "BGM plays again after returning to StartMenu")
+	_check(is_equal_approx(s2._music_volume_slider.value, 50.0), "StartMenu sliders retain saved settings after returning from gameplay")
 	s2._stop_menu_bgm()
 	s2.queue_free()
 	await process_frame
 	await process_frame
+	if FileAccess.file_exists(gs.config_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(gs.config_path))
+	gs.config_path = gs.DEFAULT_SETTINGS_PATH
+	gs.load_and_apply()
 	RunState.clear_save()
