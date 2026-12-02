@@ -3,6 +3,7 @@ extends Control
 ## Playable 720p greybox controller for BARE HANDS (UI nodes live in scenes/main.tscn).
 
 const SHOP_ITEM_SCENE := preload("res://scenes/ui/shop_item.tscn")
+const START_MENU_SCENE_PATH := "res://scenes/start_menu.tscn"
 
 var run_state: RunState = RunState.new()
 var combat: CombatEngine = null
@@ -19,6 +20,7 @@ var _last_enemy_id: String = ""
 @onready var _coins_lbl: Label = %CoinsLabel
 @onready var _triangle_badge: Label = %TriangleBadge
 @onready var _restart_btn: Button = %RestartBtn
+@onready var _menu_btn: Button = %MenuBtn
 
 @onready var _battle_panel: VBoxContainer = %BattlePanel
 @onready var _enemy_portrait_btn: Button = %EnemyPortraitBtn
@@ -77,11 +79,21 @@ func _ready() -> void:
 	rng.randomize()
 	_connect_signals()
 	_apply_initial_styles()
+	if RunState.pending_load_from_save:
+		RunState.pending_load_from_save = false
+		var loaded := run_state.load_from_disk()
+		if loaded["ok"]:
+			if loaded["in_shop"]:
+				_open_shop()
+			else:
+				_start_next_battle()
+			return
 	_start_new_run()
 
 
 func _connect_signals() -> void:
 	_restart_btn.pressed.connect(_start_new_run)
+	_menu_btn.pressed.connect(_on_menu_pressed)
 	_enemy_portrait_btn.pressed.connect(_on_poke_enemy)
 	_bell_btn.pressed.connect(_on_bell_pressed)
 	_magician_btn.pressed.connect(_on_magician_flip_pressed)
@@ -102,6 +114,7 @@ func _connect_signals() -> void:
 
 func _apply_initial_styles() -> void:
 	UiTheme.apply_button_style(_restart_btn, UiTheme.COL_SURFACE_ALT, Color("5a516b"))
+	UiTheme.apply_button_style(_menu_btn, UiTheme.COL_SURFACE_ALT, Color("5a516b"))
 	UiTheme.apply_button_style(_enemy_portrait_btn, UiTheme.COL_SURFACE_ALT, UiTheme.COL_CRIMSON)
 	UiTheme.apply_button_style(_bell_btn, Color("5c202a"), UiTheme.COL_GOLD)
 	UiTheme.apply_button_style(_magician_btn, Color("2e2048"), UiTheme.COL_PURPLE)
@@ -171,6 +184,7 @@ func _start_next_battle() -> void:
 	if combat.battle_over and not combat.player_won_battle:
 		_show_game_over()
 		return
+	run_state.save_to_disk(false)
 	_refresh_all()
 
 
@@ -333,6 +347,7 @@ func _open_shop() -> void:
 	_gesture_row.visible = false
 	_shop_log_lbl.text = "Menang Bos! Seret barang ke Keranjang atau atur ulang posisi cincin di jarimu."
 	_roll_shop_offers()
+	run_state.save_to_disk(true)
 	_refresh_all()
 
 
@@ -507,6 +522,7 @@ func _show_victory_screen() -> void:
 
 
 func _show_game_over() -> void:
+	RunState.clear_save()
 	var enemy_name := combat.enemy_def.display_name if combat != null else "Musuh"
 	_end_card.add_theme_stylebox_override("panel", UiTheme.make_card(UiTheme.COL_SURFACE, UiTheme.COL_CRIMSON, 3, 8))
 	_end_title_lbl.text = "GAME OVER"
@@ -522,6 +538,12 @@ func _on_enter_endless() -> void:
 	_end_overlay.visible = false
 	run_state.endless_mode = true
 	_open_shop()
+
+
+func _on_menu_pressed() -> void:
+	if not _end_overlay.visible:
+		run_state.save_to_disk(in_shop)
+	get_tree().change_scene_to_file(START_MENU_SCENE_PATH)
 
 
 func _refresh_all() -> void:

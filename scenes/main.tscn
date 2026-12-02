@@ -3,6 +3,7 @@
 [ext_resource type="Script" uid="uid://b11py8omjyu10" path="res://scripts/ui/main_prototype.gd" id="1_main"]
 [ext_resource type="PackedScene" path="res://scenes/ui/ring_slot.tscn" id="2_ring_slot"]
 [ext_resource type="PackedScene" path="res://scenes/ui/drop_zone.tscn" id="3_drop_zone"]
+[ext_resource type="PackedScene" path="res://scenes/effects/crt_vhs_overlay.tscn" id="4_crt"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_header"]
 content_margin_left = 10.0
@@ -281,6 +282,12 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_override_styles/normal = SubResource("StyleBoxFlat_btn_alt")
 text = "Restart Run"
+
+[node name="MenuBtn" type="Button" parent="Margin/RootVBox/HeaderPanel/HeaderRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_styles/normal = SubResource("StyleBoxFlat_btn_alt")
+text = "Menu"
 
 [node name="BattlePanel" type="VBoxContainer" parent="Margin/RootVBox" unique_id=1203806112]
 unique_name_in_owner = true
@@ -791,3 +798,5 @@ layer = 100
 unique_name_in_owner = true
 color = Color(0.95, 0.95, 1, 0.85)
 polygon = PackedVector2Array(0, -6, 6, 0, 0, 6, -6, 0)
+
+[node name="CrtVhsOverlay" parent="." instance=ExtResource("4_crt")]

@@ -1,0 +1,403 @@
+[gd_scene load_steps=23 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/start_menu.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/ui/bg_menu.png" id="2_bg"]
+[ext_resource type="Texture2D" path="res://assets/ui/spiral_ring.png" id="3_spiral"]
+[ext_resource type="Texture2D" path="res://assets/ui/btn_continue_normal.png" id="4_cont_norm"]
+[ext_resource type="Texture2D" path="res://assets/ui/btn_continue_hover.png" id="5_cont_hov"]
+[ext_resource type="Texture2D" path="res://assets/ui/btn_continue_disabled.png" id="6_cont_dis"]
+[ext_resource type="Texture2D" path="res://assets/ui/btn_newgame_normal.png" id="7_new_norm"]
+[ext_resource type="Texture2D" path="res://assets/ui/btn_newgame_hover.png" id="8_new_hov"]
+[ext_resource type="Texture2D" path="res://assets/ui/btn_credit_normal.png" id="9_cred_norm"]
+[ext_resource type="Texture2D" path="res://assets/ui/btn_credit_hover.png" id="10_cred_hov"]
+[ext_resource type="Texture2D" path="res://assets/ui/btn_opt_left_normal.png" id="11_quit_norm"]
+[ext_resource type="Texture2D" path="res://assets/ui/btn_opt_left_hover.png" id="12_quit_hov"]
+[ext_resource type="Texture2D" path="res://assets/ui/btn_opt_right_normal.png" id="13_set_norm"]
+[ext_resource type="Texture2D" path="res://assets/ui/btn_opt_right_hover.png" id="14_set_hov"]
+[ext_resource type="Texture2D" path="res://assets/ui/char_portrait.png" id="15_char"]
+[ext_resource type="Texture2D" path="res://assets/ui/logo_bare_hands.png" id="16_logo"]
+[ext_resource type="PackedScene" path="res://scenes/effects/crt_vhs_overlay.tscn" id="17_crt"]
+[ext_resource type="PackedScene" path="res://scenes/ui/dialog_button.tscn" id="18_dialog_btn"]
+[ext_resource type="FontFile" path="res://assets/fonts/DelaGothicOne-Regular.ttf" id="19_font_title"]
+[ext_resource type="FontFile" path="res://assets/fonts/DaysOne-Regular.ttf" id="20_font_body"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_dialog_body"]
+bg_color = Color(0.878431, 0.878431, 0.878431, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0, 0, 0, 1)
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+shadow_color = Color(0, 0, 0, 0.55)
+shadow_size = 0
+shadow_offset = Vector2(6, 6)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_dialog_header"]
+content_margin_left = 18.0
+content_margin_top = 6.0
+content_margin_right = 18.0
+content_margin_bottom = 8.0
+bg_color = Color(0, 0, 0, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+
+[node name="StartMenu" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_script")
+
+[node name="BgMenu" type="TextureRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("2_bg")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="SpiralRing" type="TextureRect" parent="."]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 588.0
+offset_top = -44.0
+offset_right = 1399.0
+offset_bottom = 877.0
+pivot_offset = Vector2(405.5, 460.5)
+mouse_filter = 2
+texture = ExtResource("3_spiral")
+
+[node name="BtnContinue" type="TextureButton" parent="."]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 94.0
+offset_top = 228.0
+offset_right = 625.0
+offset_bottom = 397.0
+pivot_offset = Vector2(265.5, 84.5)
+texture_normal = ExtResource("4_cont_norm")
+texture_hover = ExtResource("5_cont_hov")
+texture_disabled = ExtResource("6_cont_dis")
+ignore_texture_size = true
+stretch_mode = 3
+
+[node name="BtnNewGame" type="TextureButton" parent="."]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 70.0
+offset_top = 387.0
+offset_right = 616.0
+offset_bottom = 546.0
+pivot_offset = Vector2(273, 79.5)
+texture_normal = ExtResource("7_new_norm")
+texture_hover = ExtResource("8_new_hov")
+ignore_texture_size = true
+stretch_mode = 3
+
+[node name="BtnCredit" type="TextureButton" parent="."]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 146.0
+offset_top = 452.0
+offset_right = 623.0
+offset_bottom = 676.0
+pivot_offset = Vector2(238.5, 112)
+texture_normal = ExtResource("9_cred_norm")
+texture_hover = ExtResource("10_cred_hov")
+ignore_texture_size = true
+stretch_mode = 3
+
+[node name="BtnQuit" type="TextureButton" parent="."]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 333.0
+offset_top = 561.0
+offset_right = 516.0
+offset_bottom = 721.0
+pivot_offset = Vector2(91.5, 80)
+texture_normal = ExtResource("11_quit_norm")
+texture_hover = ExtResource("12_quit_hov")
+ignore_texture_size = true
+stretch_mode = 3
+
+[node name="BtnSettings" type="TextureButton" parent="."]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 501.0
+offset_top = 497.0
+offset_right = 641.0
+offset_bottom = 644.0
+pivot_offset = Vector2(70, 73.5)
+texture_normal = ExtResource("13_set_norm")
+texture_hover = ExtResource("14_set_hov")
+ignore_texture_size = true
+stretch_mode = 3
+
+[node name="CharPortrait" type="TextureRect" parent="."]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 586.0
+offset_right = 1408.0
+offset_bottom = 827.0
+mouse_filter = 2
+texture = ExtResource("15_char")
+
+[node name="LogoBareHands" type="TextureRect" parent="."]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 144.0
+offset_top = 15.0
+offset_right = 610.0
+offset_bottom = 302.0
+pivot_offset = Vector2(233, 143.5)
+mouse_filter = 2
+texture = ExtResource("16_logo")
+
+[node name="CreditPopup" type="ColorRect" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.72)
+
+[node name="Center" type="CenterContainer" parent="CreditPopup"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Card" type="PanelContainer" parent="CreditPopup/Center"]
+custom_minimum_size = Vector2(490, 270)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_dialog_body")
+
+[node name="VBox" type="VBoxContainer" parent="CreditPopup/Center/Card"]
+layout_mode = 2
+theme_override_constants/separation = 0
+
+[node name="HeaderBar" type="PanelContainer" parent="CreditPopup/Center/Card/VBox"]
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_dialog_header")
+
+[node name="Title" type="Label" parent="CreditPopup/Center/Card/VBox/HeaderBar"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_fonts/font = ExtResource("19_font_title")
+theme_override_font_sizes/font_size = 18
+text = "Credits"
+vertical_alignment = 1
+
+[node name="BodyMargin" type="MarginContainer" parent="CreditPopup/Center/Card/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 18
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 20
+
+[node name="BodyVBox" type="VBoxContainer" parent="CreditPopup/Center/Card/VBox/BodyMargin"]
+layout_mode = 2
+theme_override_constants/separation = 16
+alignment = 1
+
+[node name="Body" type="Label" parent="CreditPopup/Center/Card/VBox/BodyMargin/BodyVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_fonts/font = ExtResource("20_font_body")
+theme_override_font_sizes/font_size = 14
+text = "BARE HANDS — Gamevidia Arkavidia 11.0
+Tema: BACK to BASICS
+
+100% Bebas Generative AI.
+Seluruh aset visual, UI, audio, dan kode dibuat oleh tim."
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="CloseCreditBtn" parent="CreditPopup/Center/Card/VBox/BodyMargin/BodyVBox" instance=ExtResource("18_dialog_btn")]
+unique_name_in_owner = true
+layout_mode = 2
+label_text = "Close"
+
+[node name="SettingsPopup" type="ColorRect" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.72)
+
+[node name="Center" type="CenterContainer" parent="SettingsPopup"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Card" type="PanelContainer" parent="SettingsPopup/Center"]
+custom_minimum_size = Vector2(460, 240)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_dialog_body")
+
+[node name="VBox" type="VBoxContainer" parent="SettingsPopup/Center/Card"]
+layout_mode = 2
+theme_override_constants/separation = 0
+
+[node name="HeaderBar" type="PanelContainer" parent="SettingsPopup/Center/Card/VBox"]
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_dialog_header")
+
+[node name="Title" type="Label" parent="SettingsPopup/Center/Card/VBox/HeaderBar"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_fonts/font = ExtResource("19_font_title")
+theme_override_font_sizes/font_size = 18
+text = "Settings"
+vertical_alignment = 1
+
+[node name="BodyMargin" type="MarginContainer" parent="SettingsPopup/Center/Card/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 18
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 20
+
+[node name="BodyVBox" type="VBoxContainer" parent="SettingsPopup/Center/Card/VBox/BodyMargin"]
+layout_mode = 2
+theme_override_constants/separation = 14
+alignment = 1
+
+[node name="VolRow" type="HBoxContainer" parent="SettingsPopup/Center/Card/VBox/BodyMargin/BodyVBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="VolLabel" type="Label" parent="SettingsPopup/Center/Card/VBox/BodyMargin/BodyVBox/VolRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_fonts/font = ExtResource("20_font_body")
+theme_override_font_sizes/font_size = 14
+text = "Master Volume"
+
+[node name="VolumeSlider" type="HSlider" parent="SettingsPopup/Center/Card/VBox/BodyMargin/BodyVBox/VolRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+max_value = 1.0
+step = 0.05
+value = 1.0
+
+[node name="FullscreenCheck" type="CheckButton" parent="SettingsPopup/Center/Card/VBox/BodyMargin/BodyVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_colors/font_focus_color = Color(0, 0, 0, 1)
+theme_override_colors/font_pressed_color = Color(0, 0, 0, 1)
+theme_override_colors/font_hover_color = Color(0, 0, 0, 1)
+theme_override_fonts/font = ExtResource("20_font_body")
+theme_override_font_sizes/font_size = 14
+text = "Fullscreen Mode"
+
+[node name="CloseSettingsBtn" parent="SettingsPopup/Center/Card/VBox/BodyMargin/BodyVBox" instance=ExtResource("18_dialog_btn")]
+unique_name_in_owner = true
+layout_mode = 2
+label_text = "Save & Close"
+
+[node name="QuitDialog" type="ColorRect" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.72)
+
+[node name="Center" type="CenterContainer" parent="QuitDialog"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Card" type="PanelContainer" parent="QuitDialog/Center"]
+custom_minimum_size = Vector2(430, 215)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_dialog_body")
+
+[node name="VBox" type="VBoxContainer" parent="QuitDialog/Center/Card"]
+layout_mode = 2
+theme_override_constants/separation = 0
+
+[node name="HeaderBar" type="PanelContainer" parent="QuitDialog/Center/Card/VBox"]
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_dialog_header")
+
+[node name="Title" type="Label" parent="QuitDialog/Center/Card/VBox/HeaderBar"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_fonts/font = ExtResource("19_font_title")
+theme_override_font_sizes/font_size = 18
+text = "Leave Game?"
+vertical_alignment = 1
+
+[node name="BodyMargin" type="MarginContainer" parent="QuitDialog/Center/Card/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 18
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 20
+
+[node name="BodyVBox" type="VBoxContainer" parent="QuitDialog/Center/Card/VBox/BodyMargin"]
+layout_mode = 2
+theme_override_constants/separation = 14
+alignment = 1
+
+[node name="Message" type="Label" parent="QuitDialog/Center/Card/VBox/BodyMargin/BodyVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_fonts/font = ExtResource("20_font_body")
+theme_override_font_sizes/font_size = 16
+text = "Are you sure you want to quit?"
+horizontal_alignment = 1
+
+[node name="Buttons" type="VBoxContainer" parent="QuitDialog/Center/Card/VBox/BodyMargin/BodyVBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+alignment = 1
+
+[node name="QuitYesBtn" parent="QuitDialog/Center/Card/VBox/BodyMargin/BodyVBox/Buttons" instance=ExtResource("18_dialog_btn")]
+unique_name_in_owner = true
+layout_mode = 2
+label_text = "Yes"
+
+[node name="QuitNoBtn" parent="QuitDialog/Center/Card/VBox/BodyMargin/BodyVBox/Buttons" instance=ExtResource("18_dialog_btn")]
+unique_name_in_owner = true
+layout_mode = 2
+label_text = "No"
+
+[node name="CrtVhsOverlay" parent="." instance=ExtResource("17_crt")]

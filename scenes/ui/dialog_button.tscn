@@ -1,0 +1,31 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/dialog_button.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/ui/btn_dialog_normal.png" id="2_norm"]
+[ext_resource type="Texture2D" path="res://assets/ui/btn_dialog_hover.png" id="3_hov"]
+[ext_resource type="FontFile" path="res://assets/fonts/DaysOne-Regular.ttf" id="4_font"]
+
+[node name="DialogButton" type="TextureButton"]
+custom_minimum_size = Vector2(267, 36)
+size_flags_horizontal = 4
+texture_normal = ExtResource("2_norm")
+texture_hover = ExtResource("3_hov")
+ignore_texture_size = true
+stretch_mode = 3
+script = ExtResource("1_script")
+
+[node name="ButtonLabel" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_fonts/font = ExtResource("4_font")
+theme_override_font_sizes/font_size = 15
+text = "Button"
+horizontal_alignment = 1
+vertical_alignment = 1

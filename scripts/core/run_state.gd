@@ -3,6 +3,9 @@ extends RefCounted
 
 ## Persistent player & progression state across a single run.
 
+const SAVE_PATH := "user://save_run.json"
+static var pending_load_from_save: bool = false
+
 var layer: int = 1
 var encounter_index: int = 0 # 0: Normal, 1: Elite, 2: Boss
 var endless_mode: bool = false
@@ -152,3 +155,70 @@ func sell_ring(slot_index: int) -> int:
 func destroy_ring(slot_index: int) -> void:
 	if slot_index >= 0 and slot_index < GameTypes.FINGER_COUNT:
 		ring_slots[slot_index] = null
+
+
+static func has_save() -> bool:
+	return FileAccess.file_exists(SAVE_PATH)
+
+
+static func clear_save() -> void:
+	if FileAccess.file_exists(SAVE_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
+
+
+func save_to_disk(in_shop: bool = false) -> void:
+	var data := {
+		"layer": layer,
+		"encounter_index": encounter_index,
+		"endless_mode": endless_mode,
+		"endless_unlocked": endless_unlocked,
+		"lives": lives,
+		"current_life_hp": current_life_hp,
+		"coins": coins,
+		"glove_id": glove_id,
+		"ring_slots": ring_slots,
+		"gesture_base_damage": {
+			"0": gesture_base_damage[GameTypes.Gesture.ROCK],
+			"1": gesture_base_damage[GameTypes.Gesture.SCISSORS],
+			"2": gesture_base_damage[GameTypes.Gesture.PAPER],
+		},
+		"in_shop": in_shop,
+	}
+	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(data))
+
+
+func load_from_disk() -> Dictionary:
+	if not has_save():
+		return {"ok": false, "in_shop": false}
+	var txt := FileAccess.get_file_as_string(SAVE_PATH)
+	var parsed = JSON.parse_string(txt)
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return {"ok": false, "in_shop": false}
+
+	layer = int(parsed.get("layer", 1))
+	encounter_index = int(parsed.get("encounter_index", 0))
+	endless_mode = bool(parsed.get("endless_mode", false))
+	endless_unlocked = bool(parsed.get("endless_unlocked", false))
+	lives = int(parsed.get("lives", GameTypes.MAX_LIVES))
+	current_life_hp = int(parsed.get("current_life_hp", GameTypes.LIFE_MAX_HP))
+	coins = int(parsed.get("coins", 0))
+	glove_id = str(parsed.get("glove_id", "bare_hands"))
+
+	var saved_rings: Array = parsed.get("ring_slots", [])
+	ring_slots = [null, null, null, null, null]
+	for i in range(mini(saved_rings.size(), GameTypes.FINGER_COUNT)):
+		if typeof(saved_rings[i]) == TYPE_DICTIONARY:
+			ring_slots[i] = {
+				"id": str(saved_rings[i].get("id", "")),
+				"ember_bonus": int(saved_rings[i].get("ember_bonus", 0)),
+			}
+
+	var dmg_dict: Dictionary = parsed.get("gesture_base_damage", {})
+	gesture_base_damage = {
+		GameTypes.Gesture.ROCK: int(dmg_dict.get("0", GameTypes.BASE_GESTURE_DAMAGE)),
+		GameTypes.Gesture.SCISSORS: int(dmg_dict.get("1", GameTypes.BASE_GESTURE_DAMAGE)),
+		GameTypes.Gesture.PAPER: int(dmg_dict.get("2", GameTypes.BASE_GESTURE_DAMAGE)),
+	}
+	return {"ok": true, "in_shop": bool(parsed.get("in_shop", false))}

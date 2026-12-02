@@ -19,6 +19,7 @@ func _run_tests() -> void:
 	_test_iron_glove_draw_and_enrage_venom()
 	_test_gambler_and_mimic_and_stamper()
 	await _test_prototype_scene_and_shop()
+	await _test_start_menu_and_save()
 
 	if _failures > 0:
 		push_error("FAILED %d assertions!" % _failures)
@@ -164,3 +165,46 @@ func _test_prototype_scene_and_shop() -> void:
 	scene._on_reroll_pressed()
 	_check(scene.run_state.coins == coins_after_sell - 3, "Reroll deducts 3 coins")
 	scene.free()
+
+
+func _test_start_menu_and_save() -> void:
+	RunState.clear_save()
+	var packed := load("res://scenes/start_menu.tscn") as PackedScene
+	_check(packed != null, "start_menu.tscn loads as PackedScene")
+	var menu = packed.instantiate()
+	root.add_child(menu)
+	await process_frame
+
+	_check(menu._btn_continue.disabled == true, "Continue disabled when no save exists")
+	_check(menu._btn_new_game.texture_click_mask != null, "New Game button has alpha BitMap click mask")
+	_check(menu._btn_credit.texture_click_mask != null, "Credit button has alpha BitMap click mask")
+	_check(menu._btn_quit.texture_click_mask != null, "Quit button has alpha BitMap click mask")
+	_check(menu._btn_settings.texture_click_mask != null, "Settings button has alpha BitMap click mask")
+	_check(menu._quit_dialog.visible == false, "QuitDialog starts hidden")
+	_check(menu._quit_yes_btn.label_text == "Yes" and menu._quit_yes_btn.texture_click_mask != null, "Quit Yes DialogButton ready with click mask")
+	_check(menu._quit_no_btn.label_text == "No" and menu._quit_no_btn.texture_click_mask != null, "Quit No DialogButton ready with click mask")
+	menu._btn_quit.pressed.emit()
+	_check(menu._quit_dialog.visible == true, "Pressing Quit opens QuitDialog")
+	menu._quit_no_btn.pressed.emit()
+	_check(menu._quit_dialog.visible == false, "Pressing No closes QuitDialog")
+	menu.free()
+
+	var rs := RunState.new()
+	rs.layer = 3
+	rs.coins = 22
+	rs.equip_ring(0, "coal")
+	rs.save_to_disk(true)
+	_check(RunState.has_save(), "Save file created on disk")
+
+	var menu2 = packed.instantiate()
+	root.add_child(menu2)
+	await process_frame
+	_check(menu2._btn_continue.disabled == false, "Continue enabled when save exists")
+	menu2.free()
+
+	var rs_loaded := RunState.new()
+	var load_res := rs_loaded.load_from_disk()
+	_check(load_res["ok"] and load_res["in_shop"], "Save loads shop state")
+	_check(rs_loaded.layer == 3 and rs_loaded.coins == 22, "Save restores layer and coins")
+	_check(rs_loaded.ring_slots[0] != null and rs_loaded.ring_slots[0]["id"] == "coal", "Save restores equipped ring")
+	RunState.clear_save()

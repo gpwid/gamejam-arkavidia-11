@@ -1,0 +1,32 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Shader" path="res://shaders/crt_vhs.gdshader" id="1_shader"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_crt"]
+shader = ExtResource("1_shader")
+shader_parameter/curvature = 0.042
+shader_parameter/bezel_softness = 0.006
+shader_parameter/scanline_count = 270.0
+shader_parameter/scanline_opacity = 0.26
+shader_parameter/grille_strength = 0.14
+shader_parameter/grille_density = 360.0
+shader_parameter/bloom_strength = 0.12
+shader_parameter/chromatic_aberration = 0.0009
+shader_parameter/vhs_chroma_bleed = 0.0007
+shader_parameter/vhs_tracking_strength = 0.0022
+shader_parameter/vhs_noise_opacity = 0.032
+shader_parameter/vignette_strength = 0.2
+shader_parameter/glass_glare = 0.035
+
+[node name="CrtVhsOverlay" type="CanvasLayer"]
+layer = 120
+
+[node name="CrtFilterRect" type="ColorRect" parent="."]
+material = SubResource("ShaderMaterial_crt")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(1, 1, 1, 1)
