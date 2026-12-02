@@ -181,6 +181,17 @@ func _test_start_menu_and_save() -> void:
 	_check(menu._btn_quit.texture_click_mask != null, "Quit button has alpha BitMap click mask")
 	_check(menu._btn_settings.texture_click_mask != null, "Settings button has alpha BitMap click mask")
 	_check(menu._quit_dialog.visible == false, "QuitDialog starts hidden")
+	_check(menu._bgm_player is AudioStreamPlayer, "StartMenu uses AudioStreamPlayer for global BGM")
+	_check(menu._bgm_player.stream != null, "BGM stream is assigned on BgmPlayer")
+	_check(menu._bgm_player.stream is AudioStreamOggVorbis and menu._bgm_player.stream.loop == true, "BGM OGG stream has loop enabled")
+	_check(menu._bgm_player.volume_db <= -5.0, "BGM volume_db adjusted below 0 dB (%s)" % str(menu._bgm_player.volume_db))
+	_check(menu._bgm_player.playing == true, "BGM automatically plays when Main Menu is shown")
+	menu._btn_settings.pressed.emit()
+	menu._close_settings_btn.pressed.emit()
+	menu._start_menu_bgm()
+	_check(menu._bgm_player.playing == true, "BGM continues cleanly across UI popups and repeated _start_menu_bgm calls")
+	menu._stop_menu_bgm()
+	_check(menu._bgm_player.playing == false, "BGM stops when leaving Main Menu")
 	_check(menu._quit_yes_btn.label_text == "Yes" and menu._quit_yes_btn.texture_click_mask != null, "Quit Yes DialogButton ready with click mask")
 	_check(menu._quit_no_btn.label_text == "No" and menu._quit_no_btn.texture_click_mask != null, "Quit No DialogButton ready with click mask")
 	menu._btn_quit.pressed.emit()
@@ -200,6 +211,7 @@ func _test_start_menu_and_save() -> void:
 	root.add_child(menu2)
 	await process_frame
 	_check(menu2._btn_continue.disabled == false, "Continue enabled when save exists")
+	_check(menu2._bgm_player.playing == true, "BGM plays again when returning to Main Menu")
 	menu2.free()
 
 	var rs_loaded := RunState.new()
@@ -207,4 +219,62 @@ func _test_start_menu_and_save() -> void:
 	_check(load_res["ok"] and load_res["in_shop"], "Save loads shop state")
 	_check(rs_loaded.layer == 3 and rs_loaded.coins == 22, "Save restores layer and coins")
 	_check(rs_loaded.ring_slots[0] != null and rs_loaded.ring_slots[0]["id"] == "coal", "Save restores equipped ring")
+	RunState.clear_save()
+
+	# Verify full scene transition lifecycle: StartMenu -> Main -> StartMenu
+	change_scene_to_file("res://scenes/start_menu.tscn")
+	await process_frame
+	await process_frame
+	var s1 := current_scene
+	_check(s1 != null and s1.name == "StartMenu", "SceneTree loaded StartMenu")
+	_check(s1._bgm_player.playing == true, "BGM playing after scene load of StartMenu")
+	_check(s1._hover_sfx_player is AudioStreamPlayer and s1._hover_sfx_player.stream == null, "HoverSFXPlayer exists with empty default stream")
+	_check(s1._click_sfx_player is AudioStreamPlayer and s1._click_sfx_player.stream == null, "ClickSFXPlayer exists with empty default stream")
+	_check(s1._hover_sfx_player.volume_db < s1._click_sfx_player.volume_db, "Hover SFX volume is quieter than Click SFX volume")
+	# Empty streams must work without error on hover/click
+	s1._btn_settings.mouse_entered.emit()
+	s1._btn_settings.pressed.emit()
+	s1._close_settings_btn.pressed.emit()
+	await process_frame
+
+	# In-memory AudioStreamGenerator verifies hover/disabled/exit/click without temp audio files
+	var gen_hover := AudioStreamGenerator.new()
+	var gen_click := AudioStreamGenerator.new()
+	s1._hover_sfx_player.stream = gen_hover
+	s1._click_sfx_player.stream = gen_click
+	s1._btn_continue.mouse_entered.emit()
+	_check(s1._hover_sfx_player.playing == false, "Disabled Continue button does not play Hover SFX")
+	s1._btn_settings.mouse_entered.emit()
+	_check(s1._hover_sfx_player.playing == true and s1._bgm_player.playing == true, "Hovering enabled button plays Hover SFX alongside BGM")
+	s1._hover_sfx_player.stop()
+	s1._btn_settings.mouse_exited.emit()
+	_check(s1._hover_sfx_player.playing == false, "Exiting button does not play Hover SFX")
+	s1._btn_settings.pressed.emit()
+	_check(s1._click_sfx_player.playing == true and s1._bgm_player.playing == true, "Pressing button plays Click SFX alongside BGM")
+	s1._click_sfx_player.stop()
+	await process_frame
+	s1._close_settings_btn.pressed.emit()
+	_check(s1._click_sfx_player.playing == true, "Closing popup Back/Close button plays Click SFX")
+	s1._hover_sfx_player.stop()
+	s1._click_sfx_player.stop()
+	s1._hover_sfx_player.stream = null
+	s1._click_sfx_player.stream = null
+	await process_frame
+
+	s1._btn_new_game.pressed.emit()
+	await process_frame
+	await process_frame
+	var s_main := current_scene
+	_check(s_main != null and s_main.name == "MainPrototype", "Transitioned to MainPrototype gameplay scene")
+	_check(s_main.find_child("BgmPlayer", true, false) == null, "No menu BgmPlayer active in gameplay scene")
+	s_main._menu_btn.pressed.emit()
+	await process_frame
+	await process_frame
+	var s2 := current_scene
+	_check(s2 != null and s2.name == "StartMenu", "Returned to StartMenu from gameplay")
+	_check(s2._bgm_player.playing == true, "BGM plays again after returning to StartMenu")
+	s2._stop_menu_bgm()
+	s2.queue_free()
+	await process_frame
+	await process_frame
 	RunState.clear_save()
