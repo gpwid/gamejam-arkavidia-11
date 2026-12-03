@@ -298,7 +298,7 @@ func _start_next_battle() -> void:
 	_dial_sub_lbl.visible = false
 	_triangle_visuals.modulate.a = 1.0
 	_card_turn.texture = TEX_TURN_PLAYER
-	_enemy_quip_lbl.text = combat.enemy_def.quips.get("intro", "...")
+	_enemy_quip_lbl.text = _pick_quip("intro", "...")
 	_reset_avatar_feedback(_player_portrait_frame, _player_portrait)
 	_reset_avatar_feedback(_enemy_portrait_frame, _enemy_portrait_btn)
 	_set_enemy_portrait_state("neutral")
@@ -379,8 +379,7 @@ func _on_poke_enemy() -> void:
 	_set_enemy_portrait_state("hurt")
 	_enemy_fx_icon.texture = TEX_FX_EXCLAIM
 	_enemy_fx_icon.visible = true
-	var poke_quip: String = combat.enemy_def.quips.get("poke", "Jangan sentuh!")
-	_enemy_quip_lbl.text = poke_quip
+	_enemy_quip_lbl.text = _pick_quip("poke", "Jangan sentuh!")
 
 
 func _on_magician_flip_pressed() -> void:
@@ -522,6 +521,7 @@ func _apply_turn_visuals(
 	ring_cnt: int,
 	hurt_flash: bool
 ) -> void:
+	var quip_text := ""
 	match outcome:
 		GameTypes.Outcome.WIN:
 			_set_enemy_portrait_state("hurt")
@@ -529,19 +529,22 @@ func _apply_turn_visuals(
 			_enemy_fx_icon.texture = TEX_FX_GLOOM
 			_enemy_fx_icon.visible = true
 			_play_sfx(SFX_CONFIRM, 1.1)
-			if int(rep.get("damage_to_enemy", 0)) > 0:
+			var dmg_e := int(rep.get("damage_to_enemy", 0))
+			if dmg_e > 0:
 				_play_avatar_feedback(_enemy_portrait_frame, _enemy_portrait_btn, AVATAR_RED_FLASH, true)
 			if rep.get("poisoned", false):
 				_play_avatar_feedback(_player_portrait_frame, _player_portrait, AVATAR_RED_FLASH, true)
 			else:
 				_play_avatar_feedback(_player_portrait_frame, _player_portrait, AVATAR_GREEN_FLASH, false)
+			if dmg_e > 0 and dmg_e <= 12 and combat.enemy_def.quips.has("small_hit"):
+				quip_text = _pick_quip("small_hit", "")
+			else:
+				quip_text = _pick_quip("hurt", "")
 		GameTypes.Outcome.DRAW:
 			_set_enemy_portrait_state("neutral")
 			_set_player_portrait_state("neutral")
 			_enemy_fx_icon.visible = false
-			var draw_quip: String = combat.enemy_def.quips.get("draw", "")
-			if draw_quip != "":
-				_enemy_quip_lbl.text = draw_quip
+			quip_text = _pick_quip("draw", "")
 			if rep.get("poisoned", false):
 				_play_avatar_feedback(_player_portrait_frame, _player_portrait, AVATAR_RED_FLASH, true)
 		GameTypes.Outcome.LOSE:
@@ -553,9 +556,19 @@ func _apply_turn_visuals(
 			_play_avatar_feedback(_enemy_portrait_frame, _enemy_portrait_btn, AVATAR_GREEN_FLASH, false)
 			if int(rep.get("damage_to_player", 0)) > 0 or rep.get("poisoned", false):
 				_play_avatar_feedback(_player_portrait_frame, _player_portrait, AVATAR_RED_FLASH, true)
+			quip_text = _pick_quip("win", "")
 
 	if rep["boss_event"] == "invert":
-		_enemy_quip_lbl.text = combat.enemy_def.quips.get("invert", "Aturan berubah.")
+		quip_text = _pick_quip("invert", "Aturan berubah.")
+	elif rep["boss_event"] == "break_edge":
+		quip_text = _pick_quip("break_edge", "Satu jalur putus!")
+	elif rep.get("bag_refilled", false):
+		var enrage_q := _pick_quip("enrage", "")
+		if enrage_q != "":
+			quip_text = enrage_q
+
+	if quip_text != "":
+		_enemy_quip_lbl.text = quip_text
 
 	_play_dial_impact(main_txt, sub_txt, impact_col, ring_cnt, hurt_flash)
 
@@ -1010,6 +1023,27 @@ func _set_enemy_portrait_state(state: String) -> void:
 	var enemy_id: String = combat.enemy_def.id if combat != null else "gambler"
 	var portraits: Dictionary = ENEMY_PORTRAITS.get(enemy_id, ENEMY_PORTRAITS["gambler"])
 	_enemy_portrait_btn.texture_normal = portraits.get(state, portraits["neutral"])
+
+
+func _pick_quip(key: String, fallback: String = "") -> String:
+	if combat == null:
+		return fallback
+	var entry = combat.enemy_def.quips.get(key, null)
+	if entry is Array:
+		var pool: Array = entry
+		if pool.is_empty():
+			return fallback
+		if pool.size() == 1:
+			return str(pool[0])
+		var prev := _enemy_quip_lbl.text
+		for _try in range(4):
+			var candidate := str(pool[rng.randi_range(0, pool.size() - 1)])
+			if candidate != prev:
+				return candidate
+		return str(pool[0])
+	if entry is String and entry != "":
+		return entry
+	return fallback
 
 
 func _set_player_portrait_state(state: String) -> void:

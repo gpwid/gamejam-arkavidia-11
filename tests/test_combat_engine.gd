@@ -358,6 +358,12 @@ func _test_start_menu_and_save() -> void:
 	p_fx = s_main._last_avatar_fx.get(s_main._player_portrait, {})
 	_check(p_fx.get("color") == s_main.AVATAR_RED_FLASH and p_fx.get("shake") == true, "Player avatar flashes red with shake on damage")
 	_check(e_fx.get("color") == s_main.AVATAR_GREEN_FLASH and e_fx.get("shake") == false, "Enemy avatar flashes green without shake when smug")
+	for eid in ["bruiser", "tailor", "stamper", "mimic", "gambler", "judge"]:
+		var edef := GameCatalog.get_enemy(eid)
+		for qk in ["intro", "poke", "win", "hurt", "draw"]:
+			var qv = edef.quips.get(qk, [])
+			_check(qv is Array and qv.size() >= 3, "Enemy %s has 3+ quips for %s" % [eid, qk])
+	_check(s_main._pick_quip("hurt", "") != "", "_pick_quip returns non-empty hurt quip")
 	s_main._menu_btn.pressed.emit()
 	await process_frame
 	await process_frame
