@@ -331,6 +331,33 @@ func _test_start_menu_and_save() -> void:
 	_check(s_main != null and s_main.name == "MainPrototype", "Transitioned to MainPrototype gameplay scene")
 	_check(s_main.find_child("BgmPlayer", true, false) == null, "No menu BgmPlayer active in gameplay scene")
 	_check(absf(AudioServer.get_bus_volume_db(mu_idx) - linear_to_db(0.5)) < 0.05, "Audio Bus settings persist across scene change")
+	s_main._update_law_triangle(false, [])
+	_check(s_main._broken_edge_icon.visible == false, "LawDial hides BrokenEdgeIcon when triangle is intact")
+	s_main._update_law_triangle(false, [GameTypes.Gesture.ROCK, GameTypes.Gesture.SCISSORS])
+	_check(s_main._broken_edge_icon.visible and is_equal_approx(s_main._broken_edge_icon.rotation, 2.0944), "LawDial aligns BrokenEdgeIcon horizontally for Rock-Scissors")
+	_check(s_main._arrow_rs.material.get_shader_parameter("hide_arrow_leg") == true and s_main._arrow_sp.material.get_shader_parameter("hide_flat_leg") == true, "LawDial masks broken bottom arrow legs in normal mode")
+	s_main._update_law_triangle(true, [GameTypes.Gesture.PAPER, GameTypes.Gesture.ROCK])
+	_check(is_equal_approx(s_main._broken_edge_icon.rotation, 0.0) and s_main._arrow_sp.material.get_shader_parameter("hide_arrow_leg") == true and s_main._arrow_pr.material.get_shader_parameter("hide_flat_leg") == true, "LawDial masks flipped right edge legs when inverted")
+	for eid in ["bruiser", "tailor", "stamper", "mimic", "gambler", "judge"]:
+		var p_map: Dictionary = s_main.ENEMY_PORTRAITS.get(eid, {})
+		_check(p_map.get("neutral") != null and p_map.get("smug") != null and p_map.get("hurt") != null, "All 3 expressions loaded for enemy: %s" % eid)
+	s_main._set_player_portrait_state("shock")
+	_check(s_main._player_portrait.texture == s_main.MC_PORTRAITS["shock"], "PlayerPortrait switches expression to shock")
+	s_main._hp_bar.value = 30.0
+	_check(is_equal_approx(s_main._player_hp_graphic.material.get_shader_parameter("fill_ratio"), 0.5), "Player special HP bar updates shader fill_ratio")
+	s_main._enemy_hp_bar.max_value = 100.0
+	s_main._enemy_hp_bar.value = 25.0
+	_check(is_equal_approx(s_main._enemy_hp_graphic.material.get_shader_parameter("fill_ratio"), 0.25), "Enemy special HP bar updates shader fill_ratio")
+	s_main._apply_turn_visuals({"damage_to_enemy": 25, "damage_to_player": 0, "boss_event": "", "poisoned": false}, GameTypes.Outcome.WIN, "-25", "MENANG!", Color.YELLOW, 0, false)
+	var e_fx: Dictionary = s_main._last_avatar_fx.get(s_main._enemy_portrait_btn, {})
+	var p_fx: Dictionary = s_main._last_avatar_fx.get(s_main._player_portrait, {})
+	_check(e_fx.get("color") == s_main.AVATAR_RED_FLASH and e_fx.get("shake") == true, "Enemy avatar flashes red with shake on damage")
+	_check(p_fx.get("color") == s_main.AVATAR_GREEN_FLASH and p_fx.get("shake") == false, "Player avatar flashes green without shake when smug")
+	s_main._apply_turn_visuals({"damage_to_enemy": 0, "damage_to_player": 20, "boss_event": "", "poisoned": false}, GameTypes.Outcome.LOSE, "-20", "KALAH!", Color.RED, 0, true)
+	e_fx = s_main._last_avatar_fx.get(s_main._enemy_portrait_btn, {})
+	p_fx = s_main._last_avatar_fx.get(s_main._player_portrait, {})
+	_check(p_fx.get("color") == s_main.AVATAR_RED_FLASH and p_fx.get("shake") == true, "Player avatar flashes red with shake on damage")
+	_check(e_fx.get("color") == s_main.AVATAR_GREEN_FLASH and e_fx.get("shake") == false, "Enemy avatar flashes green without shake when smug")
 	s_main._menu_btn.pressed.emit()
 	await process_frame
 	await process_frame

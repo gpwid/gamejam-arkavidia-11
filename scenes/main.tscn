@@ -1,217 +1,180 @@
-[gd_scene format=3 uid="uid://ovoqod4rr38s"]
+[gd_scene load_steps=53 format=3]
 
-[ext_resource type="Script" uid="uid://b11py8omjyu10" path="res://scripts/ui/main_prototype.gd" id="1_main"]
-[ext_resource type="PackedScene" path="res://scenes/ui/ring_slot.tscn" id="2_ring_slot"]
-[ext_resource type="PackedScene" path="res://scenes/ui/drop_zone.tscn" id="3_drop_zone"]
-[ext_resource type="PackedScene" path="res://scenes/effects/crt_vhs_overlay.tscn" id="4_crt"]
+[ext_resource type="Script" path="res://scripts/ui/main_prototype.gd" id="1_main"]
+[ext_resource type="Texture2D" path="res://assets/ui/bg_table.png" id="2_bg"]
+[ext_resource type="Texture2D" path="res://assets/ui/btn_pause_normal.png" id="3_pause_n"]
+[ext_resource type="Texture2D" path="res://assets/ui/btn_pause_hover.png" id="4_pause_h"]
+[ext_resource type="Texture2D" path="res://assets/ui/law_dial_base.png" id="5_dial"]
+[ext_resource type="Texture2D" path="res://assets/ui/icon_paper.png" id="6_ico_p"]
+[ext_resource type="Texture2D" path="res://assets/ui/icon_rock.png" id="7_ico_r"]
+[ext_resource type="Texture2D" path="res://assets/ui/icon_scissor.png" id="8_ico_s"]
+[ext_resource type="Texture2D" path="res://assets/ui/law_arrow.png" id="9_arrow"]
+[ext_resource type="Texture2D" path="res://assets/ui/law_arrow_disconnected.png" id="10_arrow_cut"]
+[ext_resource type="Texture2D" path="res://assets/characters/enemy_hand_paper.png" id="11_eh_p"]
+[ext_resource type="Texture2D" path="res://assets/characters/player_hand_base_scissors.png" id="12_ph_s"]
+[ext_resource type="Texture2D" path="res://assets/characters/player_box.png" id="13_pbox"]
+[ext_resource type="Texture2D" path="res://assets/characters/mc_neutral.png" id="14_pport"]
+[ext_resource type="Texture2D" path="res://assets/ui/icon_heart_full.png" id="15_heart"]
+[ext_resource type="Texture2D" path="res://assets/ui/speech_bubble.png" id="16_bubble"]
+[ext_resource type="Texture2D" path="res://assets/ui/sidebar_panel.png" id="17_sidebar"]
+[ext_resource type="Texture2D" path="res://assets/ui/card_enemy_box.png" id="18_ebox"]
+[ext_resource type="Texture2D" path="res://assets/characters/gambler_neutral.png" id="19_eport"]
+[ext_resource type="Texture2D" path="res://assets/characters/fx_exclaim.png" id="20_fx_exc"]
+[ext_resource type="Texture2D" path="res://assets/ui/card_stage_box_1of3.png" id="21_stage1"]
+[ext_resource type="Texture2D" path="res://assets/ui/card_turn.png" id="22_turn_p"]
+[ext_resource type="Texture2D" path="res://assets/ui/card_coin_box.png" id="23_coinbox"]
+[ext_resource type="FontFile" path="res://assets/fonts/DelaGothicOne-Regular.ttf" id="24_font_title"]
+[ext_resource type="FontFile" path="res://assets/fonts/DaysOne-Regular.ttf" id="25_font_body"]
+[ext_resource type="PackedScene" path="res://scenes/ui/ring_slot.tscn" id="26_ring_slot"]
+[ext_resource type="PackedScene" path="res://scenes/ui/drop_zone.tscn" id="27_drop_zone"]
+[ext_resource type="PackedScene" path="res://scenes/ui/dialog_button.tscn" id="28_dialog_btn"]
+[ext_resource type="PackedScene" path="res://scenes/effects/crt_vhs_overlay.tscn" id="29_crt"]
+[ext_resource type="AudioStream" path="res://assets/audio/bgm/Three Red Hearts Go (No Vocal).ogg" id="30_bgm"]
+[ext_resource type="Texture2D" path="res://assets/characters/shopkeeper_neutral.png" id="31_shopkeeper"]
+[ext_resource type="Shader" path="res://shaders/special_hp_bar.gdshader" id="32_hpbar_shader"]
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_header"]
-content_margin_left = 10.0
-content_margin_top = 8.0
-content_margin_right = 10.0
-content_margin_bottom = 8.0
-bg_color = Color(0.109804, 0.0980392, 0.133333, 1)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.901961, 0.196078, 0.294118, 1)
-corner_radius_top_left = 3
-corner_radius_top_right = 3
-corner_radius_bottom_right = 3
-corner_radius_bottom_left = 3
-shadow_color = Color(0.03, 0.02, 0.05, 0.9)
-shadow_offset = Vector2(3, 3)
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_bar"]
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn_alt"]
-content_margin_left = 10.0
-content_margin_top = 6.0
-content_margin_right = 10.0
-content_margin_bottom = 6.0
-bg_color = Color(0.145098, 0.129412, 0.176471, 1)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.352941, 0.317647, 0.419608, 1)
-corner_radius_top_left = 3
-corner_radius_top_right = 3
-corner_radius_bottom_right = 3
-corner_radius_bottom_left = 3
-shadow_color = Color(0.03, 0.02, 0.05, 0.9)
-shadow_offset = Vector2(3, 3)
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_player_hp"]
+shader = ExtResource("32_hpbar_shader")
+shader_parameter/fill_ratio = 1.0
+shader_parameter/rect_size = Vector2(188, 32)
+shader_parameter/fill_color = Color(0.9, 0.16, 0.22, 1)
+shader_parameter/track_color = Color(0.08, 0.05, 0.11, 1)
+shader_parameter/skew_slope = 0.26
+shader_parameter/pad_x = 9.5
+shader_parameter/pad_y = 5.5
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_portrait"]
-content_margin_left = 10.0
-content_margin_top = 8.0
-content_margin_right = 10.0
-content_margin_bottom = 8.0
-bg_color = Color(0.145098, 0.129412, 0.176471, 1)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.901961, 0.196078, 0.294118, 1)
-corner_radius_top_left = 3
-corner_radius_top_right = 3
-corner_radius_bottom_right = 3
-corner_radius_bottom_left = 3
-shadow_color = Color(0.03, 0.02, 0.05, 0.9)
-shadow_offset = Vector2(4, 4)
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_enemy_hp"]
+shader = ExtResource("32_hpbar_shader")
+shader_parameter/fill_ratio = 1.0
+shader_parameter/rect_size = Vector2(166, 30)
+shader_parameter/fill_color = Color(0.7, 0, 1, 1)
+shader_parameter/track_color = Color(0.08, 0.05, 0.11, 1)
+shader_parameter/skew_slope = 0.26
+shader_parameter/pad_x = 9.5
+shader_parameter/pad_y = 5.5
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bar_bg"]
-bg_color = Color(0.0705882, 0.0627451, 0.0862745, 1)
+bg_color = Color(0.08, 0.06, 0.1, 1)
 border_width_left = 2
 border_width_top = 2
 border_width_right = 2
 border_width_bottom = 2
-border_color = Color(0.227451, 0.203922, 0.278431, 1)
-corner_radius_top_left = 2
-corner_radius_top_right = 2
-corner_radius_bottom_right = 2
-corner_radius_bottom_left = 2
+border_color = Color(0, 0, 0, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bar_purple"]
+bg_color = Color(0.7, 0, 1, 1)
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bar_red"]
-bg_color = Color(0.901961, 0.196078, 0.294118, 1)
-corner_radius_top_left = 1
-corner_radius_top_right = 1
-corner_radius_bottom_right = 1
-corner_radius_bottom_left = 1
+bg_color = Color(0.88, 0.18, 0.25, 1)
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_surface_thin"]
-content_margin_left = 10.0
-content_margin_top = 8.0
-content_margin_right = 10.0
-content_margin_bottom = 8.0
-bg_color = Color(0.109804, 0.0980392, 0.133333, 1)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.294118, 0.262745, 0.360784, 1)
-corner_radius_top_left = 3
-corner_radius_top_right = 3
-corner_radius_bottom_right = 3
-corner_radius_bottom_left = 3
-shadow_color = Color(0.03, 0.02, 0.05, 0.9)
-shadow_offset = Vector2(2, 2)
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_surface_card"]
-content_margin_left = 10.0
-content_margin_top = 8.0
-content_margin_right = 10.0
-content_margin_bottom = 8.0
-bg_color = Color(0.109804, 0.0980392, 0.133333, 1)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.266667, 0.235294, 0.329412, 1)
-corner_radius_top_left = 3
-corner_radius_top_right = 3
-corner_radius_bottom_right = 3
-corner_radius_bottom_left = 3
-shadow_color = Color(0.03, 0.02, 0.05, 0.9)
-shadow_offset = Vector2(4, 4)
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_table"]
-content_margin_left = 14.0
-content_margin_top = 12.0
-content_margin_right = 14.0
-content_margin_bottom = 12.0
-bg_color = Color(0.0862745, 0.0745098, 0.109804, 1)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.219608, 0.192157, 0.278431, 1)
-corner_radius_top_left = 3
-corner_radius_top_right = 3
-corner_radius_bottom_right = 3
-corner_radius_bottom_left = 3
-shadow_color = Color(0.03, 0.02, 0.05, 0.9)
-shadow_offset = Vector2(6, 6)
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_gold_card"]
-content_margin_left = 10.0
-content_margin_top = 8.0
-content_margin_right = 10.0
-content_margin_bottom = 8.0
-bg_color = Color(0.145098, 0.129412, 0.176471, 1)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(1, 0.823529, 0.290196, 1)
-corner_radius_top_left = 3
-corner_radius_top_right = 3
-corner_radius_bottom_right = 3
-corner_radius_bottom_left = 3
-shadow_color = Color(0.03, 0.02, 0.05, 0.9)
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_portrait_frame"]
+bg_color = Color(0.98, 0.98, 0.99, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0, 0, 0, 1)
+shadow_color = Color(0, 0, 0, 1)
+shadow_size = 0
 shadow_offset = Vector2(3, 3)
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_player_hand"]
-content_margin_left = 10.0
-content_margin_top = 8.0
-content_margin_right = 10.0
-content_margin_bottom = 8.0
-bg_color = Color(0.12549, 0.145098, 0.2, 1)
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_dialog_body"]
+bg_color = Color(0.878431, 0.878431, 0.878431, 1)
 border_width_left = 2
 border_width_top = 2
 border_width_right = 2
 border_width_bottom = 2
-border_color = Color(1, 0.823529, 0.290196, 1)
-corner_radius_top_left = 3
-corner_radius_top_right = 3
-corner_radius_bottom_right = 3
-corner_radius_bottom_left = 3
-shadow_color = Color(0.03, 0.02, 0.05, 0.9)
-shadow_offset = Vector2(4, 4)
+border_color = Color(0, 0, 0, 1)
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+shadow_color = Color(0, 0, 0, 0.6)
+shadow_size = 0
+shadow_offset = Vector2(6, 6)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_dialog_header"]
+content_margin_left = 18.0
+content_margin_top = 6.0
+content_margin_right = 18.0
+content_margin_bottom = 8.0
+bg_color = Color(0, 0, 0, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bell"]
-content_margin_left = 10.0
-content_margin_top = 8.0
-content_margin_right = 10.0
-content_margin_bottom = 8.0
-bg_color = Color(0.360784, 0.12549, 0.164706, 1)
+bg_color = Color(0.86, 0.86, 0.88, 1)
 border_width_left = 2
 border_width_top = 2
 border_width_right = 2
 border_width_bottom = 2
-border_color = Color(1, 0.823529, 0.290196, 1)
-corner_radius_top_left = 3
-corner_radius_top_right = 3
-corner_radius_bottom_right = 3
-corner_radius_bottom_left = 3
-shadow_color = Color(0.03, 0.02, 0.05, 0.9)
+border_color = Color(0, 0, 0, 1)
+shadow_color = Color(0, 0, 0, 1)
+shadow_size = 0
 shadow_offset = Vector2(4, 4)
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_sell_zone"]
-content_margin_left = 10.0
-content_margin_top = 8.0
-content_margin_right = 10.0
-content_margin_bottom = 8.0
-bg_color = Color(0.156863, 0.0823529, 0.0980392, 1)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.901961, 0.196078, 0.294118, 1)
-corner_radius_top_left = 3
-corner_radius_top_right = 3
-corner_radius_bottom_right = 3
-corner_radius_bottom_left = 3
-shadow_color = Color(0.03, 0.02, 0.05, 0.9)
-shadow_offset = Vector2(4, 4)
+[sub_resource type="Shader" id="Shader_arrow_mask"]
+code = "shader_type canvas_item;
+uniform bool hide_arrow_leg = false;
+uniform bool hide_flat_leg = false;
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_bar_green"]
-bg_color = Color(0.219608, 0.788235, 0.462745, 1)
-corner_radius_top_left = 1
-corner_radius_top_right = 1
-corner_radius_bottom_right = 1
-corner_radius_bottom_left = 1
+void fragment() {
+	if ((hide_arrow_leg && UV.y < 0.79) || (hide_flat_leg && UV.y >= 0.79 && UV.x > 0.14)) {
+		COLOR.a = 0.0;
+	}
+}"
 
-[node name="MainPrototype" type="Control" unique_id=150177206]
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_arrow_sp"]
+shader = SubResource("Shader_arrow_mask")
+shader_parameter/hide_arrow_leg = false
+shader_parameter/hide_flat_leg = false
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_arrow_pr"]
+shader = SubResource("Shader_arrow_mask")
+shader_parameter/hide_arrow_leg = false
+shader_parameter/hide_flat_leg = false
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_arrow_rs"]
+shader = SubResource("Shader_arrow_mask")
+shader_parameter/hide_arrow_leg = false
+shader_parameter/hide_flat_leg = false
+
+[sub_resource type="Gradient" id="Gradient_ambient_red"]
+offsets = PackedFloat32Array(0, 0.6, 1)
+colors = PackedColorArray(0.95, 0.08, 0.18, 0.48, 0.72, 0.05, 0.14, 0.18, 0.5, 0.02, 0.1, 0)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_ambient_red"]
+gradient = SubResource("Gradient_ambient_red")
+width = 256
+height = 256
+fill = 1
+fill_from = Vector2(0.5, 0.06)
+fill_to = Vector2(0.5, 0.98)
+
+[sub_resource type="Gradient" id="Gradient_ambient_blue"]
+offsets = PackedFloat32Array(0, 0.6, 1)
+colors = PackedColorArray(0.08, 0.45, 1, 0.48, 0.05, 0.25, 0.8, 0.18, 0.02, 0.12, 0.5, 0)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_ambient_blue"]
+gradient = SubResource("Gradient_ambient_blue")
+width = 256
+height = 256
+fill = 1
+fill_from = Vector2(0.5, 0.94)
+fill_to = Vector2(0.5, 0.02)
+
+[sub_resource type="Gradient" id="Gradient_ambient_dark"]
+offsets = PackedFloat32Array(0, 0.55, 1)
+colors = PackedColorArray(0.01, 0.01, 0.03, 0, 0.01, 0.01, 0.03, 0.62, 0.01, 0.01, 0.03, 0.85)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_ambient_dark"]
+gradient = SubResource("Gradient_ambient_dark")
+width = 256
+height = 64
+fill_from = Vector2(0, 0.5)
+fill_to = Vector2(0.45, 0.5)
+
+[node name="MainPrototype" type="Control"]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -220,7 +183,7 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_main")
 
-[node name="BgRect" type="ColorRect" parent="." unique_id=1302681152]
+[node name="BgTable" type="TextureRect" parent="."]
 unique_name_in_owner = true
 layout_mode = 1
 anchors_preset = 15
@@ -228,511 +191,842 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.0705882, 0.0627451, 0.0862745, 1)
+mouse_filter = 2
+texture = ExtResource("2_bg")
+expand_mode = 1
+stretch_mode = 6
 
-[node name="Margin" type="MarginContainer" parent="." unique_id=1927121495]
+[node name="TabletopArea" type="Control" parent="."]
+unique_name_in_owner = true
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/margin_left = 16
-theme_override_constants/margin_top = 12
-theme_override_constants/margin_right = 16
-theme_override_constants/margin_bottom = 12
+mouse_filter = 2
 
-[node name="RootVBox" type="VBoxContainer" parent="Margin" unique_id=34713912]
+[node name="EnemySideAmbient" type="TextureRect" parent="TabletopArea"]
+layout_mode = 0
+offset_right = 992.0
+offset_bottom = 380.0
+mouse_filter = 2
+texture = SubResource("GradientTexture2D_ambient_red")
+expand_mode = 1
+
+[node name="PlayerSideAmbient" type="TextureRect" parent="TabletopArea"]
+layout_mode = 0
+offset_top = 330.0
+offset_right = 992.0
+offset_bottom = 720.0
+mouse_filter = 2
+texture = SubResource("GradientTexture2D_ambient_blue")
+expand_mode = 1
+
+[node name="LawDial" type="Control" parent="TabletopArea"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 360.0
+offset_top = 198.0
+offset_right = 632.0
+offset_bottom = 470.0
+pivot_offset = Vector2(136, 136)
+
+[node name="LawDialBase" type="TextureRect" parent="TabletopArea/LawDial"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("5_dial")
+
+[node name="TriangleVisuals" type="Control" parent="TabletopArea/LawDial"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="ArrowGroup" type="Control" parent="TabletopArea/LawDial/TriangleVisuals"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+pivot_offset = Vector2(136, 136)
+mouse_filter = 2
+
+[node name="ArrowSP" type="TextureRect" parent="TabletopArea/LawDial/TriangleVisuals/ArrowGroup"]
+unique_name_in_owner = true
+modulate = Color(0.45, 0.45, 0.48, 1)
+material = SubResource("ShaderMaterial_arrow_sp")
+layout_mode = 0
+offset_left = 79.0
+offset_top = 110.0
+offset_right = 138.0
+offset_bottom = 174.0
+pivot_offset = Vector2(57, 26.25)
+mouse_filter = 2
+texture = ExtResource("9_arrow")
+
+[node name="ArrowPR" type="TextureRect" parent="TabletopArea/LawDial/TriangleVisuals/ArrowGroup"]
+unique_name_in_owner = true
+modulate = Color(0.45, 0.45, 0.48, 1)
+material = SubResource("ShaderMaterial_arrow_pr")
+layout_mode = 0
+offset_left = 79.0
+offset_top = 110.0
+offset_right = 138.0
+offset_bottom = 174.0
+pivot_offset = Vector2(57, 26.25)
+rotation = 2.0944
+mouse_filter = 2
+texture = ExtResource("9_arrow")
+
+[node name="ArrowRS" type="TextureRect" parent="TabletopArea/LawDial/TriangleVisuals/ArrowGroup"]
+unique_name_in_owner = true
+modulate = Color(0.45, 0.45, 0.48, 1)
+material = SubResource("ShaderMaterial_arrow_rs")
+layout_mode = 0
+offset_left = 79.0
+offset_top = 110.0
+offset_right = 138.0
+offset_bottom = 174.0
+pivot_offset = Vector2(57, 26.25)
+rotation = 4.18879
+mouse_filter = 2
+texture = ExtResource("9_arrow")
+
+[node name="IconTopPaper" type="TextureRect" parent="TabletopArea/LawDial/TriangleVisuals"]
+layout_mode = 0
+offset_left = 124.0
+offset_top = 62.0
+offset_right = 148.0
+offset_bottom = 86.0
+mouse_filter = 2
+texture = ExtResource("6_ico_p")
+stretch_mode = 5
+
+[node name="IconRightRock" type="TextureRect" parent="TabletopArea/LawDial/TriangleVisuals"]
+layout_mode = 0
+offset_left = 177.0
+offset_top = 152.0
+offset_right = 201.0
+offset_bottom = 176.0
+mouse_filter = 2
+texture = ExtResource("7_ico_r")
+stretch_mode = 5
+
+[node name="IconLeftScissors" type="TextureRect" parent="TabletopArea/LawDial/TriangleVisuals"]
+layout_mode = 0
+offset_left = 70.0
+offset_top = 155.0
+offset_right = 94.0
+offset_bottom = 179.0
+mouse_filter = 2
+texture = ExtResource("8_ico_s")
+stretch_mode = 5
+
+[node name="BrokenEdgeIcon" type="TextureRect" parent="TabletopArea/LawDial/TriangleVisuals"]
+unique_name_in_owner = true
+visible = false
+modulate = Color(0.35, 0.35, 0.35, 1)
+layout_mode = 0
+offset_left = 127.0
+offset_top = 77.0
+offset_right = 197.0
+offset_bottom = 165.0
+pivot_offset = Vector2(9, 59)
+mouse_filter = 2
+texture = ExtResource("10_arrow_cut")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="DialFlash" type="Polygon2D" parent="TabletopArea/LawDial"]
+unique_name_in_owner = true
+position = Vector2(136, 136)
+color = Color(1, 0.85, 0.3, 0)
+polygon = PackedVector2Array(0, -98, 69, -69, 98, 0, 69, 69, 0, 98, -69, 69, -98, 0, -69, -69)
+
+[node name="DialResultLabel" type="Label" parent="TabletopArea/LawDial"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 0
+offset_left = 20.0
+offset_top = 74.0
+offset_right = 252.0
+offset_bottom = 166.0
+pivot_offset = Vector2(116, 46)
+theme_override_colors/font_color = Color(1, 0.823529, 0.290196, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 10
+theme_override_constants/shadow_offset_x = 4
+theme_override_constants/shadow_offset_y = 4
+theme_override_fonts/font = ExtResource("24_font_title")
+theme_override_font_sizes/font_size = 46
+text = "-80"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="DialSubLabel" type="Label" parent="TabletopArea/LawDial"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 0
+offset_left = 24.0
+offset_top = 166.0
+offset_right = 248.0
+offset_bottom = 200.0
+pivot_offset = Vector2(112, 17)
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 6
+theme_override_fonts/font = ExtResource("25_font_body")
+theme_override_font_sizes/font_size = 12
+text = "MENANG!"
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 3
+
+[node name="MagicianBtn" type="Button" parent="TabletopArea"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 0
+offset_left = 396.0
+offset_top = 476.0
+offset_right = 596.0
+offset_bottom = 508.0
+theme_override_fonts/font = ExtResource("25_font_body")
+theme_override_font_sizes/font_size = 12
+text = "Putar Segitiga (1x)"
+
+[node name="EnemyHand" type="TextureRect" parent="TabletopArea"]
+unique_name_in_owner = true
+visible = false
+modulate = Color(0.16, 0.85, 0.78, 1)
+layout_mode = 0
+offset_left = 336.0
+offset_top = -300.0
+offset_right = 656.0
+offset_bottom = -20.0
+pivot_offset = Vector2(160, 40)
+mouse_filter = 2
+texture = ExtResource("11_eh_p")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="PlayerHand" type="TextureRect" parent="TabletopArea"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 336.0
+offset_top = 468.0
+offset_right = 656.0
+offset_bottom = 772.0
+rotation = -0.506145
+pivot_offset = Vector2(160, 152)
+mouse_filter = 2
+texture = ExtResource("12_ph_s")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="BtnPause" type="TextureButton" parent="."]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 26.0
+offset_top = 20.0
+offset_right = 67.0
+offset_bottom = 56.0
+texture_normal = ExtResource("3_pause_n")
+texture_hover = ExtResource("4_pause_h")
+ignore_texture_size = true
+stretch_mode = 3
+
+[node name="RingsRow" type="HBoxContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+z_index = 20
+layout_mode = 0
+offset_left = 160.0
+offset_top = 46.0
+offset_right = 1120.0
+offset_bottom = 148.0
+theme_override_constants/separation = 12
+alignment = 1
+
+[node name="RingSlot0" parent="RingsRow" instance=ExtResource("26_ring_slot")]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(60, 88)
 layout_mode = 2
-theme_override_constants/separation = 10
 
-[node name="HeaderPanel" type="PanelContainer" parent="Margin/RootVBox" unique_id=572125502]
+[node name="RingSlot1" parent="RingsRow" instance=ExtResource("26_ring_slot")]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(60, 88)
+layout_mode = 2
+slot_index = 1
+
+[node name="RingSlot2" parent="RingsRow" instance=ExtResource("26_ring_slot")]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(60, 88)
+layout_mode = 2
+slot_index = 2
+
+[node name="RingSlot3" parent="RingsRow" instance=ExtResource("26_ring_slot")]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(60, 88)
+layout_mode = 2
+slot_index = 3
+
+[node name="RingSlot4" parent="RingsRow" instance=ExtResource("26_ring_slot")]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(128, 96)
+layout_mode = 2
+slot_index = 4
+
+[node name="PlayerBox" type="Control" parent="."]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 48.0
+offset_top = 528.0
+offset_right = 356.0
+offset_bottom = 660.0
+
+[node name="PlayerBoxBg" type="TextureRect" parent="PlayerBox"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("13_pbox")
+
+[node name="PortraitFrame" type="PanelContainer" parent="PlayerBox"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 18.0
+offset_top = 14.0
+offset_right = 108.0
+offset_bottom = 104.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_portrait_frame")
+
+[node name="PlayerPortrait" type="TextureRect" parent="PlayerBox/PortraitFrame"]
+unique_name_in_owner = true
+texture_filter = 4
+clip_contents = true
+layout_mode = 2
+mouse_filter = 2
+texture = ExtResource("14_pport")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="PlayerTitleLabel" type="Label" parent="PlayerBox"]
+layout_mode = 0
+offset_left = 118.0
+offset_top = 12.0
+offset_right = 290.0
+offset_bottom = 38.0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 1)
+theme_override_constants/shadow_offset_x = 2
+theme_override_constants/shadow_offset_y = 2
+theme_override_fonts/font = ExtResource("24_font_title")
+theme_override_font_sizes/font_size = 18
+text = "You"
+
+[node name="PlayerHpBar" type="ProgressBar" parent="PlayerBox"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 118.0
+offset_top = 41.0
+offset_right = 290.0
+offset_bottom = 63.0
+theme_override_styles/background = SubResource("StyleBoxEmpty_bar")
+theme_override_styles/fill = SubResource("StyleBoxEmpty_bar")
+max_value = 60.0
+value = 60.0
+show_percentage = false
+
+[node name="PlayerHpGraphic" type="ColorRect" parent="PlayerBox/PlayerHpBar"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -8.0
+offset_top = -5.0
+offset_right = 8.0
+offset_bottom = 5.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+material = SubResource("ShaderMaterial_player_hp")
+
+[node name="PlayerHpLabel" type="Label" parent="PlayerBox/PlayerHpBar"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 3
+theme_override_fonts/font = ExtResource("25_font_body")
+theme_override_font_sizes/font_size = 12
+text = "60 / 60"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="HeartsRow" type="HBoxContainer" parent="PlayerBox"]
+layout_mode = 0
+offset_left = 118.0
+offset_top = 72.0
+offset_right = 240.0
+offset_bottom = 106.0
+theme_override_constants/separation = 6
+
+[node name="Heart0" type="TextureRect" parent="PlayerBox/HeartsRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
+texture = ExtResource("15_heart")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Heart1" type="TextureRect" parent="PlayerBox/HeartsRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
+texture = ExtResource("15_heart")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Heart2" type="TextureRect" parent="PlayerBox/HeartsRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
+texture = ExtResource("15_heart")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="SpeechBubble" type="Control" parent="."]
+unique_name_in_owner = true
+z_index = 10
+layout_mode = 0
+offset_left = 761.0
+offset_top = 31.0
+offset_right = 985.0
+offset_bottom = 106.0
+mouse_filter = 2
+
+[node name="BubbleBg" type="TextureRect" parent="SpeechBubble"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("16_bubble")
+
+[node name="EnemyQuipLabel" type="Label" parent="SpeechBubble"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 14.0
+offset_top = 10.0
+offset_right = -24.0
+offset_bottom = -12.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_fonts/font = ExtResource("25_font_body")
+theme_override_font_sizes/font_size = 12
+text = "Berani nebak isi tanganku?"
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 3
+
+[node name="SidebarAmbientShadow" type="TextureRect" parent="."]
+layout_mode = 0
+offset_left = 840.0
+offset_right = 1280.0
+offset_bottom = 720.0
+mouse_filter = 2
+texture = SubResource("GradientTexture2D_ambient_dark")
+expand_mode = 1
+
+[node name="Sidebar" type="Control" parent="."]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 944.0
+offset_top = 7.0
+offset_right = 1280.0
+offset_bottom = 703.0
+
+[node name="SidebarPanel" type="TextureRect" parent="Sidebar"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("17_sidebar")
+
+[node name="CardEnemyBox" type="Control" parent="Sidebar"]
+layout_mode = 0
+offset_left = 35.0
+offset_top = 20.0
+offset_right = 303.0
+offset_bottom = 178.0
+
+[node name="EnemyBoxBg" type="TextureRect" parent="Sidebar/CardEnemyBox"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("18_ebox")
+
+[node name="EnemyPortraitFrame" type="PanelContainer" parent="Sidebar/CardEnemyBox"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 16.0
+offset_top = 12.0
+offset_right = 92.0
+offset_bottom = 88.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_portrait_frame")
+
+[node name="EnemyPortraitBtn" type="TextureButton" parent="Sidebar/CardEnemyBox/EnemyPortraitFrame"]
+unique_name_in_owner = true
+texture_filter = 4
+layout_mode = 2
+texture_normal = ExtResource("19_eport")
+ignore_texture_size = true
+stretch_mode = 6
+
+[node name="EnemyFxIcon" type="TextureRect" parent="Sidebar/CardEnemyBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 0
+offset_left = 70.0
+offset_top = 2.0
+offset_right = 112.0
+offset_bottom = 42.0
+mouse_filter = 2
+texture = ExtResource("20_fx_exc")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="EnemyNameLabel" type="Label" parent="Sidebar/CardEnemyBox"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 100.0
+offset_top = 12.0
+offset_right = 250.0
+offset_bottom = 38.0
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_fonts/font = ExtResource("24_font_title")
+theme_override_font_sizes/font_size = 16
+text = "Si Penjudi"
+clip_text = true
+
+[node name="EnemyHpBar" type="ProgressBar" parent="Sidebar/CardEnemyBox"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 100.0
+offset_top = 40.0
+offset_right = 250.0
+offset_bottom = 60.0
+theme_override_styles/background = SubResource("StyleBoxEmpty_bar")
+theme_override_styles/fill = SubResource("StyleBoxEmpty_bar")
+max_value = 60.0
+value = 60.0
+show_percentage = false
+
+[node name="EnemyHpGraphic" type="ColorRect" parent="Sidebar/CardEnemyBox/EnemyHpBar"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -8.0
+offset_top = -5.0
+offset_right = 8.0
+offset_bottom = 5.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+material = SubResource("ShaderMaterial_enemy_hp")
+
+[node name="EnemyHpLabel" type="Label" parent="Sidebar/CardEnemyBox/EnemyHpBar"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 3
+theme_override_fonts/font = ExtResource("25_font_body")
+theme_override_font_sizes/font_size = 11
+text = "60 / 60"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="BagContainer" type="HBoxContainer" parent="Sidebar/CardEnemyBox"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 18.0
+offset_top = 92.0
+offset_right = 248.0
+offset_bottom = 126.0
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="EnemyCurseRow" type="HBoxContainer" parent="Sidebar/CardEnemyBox"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 100.0
+offset_top = 64.0
+offset_right = 250.0
+offset_bottom = 86.0
+theme_override_constants/separation = 4
+
+[node name="CardStageBox" type="TextureRect" parent="Sidebar"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 25.0
+offset_top = 159.0
+offset_right = 290.0
+offset_bottom = 300.0
+mouse_filter = 2
+texture = ExtResource("21_stage1")
+
+[node name="LayerTitleLabel" type="Label" parent="Sidebar/CardStageBox"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 30.0
+offset_top = 12.0
+offset_right = 228.0
+offset_bottom = 44.0
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_fonts/font = ExtResource("24_font_title")
+theme_override_font_sizes/font_size = 20
+text = "1 - Limbo"
+
+[node name="CardTurn" type="TextureRect" parent="Sidebar"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 41.0
+offset_top = 246.0
+offset_right = 281.0
+offset_bottom = 361.0
+mouse_filter = 2
+texture = ExtResource("22_turn_p")
+
+[node name="CardCoinBox" type="TextureRect" parent="Sidebar"]
+layout_mode = 0
+offset_left = 38.0
+offset_top = 302.0
+offset_right = 285.0
+offset_bottom = 469.0
+mouse_filter = 2
+texture = ExtResource("23_coinbox")
+
+[node name="CoinsLabel" type="Label" parent="Sidebar/CardCoinBox"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 14.0
+offset_top = 48.0
+offset_right = 220.0
+offset_bottom = 134.0
+rotation = 0.09
+pivot_offset = Vector2(103, 43)
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_fonts/font = ExtResource("24_font_title")
+theme_override_font_sizes/font_size = 42
+text = "$ 0"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="SidebarFooter" type="VBoxContainer" parent="Sidebar"]
+layout_mode = 0
+offset_left = 36.0
+offset_top = 478.0
+offset_right = 284.0
+offset_bottom = 666.0
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="MetaStatsLabel" type="Label" parent="Sidebar/SidebarFooter"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_header")
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 1)
+theme_override_constants/shadow_offset_x = 2
+theme_override_constants/shadow_offset_y = 2
+theme_override_fonts/font = ExtResource("24_font_title")
+theme_override_font_sizes/font_size = 15
+text = "BET: 1x  |  ATK: 25"
+horizontal_alignment = 1
 
-[node name="HeaderRow" type="HBoxContainer" parent="Margin/RootVBox/HeaderPanel" unique_id=1173580264]
+[node name="BellBtn" type="Button" parent="Sidebar/SidebarFooter"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(236, 86)
+layout_mode = 2
+pivot_offset = Vector2(118, 43)
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_colors/font_focus_color = Color(0, 0, 0, 1)
+theme_override_colors/font_pressed_color = Color(0, 0, 0, 1)
+theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
+theme_override_fonts/font = ExtResource("24_font_title")
+theme_override_font_sizes/font_size = 20
+theme_override_styles/normal = SubResource("StyleBoxFlat_bell")
+text = "GEBRAK BEL!
+[SPASI]"
+
+[node name="ShopOverlay" type="ColorRect" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.78)
+
+[node name="ShopCenter" type="CenterContainer" parent="ShopOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = 156.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="ShopCard" type="PanelContainer" parent="ShopOverlay/ShopCenter"]
+custom_minimum_size = Vector2(960, 520)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_dialog_body")
+
+[node name="ShopVBox" type="VBoxContainer" parent="ShopOverlay/ShopCenter/ShopCard"]
+layout_mode = 2
+theme_override_constants/separation = 0
+
+[node name="ShopHeader" type="PanelContainer" parent="ShopOverlay/ShopCenter/ShopCard/ShopVBox"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_dialog_header")
+
+[node name="HeaderHBox" type="HBoxContainer" parent="ShopOverlay/ShopCenter/ShopCard/ShopVBox/ShopHeader"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="ShopkeeperPortrait" type="TextureRect" parent="ShopOverlay/ShopCenter/ShopCard/ShopVBox/ShopHeader/HeaderHBox"]
+custom_minimum_size = Vector2(36, 36)
+layout_mode = 2
+mouse_filter = 2
+texture = ExtResource("31_shopkeeper")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="ShopTitle" type="Label" parent="ShopOverlay/ShopCenter/ShopCard/ShopVBox/ShopHeader/HeaderHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_fonts/font = ExtResource("24_font_title")
+theme_override_font_sizes/font_size = 18
+text = "TOKO ANTAR LAPISAN"
+vertical_alignment = 1
+
+[node name="ShopCoinsLabel" type="Label" parent="ShopOverlay/ShopCenter/ShopCard/ShopVBox/ShopHeader/HeaderHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.823529, 0.290196, 1)
+theme_override_fonts/font = ExtResource("24_font_title")
+theme_override_font_sizes/font_size = 18
+text = "$ 0"
+vertical_alignment = 1
+
+[node name="ShopMargin" type="MarginContainer" parent="ShopOverlay/ShopCenter/ShopCard/ShopVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/margin_left = 20
+theme_override_constants/margin_top = 14
+theme_override_constants/margin_right = 20
+theme_override_constants/margin_bottom = 16
+
+[node name="ShopBody" type="VBoxContainer" parent="ShopOverlay/ShopCenter/ShopCard/ShopVBox/ShopMargin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="ShopOffersRow" type="HFlowContainer" parent="ShopOverlay/ShopCenter/ShopCard/ShopVBox/ShopMargin/ShopBody"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/h_separation = 10
+theme_override_constants/v_separation = 10
+
+[node name="DropRow" type="HBoxContainer" parent="ShopOverlay/ShopCenter/ShopCard/ShopVBox/ShopMargin/ShopBody"]
 layout_mode = 2
 theme_override_constants/separation = 14
 
-[node name="HeaderLabel" type="Label" parent="Margin/RootVBox/HeaderPanel/HeaderRow" unique_id=402760603]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_font_sizes/font_size = 16
-text = "LAPISAN 1 // 1-3  [BIASA]"
-
-[node name="CoinsLabel" type="Label" parent="Margin/RootVBox/HeaderPanel/HeaderRow" unique_id=1668637384]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.823529, 0.290196, 1)
-theme_override_font_sizes/font_size = 16
-text = "KOIN: 0"
-
-[node name="TriangleBadge" type="Label" parent="Margin/RootVBox/HeaderPanel/HeaderRow" unique_id=1684482500]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_colors/font_color = Color(0.901961, 0.196078, 0.294118, 1)
-theme_override_font_sizes/font_size = 15
-text = "HUKUM: NORMAL"
-horizontal_alignment = 1
-
-[node name="RestartBtn" type="Button" parent="Margin/RootVBox/HeaderPanel/HeaderRow" unique_id=770236046]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_styles/normal = SubResource("StyleBoxFlat_btn_alt")
-text = "Restart Run"
-
-[node name="MenuBtn" type="Button" parent="Margin/RootVBox/HeaderPanel/HeaderRow"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_styles/normal = SubResource("StyleBoxFlat_btn_alt")
-text = "Menu"
-
-[node name="BattlePanel" type="VBoxContainer" parent="Margin/RootVBox" unique_id=1203806112]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_vertical = 3
-theme_override_constants/separation = 10
-
-[node name="EnemyRow" type="HBoxContainer" parent="Margin/RootVBox/BattlePanel" unique_id=365328592]
-layout_mode = 2
-theme_override_constants/separation = 12
-
-[node name="EnemyPortraitBtn" type="Button" parent="Margin/RootVBox/BattlePanel/EnemyRow" unique_id=1632954951]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(146, 108)
-layout_mode = 2
-theme_override_styles/normal = SubResource("StyleBoxFlat_portrait")
-text = "[POTRET]
-Colek!"
-
-[node name="EnemyMid" type="VBoxContainer" parent="Margin/RootVBox/BattlePanel/EnemyRow" unique_id=816096230]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 6
-
-[node name="NameCurseRow" type="HBoxContainer" parent="Margin/RootVBox/BattlePanel/EnemyRow/EnemyMid" unique_id=365021634]
-layout_mode = 2
-theme_override_constants/separation = 10
-
-[node name="EnemyNameLabel" type="Label" parent="Margin/RootVBox/BattlePanel/EnemyRow/EnemyMid/NameCurseRow" unique_id=2112576589]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_font_sizes/font_size = 22
-text = "Si Pukul"
-
-[node name="EnemyAtkLabel" type="Label" parent="Margin/RootVBox/BattlePanel/EnemyRow/EnemyMid/NameCurseRow" unique_id=1671832555]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.45, 0.5, 1)
-theme_override_font_sizes/font_size = 15
-text = "ATK 25"
-
-[node name="EnemyCurseRow" type="HBoxContainer" parent="Margin/RootVBox/BattlePanel/EnemyRow/EnemyMid/NameCurseRow" unique_id=762500201]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_constants/separation = 6
-
-[node name="EnemyHpWrap" type="Control" parent="Margin/RootVBox/BattlePanel/EnemyRow/EnemyMid" unique_id=1985913379]
-custom_minimum_size = Vector2(0, 26)
-layout_mode = 2
-
-[node name="EnemyHpBar" type="ProgressBar" parent="Margin/RootVBox/BattlePanel/EnemyRow/EnemyMid/EnemyHpWrap" unique_id=1964113593]
-unique_name_in_owner = true
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-theme_override_styles/background = SubResource("StyleBoxFlat_bar_bg")
-theme_override_styles/fill = SubResource("StyleBoxFlat_bar_red")
-max_value = 90.0
-value = 90.0
-show_percentage = false
-
-[node name="EnemyHpLabel" type="Label" parent="Margin/RootVBox/BattlePanel/EnemyRow/EnemyMid/EnemyHpWrap" unique_id=995626566]
-unique_name_in_owner = true
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-theme_override_font_sizes/font_size = 13
-text = "90 / 90 HP"
-horizontal_alignment = 1
-vertical_alignment = 1
-
-[node name="EnemyQuipPanel" type="PanelContainer" parent="Margin/RootVBox/BattlePanel/EnemyRow/EnemyMid" unique_id=572001424]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_surface_thin")
-
-[node name="EnemyQuipLabel" type="Label" parent="Margin/RootVBox/BattlePanel/EnemyRow/EnemyMid/EnemyQuipPanel" unique_id=1883945352]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_colors/font_color = Color(0.98, 0.93, 0.78, 1)
-theme_override_font_sizes/font_size = 13
-text = "\"Tangan kecil. Gampang patah.\""
-autowrap_mode = 3
-
-[node name="BagPanel" type="PanelContainer" parent="Margin/RootVBox/BattlePanel/EnemyRow" unique_id=1545069256]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(280, 108)
-layout_mode = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_surface_card")
-
-[node name="BagVBox" type="VBoxContainer" parent="Margin/RootVBox/BattlePanel/EnemyRow/BagPanel" unique_id=847810253]
-layout_mode = 2
-theme_override_constants/separation = 6
-
-[node name="BagTitle" type="Label" parent="Margin/RootVBox/BattlePanel/EnemyRow/BagPanel/BagVBox" unique_id=178597397]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.619608, 0.596078, 0.670588, 1)
-theme_override_font_sizes/font_size = 12
-text = "KANTONG GESTUR MUSUH"
-
-[node name="BagContainer" type="HFlowContainer" parent="Margin/RootVBox/BattlePanel/EnemyRow/BagPanel/BagVBox" unique_id=876624528]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_constants/h_separation = 6
-theme_override_constants/v_separation = 6
-
-[node name="TablePanel" type="PanelContainer" parent="Margin/RootVBox/BattlePanel" unique_id=195949642]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_vertical = 3
-theme_override_styles/panel = SubResource("StyleBoxFlat_table")
-
-[node name="ArenaRow" type="HBoxContainer" parent="Margin/RootVBox/BattlePanel/TablePanel" unique_id=451465782]
-layout_mode = 2
-theme_override_constants/separation = 16
-
-[node name="LeftCol" type="VBoxContainer" parent="Margin/RootVBox/BattlePanel/TablePanel/ArenaRow" unique_id=1458950477]
-custom_minimum_size = Vector2(240, 0)
-layout_mode = 2
-theme_override_constants/separation = 10
-alignment = 1
-
-[node name="LawCard" type="PanelContainer" parent="Margin/RootVBox/BattlePanel/TablePanel/ArenaRow/LeftCol" unique_id=2003616365]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_header")
-
-[node name="LawVBox" type="VBoxContainer" parent="Margin/RootVBox/BattlePanel/TablePanel/ArenaRow/LeftCol/LawCard" unique_id=1148600687]
-layout_mode = 2
-theme_override_constants/separation = 4
-
-[node name="LawTitleLabel" type="Label" parent="Margin/RootVBox/BattlePanel/TablePanel/ArenaRow/LeftCol/LawCard/LawVBox" unique_id=170922060]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_colors/font_color = Color(0.901961, 0.196078, 0.294118, 1)
-theme_override_font_sizes/font_size = 13
-text = "SEGITIGA HUKUM (NORMAL)"
-horizontal_alignment = 1
-
-[node name="LawDiagramLabel" type="Label" parent="Margin/RootVBox/BattlePanel/TablePanel/ArenaRow/LeftCol/LawCard/LawVBox" unique_id=1894699710]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_font_sizes/font_size = 14
-text = "BATU > GUNTING
-GUNTING > KERTAS
-KERTAS > BATU"
-horizontal_alignment = 1
-
-[node name="DrawBetCard" type="PanelContainer" parent="Margin/RootVBox/BattlePanel/TablePanel/ArenaRow/LeftCol" unique_id=1212490904]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_gold_card")
-
-[node name="DrawBetLabel" type="Label" parent="Margin/RootVBox/BattlePanel/TablePanel/ArenaRow/LeftCol/DrawBetCard" unique_id=1389055226]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.823529, 0.290196, 1)
-theme_override_font_sizes/font_size = 16
-text = "TARUHAN SERI: 1×"
-horizontal_alignment = 1
-
-[node name="PassiveStatusLabel" type="Label" parent="Margin/RootVBox/BattlePanel/TablePanel/ArenaRow/LeftCol" unique_id=1007672302]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_colors/font_color = Color(0.55, 0.9, 0.95, 1)
-theme_override_font_sizes/font_size = 12
-horizontal_alignment = 1
-autowrap_mode = 3
-
-[node name="CenterCol" type="VBoxContainer" parent="Margin/RootVBox/BattlePanel/TablePanel/ArenaRow" unique_id=77978713]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 10
-alignment = 1
-
-[node name="EnemyHandCard" type="PanelContainer" parent="Margin/RootVBox/BattlePanel/TablePanel/ArenaRow/CenterCol" unique_id=2130913704]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(360, 56)
-layout_mode = 2
-size_flags_horizontal = 4
-theme_override_styles/panel = SubResource("StyleBoxFlat_surface_card")
-
-[node name="ClashEnemyLabel" type="Label" parent="Margin/RootVBox/BattlePanel/TablePanel/ArenaRow/CenterCol/EnemyHandCard" unique_id=1411069946]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_font_sizes/font_size = 18
-text = "Tangan Musuh: Menunggu..."
-horizontal_alignment = 1
-vertical_alignment = 1
-
-[node name="ClashVsLabel" type="Label" parent="Margin/RootVBox/BattlePanel/TablePanel/ArenaRow/CenterCol" unique_id=1883606679]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_colors/font_color = Color(0.619608, 0.596078, 0.670588, 1)
-theme_override_font_sizes/font_size = 14
-text = "— VS —"
-horizontal_alignment = 1
-
-[node name="PlayerHandCard" type="PanelContainer" parent="Margin/RootVBox/BattlePanel/TablePanel/ArenaRow/CenterCol" unique_id=636396042]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(360, 62)
-layout_mode = 2
-size_flags_horizontal = 4
-theme_override_styles/panel = SubResource("StyleBoxFlat_player_hand")
-
-[node name="ClashPlayerLabel" type="Label" parent="Margin/RootVBox/BattlePanel/TablePanel/ArenaRow/CenterCol/PlayerHandCard" unique_id=1041183933]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_font_sizes/font_size = 18
-text = "Tangan Kiri: BATU  (0 Jari)"
-horizontal_alignment = 1
-vertical_alignment = 1
-
-[node name="CombatLogPanel" type="PanelContainer" parent="Margin/RootVBox/BattlePanel/TablePanel/ArenaRow/CenterCol" unique_id=1135807323]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_surface_thin")
-
-[node name="CombatLogLabel" type="Label" parent="Margin/RootVBox/BattlePanel/TablePanel/ArenaRow/CenterCol/CombatLogPanel" unique_id=1003971747]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.92, 0.58, 1)
-theme_override_font_sizes/font_size = 13
-text = "Setel pose (1/2/3 atau Scroll), lalu Gebrak Bel!"
-horizontal_alignment = 1
-autowrap_mode = 3
-
-[node name="RightCol" type="VBoxContainer" parent="Margin/RootVBox/BattlePanel/TablePanel/ArenaRow" unique_id=662233201]
-custom_minimum_size = Vector2(210, 0)
-layout_mode = 2
-theme_override_constants/separation = 10
-alignment = 1
-
-[node name="BellBtn" type="Button" parent="Margin/RootVBox/BattlePanel/TablePanel/ArenaRow/RightCol" unique_id=321119135]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(200, 114)
-layout_mode = 2
-theme_override_font_sizes/font_size = 18
-theme_override_styles/normal = SubResource("StyleBoxFlat_bell")
-text = "GEBRAK BEL!
-[SPASI / KLIK]"
-
-[node name="MagicianBtn" type="Button" parent="Margin/RootVBox/BattlePanel/TablePanel/ArenaRow/RightCol" unique_id=370236164]
-unique_name_in_owner = true
-visible = false
-custom_minimum_size = Vector2(200, 44)
-layout_mode = 2
-theme_override_styles/normal = SubResource("StyleBoxFlat_btn_alt")
-text = "Putar Segitiga (1x)"
-
-[node name="ShopPanel" type="VBoxContainer" parent="Margin/RootVBox" unique_id=709761951]
-unique_name_in_owner = true
-visible = false
-layout_mode = 2
-size_flags_vertical = 3
-theme_override_constants/separation = 12
-
-[node name="ShopTop" type="HBoxContainer" parent="Margin/RootVBox/ShopPanel" unique_id=1898610399]
-layout_mode = 2
-theme_override_constants/separation = 12
-
-[node name="ShopTitle" type="Label" parent="Margin/RootVBox/ShopPanel/ShopTop" unique_id=160183499]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 16
-text = "TOKO ANTAR LAPISAN — Seret barang ke Keranjang atau langsung ke slot jari!"
-
-[node name="RerollBtn" type="Button" parent="Margin/RootVBox/ShopPanel/ShopTop" unique_id=135133610]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_styles/normal = SubResource("StyleBoxFlat_gold_card")
-text = "Gebrak Bel: Reroll (3K)"
-
-[node name="NextLayerBtn" type="Button" parent="Margin/RootVBox/ShopPanel/ShopTop" unique_id=1350894605]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_styles/normal = SubResource("StyleBoxFlat_btn_alt")
-text = "Lanjut Laga >>"
-
-[node name="ShopOffersRow" type="HFlowContainer" parent="Margin/RootVBox/ShopPanel" unique_id=411589442]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_vertical = 3
-theme_override_constants/h_separation = 12
-theme_override_constants/v_separation = 12
-
-[node name="DropRow" type="HBoxContainer" parent="Margin/RootVBox/ShopPanel" unique_id=164275178]
-layout_mode = 2
-theme_override_constants/separation = 16
-
-[node name="BuyZone" parent="Margin/RootVBox/ShopPanel/DropRow" unique_id=1088692585 instance=ExtResource("3_drop_zone")]
+[node name="BuyZone" parent="ShopOverlay/ShopCenter/ShopCard/ShopVBox/ShopMargin/ShopBody/DropRow" instance=ExtResource("27_drop_zone")]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 accepted_kind = "shop_item"
 zone_title = "KERANJANG BELANJA
-(Seret barang ke sini untuk beli)"
+(Seret barang ke sini / double-click)"
 
-[node name="SellZone" parent="Margin/RootVBox/ShopPanel/DropRow" unique_id=470766758 instance=ExtResource("3_drop_zone")]
+[node name="SellZone" parent="ShopOverlay/ShopCenter/ShopCard/ShopVBox/ShopMargin/ShopBody/DropRow" instance=ExtResource("27_drop_zone")]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_styles/panel = SubResource("StyleBoxFlat_sell_zone")
 accepted_kind = "equipped_ring"
 zone_title = "KOTAK JUAL
-(Seret cincin dari jari ke sini = 50% refund)"
+(Seret cincin ke sini = 50% refund)"
 
-[node name="ShopLogLabel" type="Label" parent="Margin/RootVBox/ShopPanel" unique_id=894279489]
+[node name="ShopFooter" type="HBoxContainer" parent="ShopOverlay/ShopCenter/ShopCard/ShopVBox/ShopMargin/ShopBody"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="ShopLogLabel" type="Label" parent="ShopOverlay/ShopCenter/ShopCard/ShopVBox/ShopMargin/ShopBody/ShopFooter"]
 unique_name_in_owner = true
-layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.823529, 0.290196, 1)
-theme_override_font_sizes/font_size = 14
-
-[node name="PlayerDock" type="PanelContainer" parent="Margin/RootVBox" unique_id=1736975168]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_surface_card")
-
-[node name="PlayerBar" type="HBoxContainer" parent="Margin/RootVBox/PlayerDock" unique_id=1937204850]
-layout_mode = 2
-theme_override_constants/separation = 14
-
-[node name="PlayerStats" type="VBoxContainer" parent="Margin/RootVBox/PlayerDock/PlayerBar" unique_id=834640559]
-custom_minimum_size = Vector2(236, 0)
-layout_mode = 2
-theme_override_constants/separation = 5
-alignment = 1
-
-[node name="LivesLabel" type="Label" parent="Margin/RootVBox/PlayerDock/PlayerBar/PlayerStats" unique_id=1249612997]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_font_sizes/font_size = 16
-text = "NYAWA: ♥ ♥ ♥"
-
-[node name="PlayerHpWrap" type="Control" parent="Margin/RootVBox/PlayerDock/PlayerBar/PlayerStats" unique_id=582062745]
-custom_minimum_size = Vector2(0, 22)
-layout_mode = 2
-
-[node name="PlayerHpBar" type="ProgressBar" parent="Margin/RootVBox/PlayerDock/PlayerBar/PlayerStats/PlayerHpWrap" unique_id=1360946936]
-unique_name_in_owner = true
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-theme_override_styles/background = SubResource("StyleBoxFlat_bar_bg")
-theme_override_styles/fill = SubResource("StyleBoxFlat_bar_green")
-max_value = 60.0
-value = 60.0
-show_percentage = false
-
-[node name="PlayerHpLabel" type="Label" parent="Margin/RootVBox/PlayerDock/PlayerBar/PlayerStats/PlayerHpWrap" unique_id=1147334483]
-unique_name_in_owner = true
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-theme_override_font_sizes/font_size = 12
-text = "60 / 60 HP"
-horizontal_alignment = 1
-vertical_alignment = 1
-
-[node name="GloveLabel" type="Label" parent="Margin/RootVBox/PlayerDock/PlayerBar/PlayerStats" unique_id=1214307683]
-unique_name_in_owner = true
-layout_mode = 2
-mouse_filter = 0
-theme_override_colors/font_color = Color(0.88, 0.9, 1, 1)
-theme_override_font_sizes/font_size = 13
-text = "Sarung: Tangan Kosong"
-
-[node name="BaseDmgLabel" type="Label" parent="Margin/RootVBox/PlayerDock/PlayerBar/PlayerStats" unique_id=1196346797]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_colors/font_color = Color(0.619608, 0.596078, 0.670588, 1)
-theme_override_font_sizes/font_size = 12
-text = "Base — B:15  G:15  K:15"
-
-[node name="RingsRow" type="HBoxContainer" parent="Margin/RootVBox/PlayerDock/PlayerBar" unique_id=1703729240]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 8
-alignment = 1
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_fonts/font = ExtResource("25_font_body")
+theme_override_font_sizes/font_size = 13
 
-[node name="RingSlot0" parent="Margin/RootVBox/PlayerDock/PlayerBar/RingsRow" unique_id=1724910709 instance=ExtResource("2_ring_slot")]
+[node name="RerollBtn" parent="ShopOverlay/ShopCenter/ShopCard/ShopVBox/ShopMargin/ShopBody/ShopFooter" instance=ExtResource("28_dialog_btn")]
 unique_name_in_owner = true
 layout_mode = 2
+label_text = "Reroll (3K)"
 
-[node name="RingSlot1" parent="Margin/RootVBox/PlayerDock/PlayerBar/RingsRow" unique_id=1413447583 instance=ExtResource("2_ring_slot")]
+[node name="NextLayerBtn" parent="ShopOverlay/ShopCenter/ShopCard/ShopVBox/ShopMargin/ShopBody/ShopFooter" instance=ExtResource("28_dialog_btn")]
 unique_name_in_owner = true
 layout_mode = 2
-slot_index = 1
+label_text = "Lanjut Laga >>"
 
-[node name="RingSlot2" parent="Margin/RootVBox/PlayerDock/PlayerBar/RingsRow" unique_id=34020629 instance=ExtResource("2_ring_slot")]
-unique_name_in_owner = true
-layout_mode = 2
-slot_index = 2
-
-[node name="RingSlot3" parent="Margin/RootVBox/PlayerDock/PlayerBar/RingsRow" unique_id=1351193370 instance=ExtResource("2_ring_slot")]
-unique_name_in_owner = true
-layout_mode = 2
-slot_index = 3
-
-[node name="RingSlot4" parent="Margin/RootVBox/PlayerDock/PlayerBar/RingsRow" unique_id=4789143 instance=ExtResource("2_ring_slot")]
-unique_name_in_owner = true
-layout_mode = 2
-slot_index = 4
-
-[node name="GestureRow" type="VBoxContainer" parent="Margin/RootVBox/PlayerDock/PlayerBar" unique_id=340169814]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(186, 0)
-layout_mode = 2
-theme_override_constants/separation = 6
-alignment = 1
-
-[node name="GestureBtn0" type="Button" parent="Margin/RootVBox/PlayerDock/PlayerBar/GestureRow" unique_id=1604679007]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(186, 30)
-layout_mode = 2
-theme_override_styles/normal = SubResource("StyleBoxFlat_gold_card")
-text = "[1] BATU (0 Jari)"
-
-[node name="GestureBtn1" type="Button" parent="Margin/RootVBox/PlayerDock/PlayerBar/GestureRow" unique_id=1416540042]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(186, 30)
-layout_mode = 2
-theme_override_styles/normal = SubResource("StyleBoxFlat_btn_alt")
-text = "[2] GUNTING (2×2)"
-
-[node name="GestureBtn2" type="Button" parent="Margin/RootVBox/PlayerDock/PlayerBar/GestureRow" unique_id=1796060183]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(186, 30)
-layout_mode = 2
-theme_override_styles/normal = SubResource("StyleBoxFlat_btn_alt")
-text = "[3] KERTAS (5 Jari)"
-
-[node name="EndOverlay" type="ColorRect" parent="." unique_id=1258787504]
+[node name="PausePopup" type="ColorRect" parent="."]
 unique_name_in_owner = true
 visible = false
 layout_mode = 1
@@ -741,9 +1035,9 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.04, 0.03, 0.06, 0.88)
+color = Color(0, 0, 0, 0.72)
 
-[node name="EndCenter" type="CenterContainer" parent="EndOverlay" unique_id=507749372]
+[node name="Center" type="CenterContainer" parent="PausePopup"]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -751,52 +1045,145 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="EndCard" type="PanelContainer" parent="EndOverlay/EndCenter" unique_id=836444044]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(540, 240)
+[node name="Card" type="PanelContainer" parent="PausePopup/Center"]
+custom_minimum_size = Vector2(400, 250)
 layout_mode = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_header")
+theme_override_styles/panel = SubResource("StyleBoxFlat_dialog_body")
 
-[node name="EndVBox" type="VBoxContainer" parent="EndOverlay/EndCenter/EndCard" unique_id=840133298]
+[node name="VBox" type="VBoxContainer" parent="PausePopup/Center/Card"]
+layout_mode = 2
+theme_override_constants/separation = 0
+
+[node name="HeaderBar" type="PanelContainer" parent="PausePopup/Center/Card/VBox"]
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_dialog_header")
+
+[node name="Title" type="Label" parent="PausePopup/Center/Card/VBox/HeaderBar"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_fonts/font = ExtResource("24_font_title")
+theme_override_font_sizes/font_size = 18
+text = "Paused"
+vertical_alignment = 1
+
+[node name="Margin" type="MarginContainer" parent="PausePopup/Center/Card/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 18
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 20
+
+[node name="Btns" type="VBoxContainer" parent="PausePopup/Center/Card/VBox/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 10
+alignment = 1
+
+[node name="ResumeBtn" parent="PausePopup/Center/Card/VBox/Margin/Btns" instance=ExtResource("28_dialog_btn")]
+unique_name_in_owner = true
+layout_mode = 2
+label_text = "Resume"
+
+[node name="RestartBtn" parent="PausePopup/Center/Card/VBox/Margin/Btns" instance=ExtResource("28_dialog_btn")]
+unique_name_in_owner = true
+layout_mode = 2
+label_text = "Restart Run"
+
+[node name="MenuBtn" parent="PausePopup/Center/Card/VBox/Margin/Btns" instance=ExtResource("28_dialog_btn")]
+unique_name_in_owner = true
+layout_mode = 2
+label_text = "Main Menu"
+
+[node name="EndOverlay" type="ColorRect" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.78)
+
+[node name="EndCenter" type="CenterContainer" parent="EndOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="EndCard" type="PanelContainer" parent="EndOverlay/EndCenter"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(480, 240)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_dialog_body")
+
+[node name="EndVBox" type="VBoxContainer" parent="EndOverlay/EndCenter/EndCard"]
+layout_mode = 2
+theme_override_constants/separation = 0
+
+[node name="HeaderBar" type="PanelContainer" parent="EndOverlay/EndCenter/EndCard/EndVBox"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_dialog_header")
+
+[node name="EndTitleLabel" type="Label" parent="EndOverlay/EndCenter/EndCard/EndVBox/HeaderBar"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_fonts/font = ExtResource("24_font_title")
+theme_override_font_sizes/font_size = 18
+text = "GAME OVER"
+vertical_alignment = 1
+
+[node name="Margin" type="MarginContainer" parent="EndOverlay/EndCenter/EndCard/EndVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 18
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 20
+
+[node name="BodyVBox" type="VBoxContainer" parent="EndOverlay/EndCenter/EndCard/EndVBox/Margin"]
 layout_mode = 2
 theme_override_constants/separation = 14
 alignment = 1
 
-[node name="EndTitleLabel" type="Label" parent="EndOverlay/EndCenter/EndCard/EndVBox" unique_id=870594521]
+[node name="EndDescLabel" type="Label" parent="EndOverlay/EndCenter/EndCard/EndVBox/Margin/BodyVBox"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 30
-text = "GAME OVER"
-horizontal_alignment = 1
-
-[node name="EndDescLabel" type="Label" parent="EndOverlay/EndCenter/EndCard/EndVBox" unique_id=206712652]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_font_sizes/font_size = 15
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_fonts/font = ExtResource("25_font_body")
+theme_override_font_sizes/font_size = 14
 horizontal_alignment = 1
 autowrap_mode = 3
 
-[node name="EndBtns" type="HBoxContainer" parent="EndOverlay/EndCenter/EndCard/EndVBox" unique_id=1301626257]
+[node name="EndBtns" type="VBoxContainer" parent="EndOverlay/EndCenter/EndCard/EndVBox/Margin/BodyVBox"]
 layout_mode = 2
-theme_override_constants/separation = 16
+theme_override_constants/separation = 8
 alignment = 1
 
-[node name="EndlessBtn" type="Button" parent="EndOverlay/EndCenter/EndCard/EndVBox/EndBtns" unique_id=2140627326]
+[node name="EndlessBtn" parent="EndOverlay/EndCenter/EndCard/EndVBox/Margin/BodyVBox/EndBtns" instance=ExtResource("28_dialog_btn")]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Endless Mode (Lapisan 6+)"
+label_text = "Endless Mode (Lapisan 6+)"
 
-[node name="RetryBtn" type="Button" parent="EndOverlay/EndCenter/EndCard/EndVBox/EndBtns" unique_id=471915755]
+[node name="RetryBtn" parent="EndOverlay/EndCenter/EndCard/EndVBox/Margin/BodyVBox/EndBtns" instance=ExtResource("28_dialog_btn")]
 unique_name_in_owner = true
 layout_mode = 2
-text = "COBA LAGI"
+label_text = "COBA LAGI"
 
-[node name="CursorLayer" type="CanvasLayer" parent="." unique_id=1973919008]
-layer = 100
-
-[node name="CursorDot" type="Polygon2D" parent="CursorLayer" unique_id=620567218]
+[node name="BattleBgmPlayer" type="AudioStreamPlayer" parent="."]
 unique_name_in_owner = true
-color = Color(0.95, 0.95, 1, 0.85)
-polygon = PackedVector2Array(0, -6, 6, 0, 0, 6, -6, 0)
+stream = ExtResource("30_bgm")
+volume_db = -8.0
+autoplay = true
+bus = &"Music"
 
-[node name="CrtVhsOverlay" parent="." instance=ExtResource("4_crt")]
+[node name="SfxPlayer" type="AudioStreamPlayer" parent="."]
+unique_name_in_owner = true
+bus = &"SFX"
+
+[node name="CrtVhsOverlay" parent="." instance=ExtResource("29_crt")]

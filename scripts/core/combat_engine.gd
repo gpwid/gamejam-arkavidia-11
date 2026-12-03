@@ -170,6 +170,7 @@ func resolve_turn(player_g: GameTypes.Gesture) -> Dictionary:
 		"boss_event": "",
 		"draw_multiplier": draw_multiplier,
 		"life_broken": false,
+		"poisoned": false,
 		"game_over": false,
 		"battle_won": false,
 	}
@@ -208,6 +209,7 @@ func resolve_turn(player_g: GameTypes.Gesture) -> Dictionary:
 	if not battle_over:
 		var prep := prepare_next_turn()
 		report["bag_refilled"] = prep["refilled"]
+		report["poisoned"] = prep["poison_result"] != null
 		if prep["poison_result"] != null and prep["poison_result"]["game_over"]:
 			report["game_over"] = true
 

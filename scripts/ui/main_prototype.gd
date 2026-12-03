@@ -1,9 +1,87 @@
 extends Control
 
-## Playable 720p greybox controller for BARE HANDS (UI nodes live in scenes/main.tscn).
+## Battle & Shop controller wired to the 720p tabletop art scene (scenes/main.tscn).
 
 const SHOP_ITEM_SCENE := preload("res://scenes/ui/shop_item.tscn")
 const START_MENU_SCENE_PATH := "res://scenes/start_menu.tscn"
+
+const TEX_PH_ROCK := preload("res://assets/characters/player_hand_base_rock.png")
+const TEX_PH_SCISSORS := preload("res://assets/characters/player_hand_base_scissors.png")
+const TEX_PH_PAPER := preload("res://assets/characters/player_hand_base_paper.png")
+const TEX_PH_HURT := preload("res://assets/characters/player_hand_base_hurt.png")
+
+const TEX_EH_ROCK := preload("res://assets/characters/enemy_hand_rock.png")
+const TEX_EH_SCISSOR := preload("res://assets/characters/enemy_hand_scissor.png")
+const TEX_EH_PAPER := preload("res://assets/characters/enemy_hand_paper.png")
+
+const MC_PORTRAITS := {
+	"neutral": preload("res://assets/characters/mc_neutral.png"),
+	"happy": preload("res://assets/characters/mc_happy.png"),
+	"smug": preload("res://assets/characters/mc_smug.png"),
+	"shock": preload("res://assets/characters/mc_shock.png"),
+}
+const ENEMY_PORTRAITS := {
+	"bruiser": {
+		"neutral": preload("res://assets/characters/bruiser_neutral.png"),
+		"smug": preload("res://assets/characters/bruiser_smug.png"),
+		"hurt": preload("res://assets/characters/bruiser_hurt.png"),
+	},
+	"tailor": {
+		"neutral": preload("res://assets/characters/tailor_neutral.png"),
+		"smug": preload("res://assets/characters/tailor_smug.png"),
+		"hurt": preload("res://assets/characters/tailor_hurt.png"),
+	},
+	"stamper": {
+		"neutral": preload("res://assets/characters/stamper_neutral.png"),
+		"smug": preload("res://assets/characters/stamper_smug.png"),
+		"hurt": preload("res://assets/characters/stamper_hurt.png"),
+	},
+	"mimic": {
+		"neutral": preload("res://assets/characters/mimic_neutral.png"),
+		"smug": preload("res://assets/characters/mimic_smug.png"),
+		"hurt": preload("res://assets/characters/mimic_hurt.png"),
+	},
+	"gambler": {
+		"neutral": preload("res://assets/characters/gambler_neutral.png"),
+		"smug": preload("res://assets/characters/gambler_smug.png"),
+		"hurt": preload("res://assets/characters/gambler_hurt.png"),
+	},
+	"judge": {
+		"neutral": preload("res://assets/characters/judge_neutral.png"),
+		"smug": preload("res://assets/characters/judge_smug.png"),
+		"hurt": preload("res://assets/characters/judge_hurt.png"),
+	},
+}
+
+const TEX_FX_EXCLAIM := preload("res://assets/characters/fx_exclaim.png")
+const TEX_FX_GLOOM := preload("res://assets/characters/fx_gloom.png")
+
+const TEX_HEART_FULL := preload("res://assets/ui/icon_heart_full.png")
+const TEX_HEART_BROKEN := preload("res://assets/ui/icon_heart_broken.png")
+const TEX_ICO_ROCK := preload("res://assets/ui/icon_rock.png")
+const TEX_ICO_SCISSOR := preload("res://assets/ui/icon_scissor.png")
+const TEX_ICO_PAPER := preload("res://assets/ui/icon_paper.png")
+
+const TEX_STAGE_1 := preload("res://assets/ui/card_stage_box_1of3.png")
+const TEX_STAGE_2 := preload("res://assets/ui/card_stage_box_2of3.png")
+const TEX_STAGE_3 := preload("res://assets/ui/card_stage_box_3of3.png")
+const TEX_TURN_PLAYER := preload("res://assets/ui/card_turn.png")
+const TEX_TURN_ENEMY := preload("res://assets/ui/card_turn_enemy.png")
+
+const SFX_CLICK := preload("res://assets/audio/sfx/click.wav")
+const SFX_BELL := preload("res://assets/audio/sfx/bong_001.ogg")
+const SFX_CONFIRM := preload("res://assets/audio/sfx/confirmation_001.ogg")
+
+const LAYER_TITLES := ["1 - Limbo", "2 - Lust", "3 - Gluttony", "4 - Greed", "5 - Wrath", "Endless"]
+
+const PLAYER_HAND_READY_Y := 468.0
+const PLAYER_HAND_HIDDEN_Y := 760.0
+const PLAYER_HAND_PULL_Y := 512.0
+const PLAYER_HAND_CLASH_Y := 424.0
+const ENEMY_HAND_HIDDEN_Y := -290.0
+const ENEMY_HAND_CLASH_Y := -18.0
+const AVATAR_RED_FLASH := Color(1.0, 0.25, 0.25, 1.0)
+const AVATAR_GREEN_FLASH := Color(0.30, 1.0, 0.45, 1.0)
 
 var run_state: RunState = RunState.new()
 var combat: CombatEngine = null
@@ -13,72 +91,90 @@ var selected_gesture: GameTypes.Gesture = GameTypes.Gesture.ROCK
 var in_shop: bool = false
 var shop_offers: Array[Dictionary] = []
 var _last_enemy_id: String = ""
+var _resolving_turn: bool = false
+var _impact_tween: Tween = null
+var _impact_seq: int = 0
+var _turn_seq: int = 0
+var _portrait_base_pos: Dictionary = {}
+var _portrait_tweens: Dictionary = {}
+var _last_avatar_fx: Dictionary = {}
 
-@onready var _bg_rect: ColorRect = %BgRect
-@onready var _header_panel: PanelContainer = %HeaderPanel
-@onready var _header_lbl: Label = %HeaderLabel
-@onready var _coins_lbl: Label = %CoinsLabel
-@onready var _triangle_badge: Label = %TriangleBadge
-@onready var _restart_btn: Button = %RestartBtn
-@onready var _menu_btn: Button = %MenuBtn
-
-@onready var _battle_panel: VBoxContainer = %BattlePanel
-@onready var _enemy_portrait_btn: Button = %EnemyPortraitBtn
-@onready var _enemy_quip_lbl: Label = %EnemyQuipLabel
-@onready var _enemy_name_lbl: Label = %EnemyNameLabel
-@onready var _enemy_curse_row: HBoxContainer = %EnemyCurseRow
-@onready var _enemy_hp_bar: ProgressBar = %EnemyHpBar
-@onready var _enemy_hp_lbl: Label = %EnemyHpLabel
-@onready var _enemy_atk_lbl: Label = %EnemyAtkLabel
-@onready var _bag_container: HFlowContainer = %BagContainer
-
-@onready var _law_card: PanelContainer = %LawCard
-@onready var _law_title_lbl: Label = %LawTitleLabel
-@onready var _law_diagram_lbl: Label = %LawDiagramLabel
-@onready var _draw_bet_lbl: Label = %DrawBetLabel
-@onready var _passive_status_lbl: Label = %PassiveStatusLabel
-
-@onready var _clash_enemy_lbl: Label = %ClashEnemyLabel
-@onready var _clash_vs_lbl: Label = %ClashVsLabel
-@onready var _clash_player_lbl: Label = %ClashPlayerLabel
-@onready var _combat_log_lbl: Label = %CombatLogLabel
-@onready var _bell_btn: Button = %BellBtn
+@onready var _tabletop_area: Control = %TabletopArea
+@onready var _law_dial: Control = %LawDial
+@onready var _triangle_visuals: Control = %TriangleVisuals
+@onready var _arrow_group: Control = %ArrowGroup
+@onready var _arrow_sp: TextureRect = %ArrowSP
+@onready var _arrow_pr: TextureRect = %ArrowPR
+@onready var _arrow_rs: TextureRect = %ArrowRS
+@onready var _broken_edge_icon: TextureRect = %BrokenEdgeIcon
+@onready var _dial_flash: Polygon2D = %DialFlash
+@onready var _dial_result_lbl: Label = %DialResultLabel
+@onready var _dial_sub_lbl: Label = %DialSubLabel
 @onready var _magician_btn: Button = %MagicianBtn
+@onready var _enemy_hand: TextureRect = %EnemyHand
+@onready var _player_hand: TextureRect = %PlayerHand
 
-@onready var _shop_panel: VBoxContainer = %ShopPanel
-@onready var _shop_offers_row: HFlowContainer = %ShopOffersRow
-@onready var _reroll_btn: Button = %RerollBtn
-@onready var _next_layer_btn: Button = %NextLayerBtn
-@onready var _buy_zone: DropZoneWidget = %BuyZone
-@onready var _sell_zone: DropZoneWidget = %SellZone
-@onready var _shop_log_lbl: Label = %ShopLogLabel
-
-@onready var _lives_lbl: Label = %LivesLabel
-@onready var _hp_bar: ProgressBar = %PlayerHpBar
-@onready var _hp_val_lbl: Label = %PlayerHpLabel
-@onready var _glove_lbl: Label = %GloveLabel
-@onready var _base_dmg_lbl: Label = %BaseDmgLabel
-@onready var _gesture_row: VBoxContainer = %GestureRow
+@onready var _btn_pause: TextureButton = %BtnPause
+@onready var _rings_row: HBoxContainer = %RingsRow
 @onready var _ring_widgets: Array[RingSlotWidget] = [
 	%RingSlot0, %RingSlot1, %RingSlot2, %RingSlot3, %RingSlot4
 ]
-@onready var _gesture_btns: Array[Button] = [
-	%GestureBtn0, %GestureBtn1, %GestureBtn2
-]
+@onready var _player_box: Control = %PlayerBox
+@onready var _player_portrait_frame: PanelContainer = %PortraitFrame
+@onready var _player_portrait: TextureRect = %PlayerPortrait
+@onready var _hp_bar: ProgressBar = %PlayerHpBar
+@onready var _player_hp_graphic: ColorRect = %PlayerHpGraphic
+@onready var _hp_val_lbl: Label = %PlayerHpLabel
+@onready var _heart_icons: Array[TextureRect] = [%Heart0, %Heart1, %Heart2]
+
+@onready var _enemy_quip_lbl: Label = %EnemyQuipLabel
+@onready var _enemy_portrait_frame: PanelContainer = %EnemyPortraitFrame
+@onready var _enemy_portrait_btn: TextureButton = %EnemyPortraitBtn
+@onready var _enemy_fx_icon: TextureRect = %EnemyFxIcon
+@onready var _enemy_name_lbl: Label = %EnemyNameLabel
+@onready var _enemy_hp_bar: ProgressBar = %EnemyHpBar
+@onready var _enemy_hp_graphic: ColorRect = %EnemyHpGraphic
+@onready var _enemy_hp_lbl: Label = %EnemyHpLabel
+@onready var _bag_container: HBoxContainer = %BagContainer
+@onready var _enemy_curse_row: HBoxContainer = %EnemyCurseRow
+@onready var _card_stage_box: TextureRect = %CardStageBox
+@onready var _layer_title_lbl: Label = %LayerTitleLabel
+@onready var _card_turn: TextureRect = %CardTurn
+@onready var _coins_lbl: Label = %CoinsLabel
+@onready var _meta_stats_lbl: Label = %MetaStatsLabel
+@onready var _bell_btn: Button = %BellBtn
+
+@onready var _shop_overlay: ColorRect = %ShopOverlay
+@onready var _shop_coins_lbl: Label = %ShopCoinsLabel
+@onready var _shop_offers_row: HFlowContainer = %ShopOffersRow
+@onready var _buy_zone: DropZoneWidget = %BuyZone
+@onready var _sell_zone: DropZoneWidget = %SellZone
+@onready var _shop_log_lbl: Label = %ShopLogLabel
+@onready var _reroll_btn: DialogButton = %RerollBtn
+@onready var _next_layer_btn: DialogButton = %NextLayerBtn
+
+@onready var _pause_popup: ColorRect = %PausePopup
+@onready var _resume_btn: DialogButton = %ResumeBtn
+@onready var _restart_btn: DialogButton = %RestartBtn
+@onready var _menu_btn: DialogButton = %MenuBtn
 
 @onready var _end_overlay: ColorRect = %EndOverlay
-@onready var _end_card: PanelContainer = %EndCard
 @onready var _end_title_lbl: Label = %EndTitleLabel
 @onready var _end_desc_lbl: Label = %EndDescLabel
-@onready var _endless_btn: Button = %EndlessBtn
-@onready var _retry_btn: Button = %RetryBtn
-@onready var _cursor_dot: Polygon2D = %CursorDot
+@onready var _endless_btn: DialogButton = %EndlessBtn
+@onready var _retry_btn: DialogButton = %RetryBtn
+
+@onready var _sfx_player: AudioStreamPlayer = %SfxPlayer
 
 
 func _ready() -> void:
 	rng.randomize()
+	_portrait_base_pos[_player_portrait_frame] = _player_portrait_frame.position
+	_portrait_base_pos[_enemy_portrait_frame] = _enemy_portrait_frame.position
+	_setup_pause_mask()
 	_connect_signals()
-	_apply_initial_styles()
+	_apply_button_styles()
+
 	if RunState.pending_load_from_save:
 		RunState.pending_load_from_save = false
 		var loaded := run_state.load_from_disk()
@@ -91,8 +187,23 @@ func _ready() -> void:
 	_start_new_run()
 
 
+func _setup_pause_mask() -> void:
+	if _btn_pause.texture_normal == null:
+		return
+	var img: Image = _btn_pause.texture_normal.get_image()
+	if img != null and not img.is_empty():
+		var mask := BitMap.new()
+		mask.create_from_image_alpha(img, 0.25)
+		_btn_pause.texture_click_mask = mask
+
+
 func _connect_signals() -> void:
-	_restart_btn.pressed.connect(_start_new_run)
+	_btn_pause.pressed.connect(func() -> void: _pause_popup.visible = true)
+	_resume_btn.pressed.connect(func() -> void: _pause_popup.visible = false)
+	_restart_btn.pressed.connect(func() -> void:
+		_pause_popup.visible = false
+		_start_new_run()
+	)
 	_menu_btn.pressed.connect(_on_menu_pressed)
 	_enemy_portrait_btn.pressed.connect(_on_poke_enemy)
 	_bell_btn.pressed.connect(_on_bell_pressed)
@@ -103,40 +214,36 @@ func _connect_signals() -> void:
 	_sell_zone.payload_dropped.connect(_on_sell_ring_dropped)
 	_endless_btn.pressed.connect(_on_enter_endless)
 	_retry_btn.pressed.connect(_start_new_run)
+	_hp_bar.value_changed.connect(func(_v: float) -> void: _sync_hp_bar_shader(_hp_bar, _player_hp_graphic))
+	_enemy_hp_bar.value_changed.connect(func(_v: float) -> void: _sync_hp_bar_shader(_enemy_hp_bar, _enemy_hp_graphic))
 
 	for rw in _ring_widgets:
 		rw.ring_moved.connect(_on_ring_moved)
 		rw.shop_ring_dropped_on_slot.connect(_on_shop_ring_dropped_on_slot)
 
-	for g in range(3):
-		_gesture_btns[g].pressed.connect(_select_gesture.bind(g as GameTypes.Gesture))
 
+func _apply_button_styles() -> void:
+	var bell_hover := StyleBoxFlat.new()
+	bell_hover.bg_color = Color("b200ff")
+	bell_hover.border_color = Color.WHITE
+	bell_hover.set_border_width_all(2)
+	bell_hover.shadow_color = Color.BLACK
+	bell_hover.shadow_offset = Vector2(4, 4)
+	_bell_btn.add_theme_stylebox_override("hover", bell_hover)
+	_bell_btn.add_theme_stylebox_override("pressed", bell_hover)
+	_bell_btn.add_theme_stylebox_override("focus", bell_hover)
 
-func _apply_initial_styles() -> void:
-	UiTheme.apply_button_style(_restart_btn, UiTheme.COL_SURFACE_ALT, Color("5a516b"))
-	UiTheme.apply_button_style(_menu_btn, UiTheme.COL_SURFACE_ALT, Color("5a516b"))
-	UiTheme.apply_button_style(_enemy_portrait_btn, UiTheme.COL_SURFACE_ALT, UiTheme.COL_CRIMSON)
-	UiTheme.apply_button_style(_bell_btn, Color("5c202a"), UiTheme.COL_GOLD)
-	UiTheme.apply_button_style(_magician_btn, Color("2e2048"), UiTheme.COL_PURPLE)
-	UiTheme.apply_button_style(_reroll_btn, Color("3c2d18"), UiTheme.COL_GOLD)
-	UiTheme.apply_button_style(_next_layer_btn, Color("1a3528"), UiTheme.COL_GREEN)
-	UiTheme.apply_button_style(_endless_btn, Color("203052"), UiTheme.COL_BLUE)
-	UiTheme.apply_button_style(_retry_btn, Color("4d1b24"), UiTheme.COL_GOLD)
-	UiTheme.apply_bar_style(_enemy_hp_bar, UiTheme.COL_CRIMSON)
-	_buy_zone.apply_colors(Color("15261d"), UiTheme.COL_GREEN)
-	_sell_zone.apply_colors(Color("281519"), UiTheme.COL_CRIMSON)
-
-
-func _process(_delta: float) -> void:
-	if _cursor_dot != null:
-		_cursor_dot.position = get_viewport().get_mouse_position()
-		var grabbing := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
-		_cursor_dot.color = UiTheme.COL_GOLD if grabbing else Color(0.95, 0.95, 1.0, 0.85)
-		_cursor_dot.scale = Vector2(1.25, 1.25) if grabbing else Vector2.ONE
+	_buy_zone.apply_colors(Color("d6ebd9"), Color("1c7c3e"))
+	_sell_zone.apply_colors(Color("f2d5d8"), Color("b8223c"))
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _end_overlay.visible or in_shop:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+		if not _end_overlay.visible and not in_shop:
+			_pause_popup.visible = not _pause_popup.visible
+		return
+
+	if _end_overlay.visible or _pause_popup.visible or in_shop or _resolving_turn:
 		return
 
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -156,18 +263,27 @@ func _unhandled_input(event: InputEvent) -> void:
 			_cycle_gesture(-1)
 
 
+func _play_sfx(stream: AudioStream, pitch: float = 1.0) -> void:
+	if _sfx_player == null or stream == null:
+		return
+	_sfx_player.stream = stream
+	_sfx_player.pitch_scale = pitch
+	_sfx_player.play()
+
+
 func _start_new_run() -> void:
 	run_state.reset_run()
 	_last_enemy_id = ""
 	_end_overlay.visible = false
+	_pause_popup.visible = false
 	_start_next_battle()
 
 
 func _start_next_battle() -> void:
 	in_shop = false
-	_battle_panel.visible = true
-	_shop_panel.visible = false
-	_gesture_row.visible = true
+	_resolving_turn = false
+	_shop_overlay.visible = false
+	_rings_row.visible = false
 
 	var enc := run_state.current_encounter_type()
 	var enemy_id := _pick_enemy_id(enc)
@@ -175,11 +291,28 @@ func _start_next_battle() -> void:
 
 	combat = CombatEngine.new(run_state, enemy_id, run_state.layer, enc, curses, rng)
 	selected_gesture = GameTypes.Gesture.ROCK
-	_clash_enemy_lbl.text = "Tangan Musuh: Menunggu..."
-	_clash_vs_lbl.text = "— VS —"
-	_clash_vs_lbl.modulate = UiTheme.COL_TEXT_MUTED
-	_combat_log_lbl.text = "Setel pose (1/2/3 atau Scroll), lalu Gebrak Bel!"
-	_enemy_quip_lbl.text = "\"%s\"" % combat.enemy_def.quips.get("intro", "...")
+	_impact_seq += 1
+	_turn_seq += 1
+	_enemy_fx_icon.visible = false
+	_dial_result_lbl.visible = false
+	_dial_sub_lbl.visible = false
+	_triangle_visuals.modulate.a = 1.0
+	_card_turn.texture = TEX_TURN_PLAYER
+	_enemy_quip_lbl.text = combat.enemy_def.quips.get("intro", "...")
+	_reset_avatar_feedback(_player_portrait_frame, _player_portrait)
+	_reset_avatar_feedback(_enemy_portrait_frame, _enemy_portrait_btn)
+	_set_enemy_portrait_state("neutral")
+	_set_player_portrait_state("neutral")
+
+	_enemy_hand.visible = false
+	_enemy_hand.position.y = ENEMY_HAND_HIDDEN_Y
+	_sync_player_hand_pose()
+	if DisplayServer.get_name() != "headless":
+		_player_hand.position.y = PLAYER_HAND_HIDDEN_Y
+		var intro_tw := create_tween()
+		intro_tw.tween_property(_player_hand, "position:y", PLAYER_HAND_READY_Y, 0.30).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	else:
+		_player_hand.position.y = PLAYER_HAND_READY_Y
 
 	if combat.battle_over and not combat.player_won_battle:
 		_show_game_over()
@@ -210,9 +343,8 @@ func _roll_curses(layer: int, enc: GameTypes.EncounterType) -> Array[String]:
 	if count == 0:
 		return []
 
-	var all_c: Array = GameCatalog.all_curses()
 	var ids: Array[String] = []
-	for c in all_c:
+	for c in GameCatalog.all_curses():
 		ids.append(c.id)
 	var picked: Array[String] = []
 	for _i in range(count):
@@ -228,6 +360,7 @@ func _select_gesture(g: GameTypes.Gesture) -> void:
 	if combat == null or not combat.can_player_pick_gesture(g):
 		return
 	selected_gesture = g
+	_play_sfx(SFX_CLICK, 1.0 + float(int(g)) * 0.08)
 	_refresh_all()
 
 
@@ -242,84 +375,262 @@ func _cycle_gesture(dir: int) -> void:
 func _on_poke_enemy() -> void:
 	if combat == null:
 		return
-	var poke_quip: String = combat.enemy_def.quips.get("poke", "Hei! Jangan mencolek!")
-	_enemy_quip_lbl.text = "\"%s\"" % poke_quip
+	_play_sfx(SFX_CLICK, 1.35)
+	_set_enemy_portrait_state("hurt")
+	_enemy_fx_icon.texture = TEX_FX_EXCLAIM
+	_enemy_fx_icon.visible = true
+	var poke_quip: String = combat.enemy_def.quips.get("poke", "Jangan sentuh!")
+	_enemy_quip_lbl.text = poke_quip
 
 
 func _on_magician_flip_pressed() -> void:
 	if combat != null and combat.try_magician_flip():
-		_combat_log_lbl.text = "Sarung Pesulap memutar Segitiga Hukum!"
+		_play_sfx(SFX_CONFIRM, 1.2)
+		_play_dial_impact("FLIP!", "Segitiga Terputar", Color(0.35, 0.72, 1.0), 0, false)
 		_refresh_all()
 
 
 func _on_bell_pressed() -> void:
-	if combat == null or combat.battle_over:
+	if combat == null or combat.battle_over or _resolving_turn:
 		return
 	if not combat.can_player_pick_gesture(selected_gesture):
 		_cycle_gesture(1)
 		return
+
+	_play_sfx(SFX_CLICK, 0.9)
+	_card_turn.texture = TEX_TURN_ENEMY
 
 	var tw := create_tween()
 	tw.tween_property(_bell_btn, "scale", Vector2(0.92, 0.92), 0.05)
 	tw.tween_property(_bell_btn, "scale", Vector2.ONE, 0.08)
 
 	var rep := combat.resolve_turn(selected_gesture)
-	_clash_enemy_lbl.text = "Tangan Musuh: %s" % GameTypes.gesture_name(rep["enemy_gesture"]).to_upper()
+	_update_enemy_hand_texture(rep["enemy_gesture"] as GameTypes.Gesture)
 
-	var parts: Array[String] = []
+	var main_txt := ""
+	var sub_parts: Array[String] = []
+	var impact_col := Color("ffd24a")
+	var hurt_flash := false
+
 	match rep["outcome"]:
 		GameTypes.Outcome.WIN:
-			_clash_vs_lbl.text = "MENANG!  -%d HP" % rep["damage_to_enemy"]
-			_clash_vs_lbl.modulate = UiTheme.COL_GOLD
-			parts.append("-%d HP musuh" % rep["damage_to_enemy"])
+			main_txt = "-%d" % rep["damage_to_enemy"]
+			impact_col = Color("ff9d2e") if int(rep["damage_to_enemy"]) >= 50 else Color("ffd24a")
+			sub_parts.append("MENANG!")
 			if rep["coins_gained"] > 0:
-				parts.append("+%d Koin" % rep["coins_gained"])
+				sub_parts.append("+$%d" % rep["coins_gained"])
 			if rep["healed"] > 0:
-				parts.append("+%d HP" % rep["healed"])
+				sub_parts.append("+%d HP" % rep["healed"])
 			if not rep["ring_triggers"].is_empty():
-				parts.append("%d× cincin aktif" % rep["ring_triggers"].size())
+				sub_parts.append("%dx Cincin" % rep["ring_triggers"].size())
 			if rep["magnet_discarded"]:
-				parts.append("Magnet buang 1 stok!")
+				sub_parts.append("Magnet!")
 		GameTypes.Outcome.DRAW:
-			_clash_vs_lbl.text = "SERI!  TARUHAN %d×" % rep["draw_multiplier"]
-			_clash_vs_lbl.modulate = UiTheme.COL_BLUE
-			parts.append("Seri! Taruhan naik ke %d×" % rep["draw_multiplier"])
-			var draw_quip: String = combat.enemy_def.quips.get("draw", "")
-			if draw_quip != "":
-				_enemy_quip_lbl.text = "\"%s\"" % draw_quip
+			main_txt = "%dx" % rep["draw_multiplier"]
+			impact_col = Color("4db8ff")
+			sub_parts.append("SERI!")
 		GameTypes.Outcome.LOSE:
-			_clash_vs_lbl.text = "KALAH!  -%d HP" % rep["damage_to_player"]
-			_clash_vs_lbl.modulate = UiTheme.COL_CRIMSON
-			parts.append("Pemain -%d HP" % rep["damage_to_player"])
+			hurt_flash = true
+			main_txt = "-%d" % rep["damage_to_player"]
+			impact_col = Color("ff3855")
 			if rep["life_broken"]:
-				parts.append("HEALTH GATE PECAH!")
+				sub_parts.append("HEALTH GATE!")
+			else:
+				sub_parts.append("KALAH!")
 			if not rep["shattered_rings"].is_empty():
-				parts.append("Cincin Kaca HANCUR!")
+				sub_parts.append("Kaca Pecah!")
 			if rep["locked_finger"] != -1:
-				parts.append("%s TERKUNCI!" % GameTypes.finger_name(rep["locked_finger"]))
+				sub_parts.append("%s Terkunci!" % GameTypes.finger_name(rep["locked_finger"]))
 
 	if rep["boss_event"] == "invert":
-		parts.append("Bos memutar Segitiga!")
-		_enemy_quip_lbl.text = "\"%s\"" % combat.enemy_def.quips.get("invert", "Aturan berubah.")
+		sub_parts.append("Terbalik!")
 	elif rep["boss_event"] == "break_edge":
-		parts.append("Bos memutus 1 jalur!")
-
+		sub_parts.append("Jalur Putus!")
 	if rep.get("bag_refilled", false):
-		parts.append("Musuh MARAH (+15 ATK)!")
+		sub_parts.append("Marah!")
 
-	_combat_log_lbl.text = "  |  ".join(parts)
+	var sub_txt := " | ".join(sub_parts)
+	var outcome := rep["outcome"] as GameTypes.Outcome
+	var ring_cnt := int(rep["ring_triggers"].size())
 
-	if not combat.can_player_pick_gesture(selected_gesture):
-		_cycle_gesture(1)
-
-	if combat.battle_over:
-		if combat.player_won_battle:
-			_handle_battle_victory()
+	if DisplayServer.get_name() == "headless":
+		_apply_turn_visuals(rep, outcome, main_txt, sub_txt, impact_col, ring_cnt, hurt_flash)
+		if combat.battle_over:
+			if combat.player_won_battle:
+				_handle_battle_victory()
+			else:
+				_show_game_over()
 		else:
-			_show_game_over()
+			_card_turn.texture = TEX_TURN_PLAYER
+			_refresh_all()
 		return
 
-	_refresh_all()
+	_resolving_turn = true
+	_turn_seq += 1
+	var my_turn_seq := _turn_seq
+	_enemy_hand.visible = false
+	_enemy_hand.position.y = ENEMY_HAND_HIDDEN_Y
+
+	var seq_tw := create_tween()
+	# 1. Wind-up: player hand pulls back before clash.
+	seq_tw.tween_property(_player_hand, "position:y", PLAYER_HAND_PULL_Y, 0.13).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	# 2. Clash forward: enemy hand reveals and lunges in while player hand strikes forward.
+	seq_tw.tween_callback(func() -> void:
+		if my_turn_seq != _turn_seq:
+			return
+		_enemy_hand.visible = true
+		_play_sfx(SFX_BELL, 1.0)
+	)
+	seq_tw.tween_property(_player_hand, "position:y", PLAYER_HAND_CLASH_Y, 0.08).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	seq_tw.parallel().tween_property(_enemy_hand, "position:y", ENEMY_HAND_CLASH_Y, 0.08).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	# 3. Impact inside the dial + recoil back to ready position.
+	seq_tw.tween_callback(func() -> void:
+		if my_turn_seq != _turn_seq:
+			return
+		_apply_turn_visuals(rep, outcome, main_txt, sub_txt, impact_col, ring_cnt, hurt_flash)
+		if not combat.can_player_pick_gesture(selected_gesture):
+			_cycle_gesture(1)
+		_refresh_all()
+		if hurt_flash:
+			_player_hand.texture = TEX_PH_HURT
+	)
+	seq_tw.tween_property(_player_hand, "position:y", PLAYER_HAND_READY_Y, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	# 4. Hold enemy pose briefly, then enemy hand retreats off-screen.
+	seq_tw.tween_interval(0.45)
+	seq_tw.tween_property(_enemy_hand, "position:y", ENEMY_HAND_HIDDEN_Y, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	seq_tw.tween_callback(func() -> void:
+		if my_turn_seq != _turn_seq:
+			return
+		_enemy_hand.visible = false
+		_resolving_turn = false
+		if combat.battle_over:
+			if combat.player_won_battle:
+				_handle_battle_victory()
+			else:
+				_show_game_over()
+		else:
+			_card_turn.texture = TEX_TURN_PLAYER
+	)
+
+
+func _apply_turn_visuals(
+	rep: Dictionary,
+	outcome: GameTypes.Outcome,
+	main_txt: String,
+	sub_txt: String,
+	impact_col: Color,
+	ring_cnt: int,
+	hurt_flash: bool
+) -> void:
+	match outcome:
+		GameTypes.Outcome.WIN:
+			_set_enemy_portrait_state("hurt")
+			_set_player_portrait_state("smug")
+			_enemy_fx_icon.texture = TEX_FX_GLOOM
+			_enemy_fx_icon.visible = true
+			_play_sfx(SFX_CONFIRM, 1.1)
+			if int(rep.get("damage_to_enemy", 0)) > 0:
+				_play_avatar_feedback(_enemy_portrait_frame, _enemy_portrait_btn, AVATAR_RED_FLASH, true)
+			if rep.get("poisoned", false):
+				_play_avatar_feedback(_player_portrait_frame, _player_portrait, AVATAR_RED_FLASH, true)
+			else:
+				_play_avatar_feedback(_player_portrait_frame, _player_portrait, AVATAR_GREEN_FLASH, false)
+		GameTypes.Outcome.DRAW:
+			_set_enemy_portrait_state("neutral")
+			_set_player_portrait_state("neutral")
+			_enemy_fx_icon.visible = false
+			var draw_quip: String = combat.enemy_def.quips.get("draw", "")
+			if draw_quip != "":
+				_enemy_quip_lbl.text = draw_quip
+			if rep.get("poisoned", false):
+				_play_avatar_feedback(_player_portrait_frame, _player_portrait, AVATAR_RED_FLASH, true)
+		GameTypes.Outcome.LOSE:
+			_set_enemy_portrait_state("smug")
+			_set_player_portrait_state("shock")
+			_enemy_fx_icon.texture = TEX_FX_EXCLAIM
+			_enemy_fx_icon.visible = true
+			_player_hand.texture = TEX_PH_HURT
+			_play_avatar_feedback(_enemy_portrait_frame, _enemy_portrait_btn, AVATAR_GREEN_FLASH, false)
+			if int(rep.get("damage_to_player", 0)) > 0 or rep.get("poisoned", false):
+				_play_avatar_feedback(_player_portrait_frame, _player_portrait, AVATAR_RED_FLASH, true)
+
+	if rep["boss_event"] == "invert":
+		_enemy_quip_lbl.text = combat.enemy_def.quips.get("invert", "Aturan berubah.")
+
+	_play_dial_impact(main_txt, sub_txt, impact_col, ring_cnt, hurt_flash)
+
+
+func _play_dial_impact(main_text: String, sub_text: String, col: Color, ring_count: int, hurt_flash: bool) -> void:
+	_impact_seq += 1
+	var my_seq := _impact_seq
+	if _impact_tween != null and _impact_tween.is_valid():
+		_impact_tween.kill()
+
+	_dial_result_lbl.text = main_text
+	_dial_result_lbl.add_theme_color_override("font_color", col)
+	_dial_result_lbl.visible = true
+	_dial_result_lbl.modulate.a = 1.0
+	_dial_result_lbl.scale = Vector2(0.35, 0.35)
+
+	_dial_sub_lbl.text = sub_text
+	_dial_sub_lbl.visible = sub_text != ""
+	_dial_sub_lbl.modulate.a = 1.0
+
+	_dial_flash.color = Color(col.r, col.g, col.b, 0.50)
+	_law_dial.scale = Vector2(1.12, 1.12)
+	_triangle_visuals.modulate.a = 0.18
+
+	_impact_tween = create_tween().set_parallel(true)
+	_impact_tween.tween_property(_dial_result_lbl, "scale", Vector2(1.22, 1.22), 0.10).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_impact_tween.tween_property(_dial_result_lbl, "scale", Vector2.ONE, 0.10).set_delay(0.10)
+	_impact_tween.tween_property(_law_dial, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+	_impact_tween.tween_property(_dial_flash, "color:a", 0.0, 0.30)
+
+	# Micro screen-shake on TabletopArea.
+	var shake_tw := create_tween()
+	var amp := 7.0 if hurt_flash or ring_count > 0 else 4.0
+	shake_tw.tween_property(_tabletop_area, "position", Vector2(amp, -amp * 0.6), 0.03)
+	shake_tw.tween_property(_tabletop_area, "position", Vector2(-amp * 0.8, amp * 0.5), 0.04)
+	shake_tw.tween_property(_tabletop_area, "position", Vector2(amp * 0.4, -amp * 0.3), 0.04)
+	shake_tw.tween_property(_tabletop_area, "position", Vector2.ZERO, 0.05)
+
+	# Ascending ring chimes (Balatro-style feedback).
+	for i in range(mini(ring_count, 4)):
+		var chime_tw := create_tween()
+		chime_tw.tween_interval(0.06 * float(i + 1))
+		chime_tw.tween_callback(_play_sfx.bind(SFX_CONFIRM, 1.05 + float(i) * 0.12))
+
+	# Hold then fade out number and restore triangle visuals.
+	var fade_tw := create_tween()
+	fade_tw.tween_interval(0.55)
+	fade_tw.tween_callback(func() -> void:
+		if my_seq == _impact_seq and hurt_flash and not battle_over_safe():
+			_sync_player_hand_pose()
+	)
+	fade_tw.tween_interval(0.25)
+	fade_tw.set_parallel(true)
+	fade_tw.tween_property(_dial_result_lbl, "modulate:a", 0.0, 0.24)
+	fade_tw.tween_property(_dial_sub_lbl, "modulate:a", 0.0, 0.24)
+	fade_tw.tween_property(_triangle_visuals, "modulate:a", 1.0, 0.24)
+	fade_tw.chain().tween_callback(func() -> void:
+		if my_seq == _impact_seq:
+			_dial_result_lbl.visible = false
+			_dial_sub_lbl.visible = false
+	)
+
+
+func battle_over_safe() -> bool:
+	return combat == null or combat.battle_over
+
+
+func _sync_player_hand_pose() -> void:
+	match selected_gesture:
+		GameTypes.Gesture.ROCK:
+			_player_hand.texture = TEX_PH_ROCK
+		GameTypes.Gesture.SCISSORS:
+			_player_hand.texture = TEX_PH_SCISSORS
+		GameTypes.Gesture.PAPER:
+			_player_hand.texture = TEX_PH_PAPER
 
 
 func _handle_battle_victory() -> void:
@@ -342,10 +653,10 @@ func _handle_battle_victory() -> void:
 func _open_shop() -> void:
 	in_shop = true
 	combat = null
-	_battle_panel.visible = false
-	_shop_panel.visible = true
-	_gesture_row.visible = false
-	_shop_log_lbl.text = "Menang Bos! Seret barang ke Keranjang atau atur ulang posisi cincin di jarimu."
+	_set_player_portrait_state("happy")
+	_shop_overlay.visible = true
+	_rings_row.visible = true
+	_shop_log_lbl.text = "Menang Bos! Seret barang ke Keranjang atau double-click untuk beli."
 	_roll_shop_offers()
 	run_state.save_to_disk(true)
 	_refresh_all()
@@ -394,7 +705,7 @@ func _roll_shop_offers() -> void:
 		"gesture": upg_g,
 		"title": "Upgrade %s (+10)" % GameTypes.gesture_name(upg_g),
 		"cost": 6,
-		"desc": "Naikkan Base Damage gestur %s permanen +10." % GameTypes.gesture_name(upg_g),
+		"desc": "Naikkan Base Damage %s permanen +10." % GameTypes.gesture_name(upg_g),
 		"sold": false,
 		"can_buy": true,
 	})
@@ -437,6 +748,7 @@ func _on_reroll_pressed() -> void:
 		_shop_log_lbl.text = "Koin tidak cukup untuk Reroll (butuh 3 Koin)."
 		return
 	run_state.coins -= 3
+	_play_sfx(SFX_BELL, 1.2)
 	_roll_shop_offers()
 	_shop_log_lbl.text = "Stok toko di-reroll!"
 	_refresh_all()
@@ -469,7 +781,7 @@ func _buy_shop_offer(shop_idx: int, target_slot: int) -> void:
 		"ring":
 			var slot := target_slot if target_slot != -1 else run_state.first_empty_ring_slot()
 			if slot == -1 or not run_state.equip_ring(slot, offer["id"]):
-				_shop_log_lbl.text = "Slot jari penuh! Jual cincin lama dulu atau seret ke slot kosong."
+				_shop_log_lbl.text = "Slot jari penuh! Jual cincin lama dulu."
 				return
 		"glove":
 			run_state.glove_id = offer["id"]
@@ -477,22 +789,26 @@ func _buy_shop_offer(shop_idx: int, target_slot: int) -> void:
 			run_state.upgrade_gesture(offer["gesture"])
 		"bandage":
 			if run_state.current_life_hp >= GameTypes.LIFE_MAX_HP:
-				_shop_log_lbl.text = "HP nyawa aktif sudah penuh (60/60)."
+				_shop_log_lbl.text = "HP nyawa aktif sudah penuh."
 				return
 			run_state.heal_active_life(30)
+			_play_avatar_feedback(_player_portrait_frame, _player_portrait, AVATAR_GREEN_FLASH, false)
 		"extra_life":
 			if not run_state.add_extra_life():
 				_shop_log_lbl.text = "Nyawa sudah maksimal (3)."
 				return
+			_play_avatar_feedback(_player_portrait_frame, _player_portrait, AVATAR_GREEN_FLASH, false)
 
 	run_state.coins -= cost
 	offer["sold"] = true
+	_play_sfx(SFX_CONFIRM, 1.0)
 	_shop_log_lbl.text = "Membeli %s!" % offer["title"]
 	_refresh_all()
 
 
 func _on_ring_moved(from_idx: int, to_idx: int) -> void:
 	if run_state.swap_or_move_ring(from_idx, to_idx):
+		_play_sfx(SFX_CLICK, 1.1)
 		_shop_log_lbl.text = "Cincin dipindah dari %s ke %s." % [GameTypes.finger_name(from_idx), GameTypes.finger_name(to_idx)]
 		_refresh_all()
 
@@ -501,7 +817,8 @@ func _on_sell_ring_dropped(data: Dictionary) -> void:
 	var idx := int(data.get("slot_index", -1))
 	var refund := run_state.sell_ring(idx)
 	if refund > 0:
-		_shop_log_lbl.text = "Cincin dijual seharga +%d Koin." % refund
+		_play_sfx(SFX_CONFIRM, 0.85)
+		_shop_log_lbl.text = "Cincin dijual seharga +$%d." % refund
 		_refresh_all()
 
 
@@ -511,12 +828,10 @@ func _on_leave_shop_pressed() -> void:
 
 
 func _show_victory_screen() -> void:
-	_end_card.add_theme_stylebox_override("panel", UiTheme.make_card(UiTheme.COL_SURFACE, UiTheme.COL_GOLD, 3, 8))
 	_end_title_lbl.text = "DIMENSI DITAKLUKKAN!"
-	_end_title_lbl.modulate = UiTheme.COL_GOLD
-	_end_desc_lbl.text = "Kamu mengalahkan Hakim Dimensi di Lapisan 5 dengan sisa %d Nyawa dan %d Koin." % [run_state.lives, run_state.coins]
+	_end_desc_lbl.text = "Kamu mengalahkan Hakim Dimensi di Lapisan 5 dengan sisa %d Nyawa dan $%d." % [run_state.lives, run_state.coins]
 	_endless_btn.visible = true
-	_retry_btn.text = "Main Lagi (Lapisan 1)"
+	_retry_btn.label_text = "Main Lagi"
 	_end_overlay.visible = true
 	_refresh_all()
 
@@ -524,12 +839,10 @@ func _show_victory_screen() -> void:
 func _show_game_over() -> void:
 	RunState.clear_save()
 	var enemy_name := combat.enemy_def.display_name if combat != null else "Musuh"
-	_end_card.add_theme_stylebox_override("panel", UiTheme.make_card(UiTheme.COL_SURFACE, UiTheme.COL_CRIMSON, 3, 8))
 	_end_title_lbl.text = "GAME OVER"
-	_end_title_lbl.modulate = UiTheme.COL_CRIMSON
 	_end_desc_lbl.text = "%s mengakhiri run kamu di Lapisan %d.\nPermadeath: semua sarung tangan dan cincin rontok!" % [enemy_name, run_state.layer]
 	_endless_btn.visible = false
-	_retry_btn.text = "COBA LAGI"
+	_retry_btn.label_text = "COBA LAGI"
 	_end_overlay.visible = true
 	_refresh_all()
 
@@ -547,117 +860,209 @@ func _on_menu_pressed() -> void:
 
 
 func _refresh_all() -> void:
-	var enc_names: Array[String] = ["Biasa", "Elit", "Bos"]
-	var enc_label: String = "Toko" if in_shop else enc_names[int(run_state.current_encounter_type())]
-	_header_lbl.text = "LAPISAN %d // %d-3  [%s]" % [run_state.layer, run_state.encounter_index + 1, enc_label.to_upper()]
-	_coins_lbl.text = "KOIN: %d" % run_state.coins
+	_coins_lbl.text = "$ %d" % run_state.coins
+	_shop_coins_lbl.text = "$ %d" % run_state.coins
+	_layer_title_lbl.text = LAYER_TITLES[clampi(run_state.layer - 1, 0, LAYER_TITLES.size() - 1)]
 
-	var inverted := combat != null and combat.triangle_mode == GameTypes.TriangleMode.INVERTED
-	var accent_col := UiTheme.accent(inverted)
-	_bg_rect.color = Color("0a111f") if inverted else UiTheme.COL_BG_DARK
-	_header_panel.add_theme_stylebox_override("panel", UiTheme.make_card(UiTheme.COL_SURFACE, accent_col, 2, 3))
+	match run_state.encounter_index:
+		0:
+			_card_stage_box.texture = TEX_STAGE_1
+		1:
+			_card_stage_box.texture = TEX_STAGE_2
+		_:
+			_card_stage_box.texture = TEX_STAGE_3
 
 	if combat != null:
-		_triangle_badge.text = "HUKUM: TERBALIK" if inverted else "HUKUM: NORMAL"
-		_triangle_badge.modulate = accent_col
-		_refresh_battle(inverted, accent_col)
+		_refresh_battle()
 	else:
-		_triangle_badge.text = "TOKO ANTAR LAPISAN"
-		_triangle_badge.modulate = UiTheme.COL_GOLD
 		_refresh_shop()
 
 	_refresh_player_bar()
 
 
-func _refresh_battle(inverted: bool, accent_col: Color) -> void:
+func _refresh_battle() -> void:
 	_enemy_name_lbl.text = combat.enemy_def.display_name
-	_enemy_portrait_btn.text = "%s\n(Colek!)" % combat.enemy_def.display_name.to_upper()
 	_enemy_hp_bar.max_value = combat.enemy_max_hp
-	_enemy_hp_bar.value = combat.enemy_hp
-	_enemy_hp_lbl.text = "%d / %d HP" % [combat.enemy_hp, combat.enemy_max_hp]
-	_enemy_atk_lbl.text = "ATK %d%s" % [combat.enemy_attack, " (Marah ×%d)" % combat.enrage_stacks if combat.enrage_stacks > 0 else ""]
+	_sync_hp_bar_shader(_enemy_hp_bar, _enemy_hp_graphic)
+	var e_hp_tw := create_tween()
+	e_hp_tw.tween_property(_enemy_hp_bar, "value", float(combat.enemy_hp), 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_enemy_hp_lbl.text = "%d / %d" % [combat.enemy_hp, combat.enemy_max_hp]
+	_enemy_hand.modulate = _enemy_tint_color(combat.enemy_def.id)
 
+	var enrage_txt := " (Marah x%d)" % combat.enrage_stacks if combat.enrage_stacks > 0 else ""
+	_meta_stats_lbl.text = "BET: %dx  |  ATK: %d%s" % [combat.draw_multiplier, combat.enemy_attack, enrage_txt]
+
+	# Enemy curses
 	for c in _enemy_curse_row.get_children():
 		c.queue_free()
 	for cid in combat.curses:
 		var cdef := GameCatalog.get_curse(cid)
 		if cdef == null:
 			continue
-		var pill := PanelContainer.new()
-		pill.add_theme_stylebox_override("panel", UiTheme.make_card(Color("271938"), UiTheme.COL_PURPLE, 1, 0, 2))
+		var pill := Label.new()
+		pill.text = "[%s]" % cdef.display_name
 		pill.tooltip_text = cdef.desc
 		pill.mouse_filter = Control.MOUSE_FILTER_STOP
-		var tag := Label.new()
-		tag.text = cdef.display_name.to_upper()
-		tag.add_theme_font_size_override("font_size", 11)
-		tag.modulate = Color(0.90, 0.72, 1.0)
-		tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		pill.add_child(tag)
+		pill.add_theme_color_override("font_color", Color("7a00b8"))
+		pill.add_theme_font_size_override("font_size", 11)
 		_enemy_curse_row.add_child(pill)
 
+	# Enemy bag counts (Rock, Scissors, Paper, Hidden ?)
 	for c in _bag_container.get_children():
 		c.queue_free()
+	var counts := {GameTypes.Gesture.ROCK: 0, GameTypes.Gesture.SCISSORS: 0, GameTypes.Gesture.PAPER: 0}
+	var hidden_count := 0
 	for item in combat.bag:
-		var chip := PanelContainer.new()
-		chip.custom_minimum_size = Vector2(34, 34)
-		var lbl := Label.new()
-		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		lbl.add_theme_font_size_override("font_size", 13)
 		if item["used"]:
-			lbl.text = "×"
-			lbl.modulate = Color(0.42, 0.40, 0.48)
-			chip.add_theme_stylebox_override("panel", UiTheme.make_card(Color("16141a"), Color("2a2633"), 1, 0, 2))
-		elif item["hidden"]:
-			lbl.text = "?"
-			lbl.modulate = Color(0.86, 0.72, 1.0)
-			chip.add_theme_stylebox_override("panel", UiTheme.make_card(Color("281a3a"), UiTheme.COL_PURPLE, 1, 0, 2))
+			continue
+		if item["hidden"]:
+			hidden_count += 1
 		else:
-			match item["gesture"]:
-				GameTypes.Gesture.ROCK:
-					lbl.text = "B"
-					chip.add_theme_stylebox_override("panel", UiTheme.make_card(Color("342e38"), Color("7e7588"), 1, 0, 2))
-				GameTypes.Gesture.SCISSORS:
-					lbl.text = "G"
-					chip.add_theme_stylebox_override("panel", UiTheme.make_card(Color("3b1a23"), UiTheme.COL_CRIMSON, 1, 0, 2))
-				GameTypes.Gesture.PAPER:
-					lbl.text = "K"
-					chip.add_theme_stylebox_override("panel", UiTheme.make_card(Color("1a2a42"), UiTheme.COL_BLUE, 1, 0, 2))
-		chip.add_child(lbl)
-		_bag_container.add_child(chip)
+			counts[item["gesture"]] = int(counts[item["gesture"]]) + 1
 
-	_law_card.add_theme_stylebox_override("panel", UiTheme.make_card(UiTheme.COL_SURFACE, accent_col, 2, 4))
-	_law_title_lbl.text = "SEGITIGA HUKUM (%s)" % ("TERBALIK" if inverted else "NORMAL")
-	_law_title_lbl.modulate = accent_col
-	var arrow := "<" if inverted else ">"
-	var law_txt := "BATU %s GUNTING\nGUNTING %s KERTAS\nKERTAS %s BATU" % [arrow, arrow, arrow]
-	if combat.broken_pair.size() == 2:
-		law_txt += "\n[PUTUS: %s-%s = SERI]" % [GameTypes.gesture_name(combat.broken_pair[0]), GameTypes.gesture_name(combat.broken_pair[1])]
-	_law_diagram_lbl.text = law_txt
+	_add_bag_counter(TEX_ICO_PAPER, counts[GameTypes.Gesture.PAPER])
+	_add_bag_counter(TEX_ICO_SCISSOR, counts[GameTypes.Gesture.SCISSORS])
+	_add_bag_counter(TEX_ICO_ROCK, counts[GameTypes.Gesture.ROCK])
+	if hidden_count > 0:
+		var q_lbl := Label.new()
+		q_lbl.text = "? %dx" % hidden_count
+		q_lbl.tooltip_text = "Tangan misteri tersembunyi (%d)" % hidden_count
+		q_lbl.mouse_filter = Control.MOUSE_FILTER_STOP
+		q_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		q_lbl.add_theme_color_override("font_color", Color("7a00b8"))
+		q_lbl.add_theme_font_size_override("font_size", 15)
+		_bag_container.add_child(q_lbl)
 
-	_draw_bet_lbl.text = "TARUHAN SERI: %d×" % combat.draw_multiplier
-
-	var passives: Array[String] = []
-	if combat.revealed_not_coming_gesture != -1:
-		passives.append("Medis: Pasti BUKAN %s" % GameTypes.gesture_name(combat.revealed_not_coming_gesture as GameTypes.Gesture))
-	if combat.iron_stored_damage > 0:
-		passives.append("Sarung Besi: +%d Base Dmg" % combat.iron_stored_damage)
-	_passive_status_lbl.text = "\n".join(passives)
-
-	var finger_desc := "0 Jari" if selected_gesture == GameTypes.Gesture.ROCK else ("2 Jari (2×)" if selected_gesture == GameTypes.Gesture.SCISSORS else "5 Jari Berantai")
-	_clash_player_lbl.text = "Tangan Kiri: %s  (%s)" % [GameTypes.gesture_name(selected_gesture).to_upper(), finger_desc]
+	# Law Triangle arrows (Normal vs Inverted + Broken edge)
+	var inverted := combat.triangle_mode == GameTypes.TriangleMode.INVERTED
+	_update_law_triangle(inverted, combat.broken_pair)
 
 	_magician_btn.visible = run_state.glove_id == "magician" and combat.glove_effects_enabled()
 	_magician_btn.disabled = combat.magician_flip_used
 
-	for g in range(3):
-		var g_enum := g as GameTypes.Gesture
-		var btn := _gesture_btns[g]
-		btn.disabled = not combat.can_player_pick_gesture(g_enum)
-		if selected_gesture == g_enum:
-			UiTheme.apply_button_style(btn, Color("473114"), UiTheme.COL_GOLD)
-		else:
-			UiTheme.apply_button_style(btn, UiTheme.COL_SURFACE_ALT, Color("3c364a"))
+	# Player hand pose
+	_sync_player_hand_pose()
+
+
+func _add_bag_counter(tex: Texture2D, count: int) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 3)
+	var ico := TextureRect.new()
+	ico.custom_minimum_size = Vector2(24, 24)
+	ico.texture = tex
+	ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	row.add_child(ico)
+	var lbl := Label.new()
+	lbl.text = "%dx" % count
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lbl.add_theme_color_override("font_color", Color.BLACK)
+	lbl.add_theme_font_size_override("font_size", 15)
+	row.add_child(lbl)
+	_bag_container.add_child(row)
+
+
+func _update_law_triangle(inverted: bool, pair: Array) -> void:
+	_arrow_group.scale = Vector2(-1.0, 1.0) if inverted else Vector2.ONE
+	_arrow_group.modulate = Color(0.35, 0.72, 1.0) if inverted else Color.WHITE
+
+	for arrow in [_arrow_sp, _arrow_pr, _arrow_rs]:
+		_set_arrow_mask(arrow, false, false)
+
+	_broken_edge_icon.visible = pair.size() == 2
+	if not _broken_edge_icon.visible:
+		return
+
+	var has_p := pair.has(GameTypes.Gesture.PAPER)
+	var has_r := pair.has(GameTypes.Gesture.ROCK)
+	if has_p and has_r:
+		_broken_edge_icon.rotation = 0.0
+		_set_arrow_mask(_arrow_sp if inverted else _arrow_pr, true, false)
+		_set_arrow_mask(_arrow_pr if inverted else _arrow_rs, false, true)
+	elif has_r:
+		_broken_edge_icon.rotation = 2.0944
+		_set_arrow_mask(_arrow_rs, true, false)
+		_set_arrow_mask(_arrow_sp, false, true)
+	else:
+		_broken_edge_icon.rotation = 4.18879
+		_set_arrow_mask(_arrow_pr if inverted else _arrow_sp, true, false)
+		_set_arrow_mask(_arrow_rs if inverted else _arrow_pr, false, true)
+
+
+func _set_arrow_mask(arrow: TextureRect, hide_arrow: bool, hide_flat: bool) -> void:
+	var mat := arrow.material as ShaderMaterial
+	if mat:
+		mat.set_shader_parameter("hide_arrow_leg", hide_arrow)
+		mat.set_shader_parameter("hide_flat_leg", hide_flat)
+
+
+func _update_enemy_hand_texture(g: GameTypes.Gesture) -> void:
+	match g:
+		GameTypes.Gesture.ROCK:
+			_enemy_hand.texture = TEX_EH_ROCK
+		GameTypes.Gesture.SCISSORS:
+			_enemy_hand.texture = TEX_EH_SCISSOR
+		GameTypes.Gesture.PAPER:
+			_enemy_hand.texture = TEX_EH_PAPER
+
+
+func _set_enemy_portrait_state(state: String) -> void:
+	var enemy_id: String = combat.enemy_def.id if combat != null else "gambler"
+	var portraits: Dictionary = ENEMY_PORTRAITS.get(enemy_id, ENEMY_PORTRAITS["gambler"])
+	_enemy_portrait_btn.texture_normal = portraits.get(state, portraits["neutral"])
+
+
+func _set_player_portrait_state(state: String) -> void:
+	_player_portrait.texture = MC_PORTRAITS.get(state, MC_PORTRAITS["neutral"])
+
+
+func _reset_avatar_feedback(frame: Control, avatar: CanvasItem) -> void:
+	if _portrait_tweens.has(frame):
+		for tw in _portrait_tweens[frame]:
+			if tw != null and tw.is_valid():
+				tw.kill()
+		_portrait_tweens.erase(frame)
+	frame.position = _portrait_base_pos.get(frame, frame.position)
+	avatar.modulate = Color.WHITE
+
+
+func _play_avatar_feedback(frame: Control, avatar: CanvasItem, flash_col: Color, shake: bool) -> void:
+	_reset_avatar_feedback(frame, avatar)
+	_last_avatar_fx[avatar] = {"color": flash_col, "shake": shake}
+	if DisplayServer.get_name() == "headless":
+		return
+
+	var base_pos: Vector2 = _portrait_base_pos.get(frame, frame.position)
+	var active_tweens: Array[Tween] = []
+	avatar.modulate = flash_col
+	var col_tw := create_tween()
+	col_tw.tween_property(avatar, "modulate", Color.WHITE, 0.30).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	active_tweens.append(col_tw)
+
+	if shake:
+		var shake_tw := create_tween()
+		for off in [Vector2(6, -3), Vector2(-6, 3), Vector2(4, 2), Vector2(-4, -2), Vector2(2, 1), Vector2.ZERO]:
+			shake_tw.tween_property(frame, "position", base_pos + off, 0.04)
+		active_tweens.append(shake_tw)
+
+	_portrait_tweens[frame] = active_tweens
+
+
+func _enemy_tint_color(enemy_id: String) -> Color:
+	match enemy_id:
+		"tailor":
+			return Color(0.16, 0.85, 0.78)
+		"bruiser":
+			return Color(0.85, 0.35, 0.35)
+		"stamper":
+			return Color(0.65, 0.72, 0.82)
+		"mimic":
+			return Color(0.72, 0.55, 0.92)
+		"gambler":
+			return Color(0.95, 0.76, 0.35)
+		"judge":
+			return Color(0.88, 0.88, 0.95)
+	return Color.WHITE
 
 
 func _refresh_shop() -> void:
@@ -670,25 +1075,15 @@ func _refresh_shop() -> void:
 
 
 func _refresh_player_bar() -> void:
-	var hearts := ""
+	_sync_hp_bar_shader(_hp_bar, _player_hp_graphic)
+	var p_hp_tw := create_tween()
+	p_hp_tw.tween_property(_hp_bar, "value", float(run_state.current_life_hp), 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_hp_val_lbl.text = "%d / %d" % [run_state.current_life_hp, GameTypes.LIFE_MAX_HP]
 	for i in range(GameTypes.MAX_LIVES):
-		hearts += "♥ " if i < run_state.lives else "♡ "
-	_lives_lbl.text = "NYAWA: %s" % hearts.strip_edges()
-	_hp_bar.value = run_state.current_life_hp
-	_hp_val_lbl.text = "%d / %d HP" % [run_state.current_life_hp, GameTypes.LIFE_MAX_HP]
-	var hp_col := UiTheme.COL_GOLD if run_state.current_life_hp <= 25 else UiTheme.COL_GREEN
-	UiTheme.apply_bar_style(_hp_bar, hp_col)
+		_heart_icons[i].texture = TEX_HEART_FULL if i < run_state.lives else TEX_HEART_BROKEN
 
 	var g_def := GameCatalog.get_glove(run_state.glove_id)
-	var disabled_suffix := " [NONAKTIF]" if (combat != null and not combat.glove_effects_enabled()) else ""
-	_glove_lbl.text = "Sarung: %s%s" % [g_def.display_name, disabled_suffix]
-	_glove_lbl.tooltip_text = "%s\nUmum: %s\nBatu: %s" % [g_def.display_name, g_def.general_desc, g_def.rock_desc]
-
-	_base_dmg_lbl.text = "Base — B:%d  G:%d  K:%d" % [
-		run_state.gesture_base_damage[GameTypes.Gesture.ROCK],
-		run_state.gesture_base_damage[GameTypes.Gesture.SCISSORS],
-		run_state.gesture_base_damage[GameTypes.Gesture.PAPER],
-	]
+	_player_box.tooltip_text = "%s\nUmum: %s\nBatu: %s" % [g_def.display_name, g_def.general_desc, g_def.rock_desc]
 
 	var active_fingers: Array[int] = []
 	if not in_shop:
@@ -697,3 +1092,9 @@ func _refresh_player_bar() -> void:
 		var locked := combat != null and combat.is_finger_locked(i)
 		var highlighted := (not in_shop) and active_fingers.has(i) and not locked
 		_ring_widgets[i].refresh(run_state.ring_slots[i], locked, highlighted, in_shop)
+
+
+func _sync_hp_bar_shader(bar: ProgressBar, graphic: ColorRect) -> void:
+	var mat := graphic.material as ShaderMaterial
+	if mat:
+		mat.set_shader_parameter("fill_ratio", clampf(bar.value / maxf(bar.max_value, 1.0), 0.0, 1.0))

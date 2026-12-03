@@ -53,11 +53,11 @@ void fragment() {
 	if (tube_mask <= 0.001) {
 		COLOR = vec4(0.012, 0.01, 0.018, 1.0);
 	} else {
-		// Periodic VHS tracking wave + subtle horizontal micro-jitter.
+		// Periodic VHS tracking wave + subtle horizontal micro-jitter (0 when vhs_tracking_strength == 0).
 		float track_pos = fract(TIME * 0.14);
 		float track_band = smoothstep(0.045, 0.0, abs(uv.y - track_pos));
 		float jitter = sin(uv.y * 120.0 + TIME * 28.0) * vhs_tracking_strength * track_band;
-		jitter += (hash12(vec2(floor(uv.y * 240.0), floor(TIME * 30.0))) - 0.5) * 0.0012 * (0.25 + track_band * 2.5);
+		jitter += (hash12(vec2(floor(uv.y * 240.0), floor(TIME * 30.0))) - 0.5) * vhs_tracking_strength * 0.3 * (0.25 + track_band * 2.5);
 		vec2 sample_uv = vec2(clamp(uv.x + jitter, 0.0, 1.0), uv.y);
 
 		vec2 from_center = uv - vec2(0.5);
@@ -93,10 +93,12 @@ void fragment() {
 		// Brightness compensation for scanline + grille energy loss.
 		col *= 1.0 + scanline_opacity * 0.22 + grille_strength * 0.12;
 
-		// VHS static speckles (stronger on the tracking band).
-		float grain = hash12(uv * vec2(640.0, 360.0) + floor(TIME * 24.0) * 19.0);
-		float static_line = step(0.985, grain) * track_band * 0.22;
-		col += (grain - 0.5) * vhs_noise_opacity + vec3(static_line);
+		// VHS static speckles (0 when vhs_noise_opacity == 0).
+		if (vhs_noise_opacity > 0.0001) {
+			float grain = hash12(uv * vec2(640.0, 360.0) + floor(TIME * 24.0) * 19.0);
+			float static_line = step(0.985, grain) * track_band * 0.22 * clamp(vhs_noise_opacity * 10.0, 0.0, 1.0);
+			col += (grain - 0.5) * vhs_noise_opacity + vec3(static_line);
+		}
 
 		// Subtle tube glass glare near top-left + mild edge vignette.
 		float glare = smoothstep(0.65, 0.0, length(uv - vec2(0.22, 0.16))) * glass_glare;
