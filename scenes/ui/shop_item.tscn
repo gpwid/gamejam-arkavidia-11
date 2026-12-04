@@ -24,6 +24,7 @@ shadow_offset = Vector2(4, 4)
 [node name="ShopItem" type="PanelContainer"]
 custom_minimum_size = Vector2(230, 108)
 mouse_filter = 0
+mouse_default_cursor_shape = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_item")
 script = ExtResource("1_script")
 

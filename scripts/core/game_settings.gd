@@ -21,6 +21,15 @@ const AUDIO_BUS_KEYS := {
 	KEY_SFX: BUS_SFX,
 }
 
+const CURSOR_SIZE_PX := 48
+const HOTSPOT_POINT := Vector2(3, 3)
+const HOTSPOT_PINCH := Vector2(4, 16)
+const HOTSPOT_GRAB := Vector2(20, 22)
+
+const TEX_CURSOR_POINT := preload("res://assets/characters/hand_point.png")
+const TEX_CURSOR_PINCH := preload("res://assets/characters/hand_pinch.png")
+const TEX_CURSOR_GRAB := preload("res://assets/characters/hand_grab.png")
+
 var config_path: String = DEFAULT_SETTINGS_PATH
 var volumes: Dictionary = {
 	KEY_MASTER: 100.0,
@@ -29,9 +38,68 @@ var volumes: Dictionary = {
 }
 var fullscreen_mode: bool = false
 
+var _cursor_point: ImageTexture = null
+var _cursor_pinch: ImageTexture = null
+var _cursor_grab: ImageTexture = null
+var _cursor_grabbing: bool = false
+
 
 func _ready() -> void:
 	load_and_apply()
+	_init_cursors()
+
+
+func _exit_tree() -> void:
+	if DisplayServer.get_name() != "headless":
+		for shape in [Input.CURSOR_ARROW, Input.CURSOR_POINTING_HAND, Input.CURSOR_DRAG, Input.CURSOR_CAN_DROP]:
+			Input.set_custom_mouse_cursor(null, shape)
+	_cursor_point = null
+	_cursor_pinch = null
+	_cursor_grab = null
+
+
+func _input(event: InputEvent) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		_set_cursor_grabbing(event.pressed)
+	elif event is InputEventMouseMotion and _cursor_grabbing and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		_set_cursor_grabbing(false)
+
+
+func _init_cursors() -> void:
+	_cursor_point = _make_cursor_texture(TEX_CURSOR_POINT)
+	_cursor_pinch = _make_cursor_texture(TEX_CURSOR_PINCH)
+	_cursor_grab = _make_cursor_texture(TEX_CURSOR_GRAB)
+	if DisplayServer.get_name() != "headless":
+		_set_cursor_grabbing(false)
+
+
+func _make_cursor_texture(src: Texture2D) -> ImageTexture:
+	if src == null:
+		return null
+	var img := src.get_image()
+	if img == null or img.is_empty():
+		return null
+	var copy := img.duplicate()
+	copy.resize(CURSOR_SIZE_PX, CURSOR_SIZE_PX, Image.INTERPOLATE_LANCZOS)
+	return ImageTexture.create_from_image(copy)
+
+
+func _set_cursor_grabbing(grabbing: bool) -> void:
+	_cursor_grabbing = grabbing
+	if _cursor_point == null or _cursor_pinch == null or _cursor_grab == null:
+		return
+	if grabbing:
+		Input.set_custom_mouse_cursor(_cursor_grab, Input.CURSOR_ARROW, HOTSPOT_GRAB)
+		Input.set_custom_mouse_cursor(_cursor_grab, Input.CURSOR_POINTING_HAND, HOTSPOT_GRAB)
+		Input.set_custom_mouse_cursor(_cursor_grab, Input.CURSOR_DRAG, HOTSPOT_GRAB)
+		Input.set_custom_mouse_cursor(_cursor_grab, Input.CURSOR_CAN_DROP, HOTSPOT_GRAB)
+	else:
+		Input.set_custom_mouse_cursor(_cursor_point, Input.CURSOR_ARROW, HOTSPOT_POINT)
+		Input.set_custom_mouse_cursor(_cursor_pinch, Input.CURSOR_POINTING_HAND, HOTSPOT_PINCH)
+		Input.set_custom_mouse_cursor(_cursor_grab, Input.CURSOR_DRAG, HOTSPOT_GRAB)
+		Input.set_custom_mouse_cursor(_cursor_pinch, Input.CURSOR_CAN_DROP, HOTSPOT_PINCH)
 
 
 func load_and_apply() -> void:

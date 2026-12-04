@@ -150,12 +150,12 @@ static func _ensure_init() -> void:
 			"enrage": ["Cermin kembali utuh!", "Pantulan baru dimulai~"],
 		}),
 		EnemyDef.new("gambler", "Si Penjudi", false, 2, 2, 0, 2, "2 stok tertutup (?). Saat Seri, taruhan damage ke musuh x2, tapi damage masuk ke pemain x1.5.", {
-			"intro": ["Berani nebak isi tanganku?", "Semua kartu sudah dikocok~", "Ayo pasang nyawamu di meja!", "Keberuntungan selalu di pihakku."],
-			"poke": ["Eits, jangan ngintip kartuku!", "Colek lagi, taruhan naik lho.", "Tanganmu gatal mau kalah?", "Santai aja, bos~"],
-			"win": ["Jackpot! Bayar kekalahanmu!", "Kena tipu bluff-ku ya?", "Haha! Mudah ditebak!", "Uang dan HP-mu milikku!"],
-			"hurt": ["Whoa, tebakan yang bagus!", "Sial, kartuku terbaca!", "Beruntung banget kau...", "Aduh! Meja mulai panas nih!"],
-			"draw": ["Taruhan naik!", "Seri? Makin seru dong!", "Lagi! Gandakan taruhannya!", "Belum ada yang tumbang~"],
-			"enrage": ["Kocok ulang kantongnya!", "Putaran baru, nyali baru!"],
+			"intro": ["2 tanganku tertutup (?). Tebak isinya!", "Berani nebak isi tangan rahasiaku?", "Hati-hati kalau Seri, taruhannya ikut naik!", "Dua stokku masih misteri. Ayo tebak!"],
+			"poke": ["Eits, jangan ngintip tanganku yang tertutup!", "Dua (?) itu bisa Batu, Gunting, atau Kertas~", "Colek terus? Taruhan seri bisa sakit lho.", "Santai bos, tebak aja sisa tanganku!"],
+			"win": ["Kena tipu bluff-ku! HP-mu melayang!", "Haha! Nggak nyangka sama tangan (?) ya?", "Tebakanmu meleset, seranganku telak!", "Taruhanku menang kali ini!"],
+			"hurt": ["Whoa, tebakan yang jitu!", "Sial, isi tanganku ketebak juga!", "Beruntung banget kau... awas nanti!", "Aduh! Kena pukul telak kali ini."],
+			"draw": ["SERI! Damage ke aku x2, tapi ke kamu x1.5!", "Taruhan naik! Putaran depan makin sakit!", "Seri! Berani adu di taruhan tinggi?", "Dua kali lipat buatku, 1.5x buatmu! Lagi!"],
+			"enrage": ["Stok tangan diisi ulang + 2 misteri (?) lagi!", "Putaran baru! Dua tanganku kembali tertutup."],
 		}),
 		EnemyDef.new("judge", "Hakim Dimensi", true, 3, 3, 3, 0, "Tiap 2 giliran memutar balik Segitiga Hukum atau memutus 1 jalur jadi Seri paksa.", {
 			"intro": ["Hukum dasar berlaku di sini.", "Aku penentu menang dan kalah.", "Di hadapan hukum, semua tunduk.", "Patuhi Segitiga atau tumbang."],

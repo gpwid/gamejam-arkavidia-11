@@ -364,6 +364,16 @@ func _test_start_menu_and_save() -> void:
 			var qv = edef.quips.get(qk, [])
 			_check(qv is Array and qv.size() >= 3, "Enemy %s has 3+ quips for %s" % [eid, qk])
 	_check(s_main._pick_quip("hurt", "") != "", "_pick_quip returns non-empty hurt quip")
+	_check(gs._cursor_point != null and gs._cursor_pinch != null and gs._cursor_grab != null, "GameSettings loaded all 3 hand cursor textures")
+	_check(gs._cursor_point.get_size() == Vector2(48, 48) and gs._cursor_pinch.get_size() == Vector2(48, 48) and gs._cursor_grab.get_size() == Vector2(48, 48), "Cursor textures resized to 48x48")
+	_check(s_main._bell_btn is TextureButton and s_main._bell_btn.texture_normal == s_main.TEX_BELL_IDLE, "BellBtn renders bell.png TextureButton")
+	_check(s_main._bell_btn.texture_click_mask != null and s_main._bell_btn.texture_click_mask.get_bitv(Vector2i(640, 640)) and not s_main._bell_btn.texture_click_mask.get_bitv(Vector2i(10, 10)), "BellBtn alpha click mask hits bell body and ignores empty corner")
+	s_main._ring_bell_visual()
+	_check(s_main._bell_btn.texture_normal == s_main.TEX_BELL_RANG, "BellBtn swaps to bell_rang.png when rung")
+	_check(s_main._enemy_portrait_btn.tooltip_text.find("Efek:") != -1, "Enemy portrait displays enemy gimmick tooltip")
+	_check(s_main.find_child("MetaStatsLabel", true, false) == null, "MetaStatsLabel removed from sidebar footer")
+	var game_theme := load("res://assets/ui/game_theme.tres") as Theme
+	_check(game_theme != null and game_theme.has_stylebox("panel", "TooltipPanel"), "Custom comic tooltip theme loads cleanly")
 	s_main._menu_btn.pressed.emit()
 	await process_frame
 	await process_frame

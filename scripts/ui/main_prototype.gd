@@ -67,6 +67,8 @@ const TEX_STAGE_2 := preload("res://assets/ui/card_stage_box_2of3.png")
 const TEX_STAGE_3 := preload("res://assets/ui/card_stage_box_3of3.png")
 const TEX_TURN_PLAYER := preload("res://assets/ui/card_turn.png")
 const TEX_TURN_ENEMY := preload("res://assets/ui/card_turn_enemy.png")
+const TEX_BELL_IDLE := preload("res://assets/ui/bell.png")
+const TEX_BELL_RANG := preload("res://assets/ui/bell_rang.png")
 
 const SFX_CLICK := preload("res://assets/audio/sfx/click.wav")
 const SFX_BELL := preload("res://assets/audio/sfx/bong_001.ogg")
@@ -95,6 +97,7 @@ var _resolving_turn: bool = false
 var _impact_tween: Tween = null
 var _impact_seq: int = 0
 var _turn_seq: int = 0
+var _bell_ring_seq: int = 0
 var _portrait_base_pos: Dictionary = {}
 var _portrait_tweens: Dictionary = {}
 var _last_avatar_fx: Dictionary = {}
@@ -141,8 +144,7 @@ var _last_avatar_fx: Dictionary = {}
 @onready var _layer_title_lbl: Label = %LayerTitleLabel
 @onready var _card_turn: TextureRect = %CardTurn
 @onready var _coins_lbl: Label = %CoinsLabel
-@onready var _meta_stats_lbl: Label = %MetaStatsLabel
-@onready var _bell_btn: Button = %BellBtn
+@onready var _bell_btn: TextureButton = %BellBtn
 
 @onready var _shop_overlay: ColorRect = %ShopOverlay
 @onready var _shop_coins_lbl: Label = %ShopCoinsLabel
@@ -171,7 +173,8 @@ func _ready() -> void:
 	rng.randomize()
 	_portrait_base_pos[_player_portrait_frame] = _player_portrait_frame.position
 	_portrait_base_pos[_enemy_portrait_frame] = _enemy_portrait_frame.position
-	_setup_pause_mask()
+	_apply_alpha_click_mask(_btn_pause)
+	_apply_alpha_click_mask(_bell_btn)
 	_connect_signals()
 	_apply_button_styles()
 
@@ -187,14 +190,14 @@ func _ready() -> void:
 	_start_new_run()
 
 
-func _setup_pause_mask() -> void:
-	if _btn_pause.texture_normal == null:
+func _apply_alpha_click_mask(btn: TextureButton) -> void:
+	if btn.texture_normal == null:
 		return
-	var img: Image = _btn_pause.texture_normal.get_image()
+	var img: Image = btn.texture_normal.get_image()
 	if img != null and not img.is_empty():
 		var mask := BitMap.new()
 		mask.create_from_image_alpha(img, 0.25)
-		_btn_pause.texture_click_mask = mask
+		btn.texture_click_mask = mask
 
 
 func _connect_signals() -> void:
@@ -207,6 +210,8 @@ func _connect_signals() -> void:
 	_menu_btn.pressed.connect(_on_menu_pressed)
 	_enemy_portrait_btn.pressed.connect(_on_poke_enemy)
 	_bell_btn.pressed.connect(_on_bell_pressed)
+	_bell_btn.mouse_entered.connect(func() -> void: _bell_btn.scale = Vector2(1.05, 1.05))
+	_bell_btn.mouse_exited.connect(func() -> void: _bell_btn.scale = Vector2.ONE)
 	_magician_btn.pressed.connect(_on_magician_flip_pressed)
 	_reroll_btn.pressed.connect(_on_reroll_pressed)
 	_next_layer_btn.pressed.connect(_on_leave_shop_pressed)
@@ -223,16 +228,6 @@ func _connect_signals() -> void:
 
 
 func _apply_button_styles() -> void:
-	var bell_hover := StyleBoxFlat.new()
-	bell_hover.bg_color = Color("b200ff")
-	bell_hover.border_color = Color.WHITE
-	bell_hover.set_border_width_all(2)
-	bell_hover.shadow_color = Color.BLACK
-	bell_hover.shadow_offset = Vector2(4, 4)
-	_bell_btn.add_theme_stylebox_override("hover", bell_hover)
-	_bell_btn.add_theme_stylebox_override("pressed", bell_hover)
-	_bell_btn.add_theme_stylebox_override("focus", bell_hover)
-
 	_buy_zone.apply_colors(Color("d6ebd9"), Color("1c7c3e"))
 	_sell_zone.apply_colors(Color("f2d5d8"), Color("b8223c"))
 
@@ -293,6 +288,9 @@ func _start_next_battle() -> void:
 	selected_gesture = GameTypes.Gesture.ROCK
 	_impact_seq += 1
 	_turn_seq += 1
+	_bell_ring_seq += 1
+	_bell_btn.texture_normal = TEX_BELL_IDLE
+	_bell_btn.scale = Vector2.ONE
 	_enemy_fx_icon.visible = false
 	_dial_result_lbl.visible = false
 	_dial_sub_lbl.visible = false
@@ -382,6 +380,23 @@ func _on_poke_enemy() -> void:
 	_enemy_quip_lbl.text = _pick_quip("poke", "Jangan sentuh!")
 
 
+func _ring_bell_visual() -> void:
+	_bell_ring_seq += 1
+	var my_seq := _bell_ring_seq
+	_bell_btn.texture_normal = TEX_BELL_RANG
+	if DisplayServer.get_name() == "headless":
+		return
+	_bell_btn.scale = Vector2(1.10, 0.90)
+	var tw := create_tween()
+	tw.tween_property(_bell_btn, "scale", Vector2(0.96, 1.04), 0.07).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_bell_btn, "scale", Vector2.ONE, 0.09).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(0.12)
+	tw.tween_callback(func() -> void:
+		if my_seq == _bell_ring_seq:
+			_bell_btn.texture_normal = TEX_BELL_IDLE
+	)
+
+
 func _on_magician_flip_pressed() -> void:
 	if combat != null and combat.try_magician_flip():
 		_play_sfx(SFX_CONFIRM, 1.2)
@@ -398,10 +413,7 @@ func _on_bell_pressed() -> void:
 
 	_play_sfx(SFX_CLICK, 0.9)
 	_card_turn.texture = TEX_TURN_ENEMY
-
-	var tw := create_tween()
-	tw.tween_property(_bell_btn, "scale", Vector2(0.92, 0.92), 0.05)
-	tw.tween_property(_bell_btn, "scale", Vector2.ONE, 0.08)
+	_ring_bell_visual()
 
 	var rep := combat.resolve_turn(selected_gesture)
 	_update_enemy_hand_texture(rep["enemy_gesture"] as GameTypes.Gesture)
@@ -895,15 +907,20 @@ func _refresh_all() -> void:
 
 func _refresh_battle() -> void:
 	_enemy_name_lbl.text = combat.enemy_def.display_name
+	var atk_extra := " (x%.1f!)" % combat.gambler_damage_mult if combat.gambler_damage_mult > 1.0 else ""
+	var enrage_extra := " | Marah x%d" % combat.enrage_stacks if combat.enrage_stacks > 0 else ""
+	var enemy_tip := _wrap_tooltip("%s  |  ATK: %d%s%s\nEfek: %s\n(Klik avatar untuk menyentuh)" % [
+		combat.enemy_def.display_name, combat.enemy_attack, atk_extra, enrage_extra, combat.enemy_def.gimmick_desc
+	])
+	_enemy_portrait_btn.tooltip_text = enemy_tip
+	_enemy_name_lbl.mouse_filter = Control.MOUSE_FILTER_PASS
+	_enemy_name_lbl.tooltip_text = enemy_tip
 	_enemy_hp_bar.max_value = combat.enemy_max_hp
 	_sync_hp_bar_shader(_enemy_hp_bar, _enemy_hp_graphic)
 	var e_hp_tw := create_tween()
 	e_hp_tw.tween_property(_enemy_hp_bar, "value", float(combat.enemy_hp), 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	_enemy_hp_lbl.text = "%d / %d" % [combat.enemy_hp, combat.enemy_max_hp]
 	_enemy_hand.modulate = _enemy_tint_color(combat.enemy_def.id)
-
-	var enrage_txt := " (Marah x%d)" % combat.enrage_stacks if combat.enrage_stacks > 0 else ""
-	_meta_stats_lbl.text = "BET: %dx  |  ATK: %d%s" % [combat.draw_multiplier, combat.enemy_attack, enrage_txt]
 
 	# Enemy curses
 	for c in _enemy_curse_row.get_children():
@@ -914,7 +931,7 @@ func _refresh_battle() -> void:
 			continue
 		var pill := Label.new()
 		pill.text = "[%s]" % cdef.display_name
-		pill.tooltip_text = cdef.desc
+		pill.tooltip_text = _wrap_tooltip(cdef.desc)
 		pill.mouse_filter = Control.MOUSE_FILTER_STOP
 		pill.add_theme_color_override("font_color", Color("7a00b8"))
 		pill.add_theme_font_size_override("font_size", 11)
@@ -933,18 +950,11 @@ func _refresh_battle() -> void:
 		else:
 			counts[item["gesture"]] = int(counts[item["gesture"]]) + 1
 
-	_add_bag_counter(TEX_ICO_PAPER, counts[GameTypes.Gesture.PAPER])
-	_add_bag_counter(TEX_ICO_SCISSOR, counts[GameTypes.Gesture.SCISSORS])
-	_add_bag_counter(TEX_ICO_ROCK, counts[GameTypes.Gesture.ROCK])
+	_add_bag_counter(TEX_ICO_PAPER, counts[GameTypes.Gesture.PAPER], "Stok Kertas terlihat")
+	_add_bag_counter(TEX_ICO_SCISSOR, counts[GameTypes.Gesture.SCISSORS], "Stok Gunting terlihat")
+	_add_bag_counter(TEX_ICO_ROCK, counts[GameTypes.Gesture.ROCK], "Stok Batu terlihat")
 	if hidden_count > 0:
-		var q_lbl := Label.new()
-		q_lbl.text = "? %dx" % hidden_count
-		q_lbl.tooltip_text = "Tangan misteri tersembunyi (%d)" % hidden_count
-		q_lbl.mouse_filter = Control.MOUSE_FILTER_STOP
-		q_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		q_lbl.add_theme_color_override("font_color", Color("7a00b8"))
-		q_lbl.add_theme_font_size_override("font_size", 15)
-		_bag_container.add_child(q_lbl)
+		_add_mystery_bag_counter(hidden_count)
 
 	# Law Triangle arrows (Normal vs Inverted + Broken edge)
 	var inverted := combat.triangle_mode == GameTypes.TriangleMode.INVERTED
@@ -957,19 +967,54 @@ func _refresh_battle() -> void:
 	_sync_player_hand_pose()
 
 
-func _add_bag_counter(tex: Texture2D, count: int) -> void:
+func _add_bag_counter(tex: Texture2D, count: int, tip: String = "") -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 3)
+	if tip != "":
+		row.tooltip_text = "%s: %dx" % [tip, count]
+		row.mouse_filter = Control.MOUSE_FILTER_PASS
 	var ico := TextureRect.new()
 	ico.custom_minimum_size = Vector2(24, 24)
 	ico.texture = tex
 	ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ico.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(ico)
 	var lbl := Label.new()
 	lbl.text = "%dx" % count
 	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	lbl.add_theme_color_override("font_color", Color.BLACK)
+	lbl.add_theme_font_size_override("font_size", 15)
+	row.add_child(lbl)
+	_bag_container.add_child(row)
+
+
+func _add_mystery_bag_counter(count: int) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 3)
+	row.mouse_filter = Control.MOUSE_FILTER_STOP
+	row.tooltip_text = _wrap_tooltip("Stok Acak Tertutup (?): %d gestur tersembunyi (bisa Batu, Gunting, atau Kertas)" % count)
+	var badge := PanelContainer.new()
+	badge.custom_minimum_size = Vector2(22, 22)
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("7a00b8")
+	sb.border_color = Color.BLACK
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(4)
+	badge.add_theme_stylebox_override("panel", sb)
+	var q_mark := Label.new()
+	q_mark.text = "?"
+	q_mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	q_mark.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	q_mark.add_theme_color_override("font_color", Color.WHITE)
+	q_mark.add_theme_font_size_override("font_size", 13)
+	badge.add_child(q_mark)
+	row.add_child(badge)
+	var lbl := Label.new()
+	lbl.text = "%dx" % count
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lbl.add_theme_color_override("font_color", Color("7a00b8"))
 	lbl.add_theme_font_size_override("font_size", 15)
 	row.add_child(lbl)
 	_bag_container.add_child(row)
@@ -1117,7 +1162,9 @@ func _refresh_player_bar() -> void:
 		_heart_icons[i].texture = TEX_HEART_FULL if i < run_state.lives else TEX_HEART_BROKEN
 
 	var g_def := GameCatalog.get_glove(run_state.glove_id)
-	_player_box.tooltip_text = "%s\nUmum: %s\nBatu: %s" % [g_def.display_name, g_def.general_desc, g_def.rock_desc]
+	var glove_tip := _wrap_tooltip("%s\nUmum: %s\nBatu: %s" % [g_def.display_name, g_def.general_desc, g_def.rock_desc])
+	_player_box.tooltip_text = glove_tip
+	_player_portrait_frame.tooltip_text = glove_tip
 
 	var active_fingers: Array[int] = []
 	if not in_shop:
@@ -1126,6 +1173,26 @@ func _refresh_player_bar() -> void:
 		var locked := combat != null and combat.is_finger_locked(i)
 		var highlighted := (not in_shop) and active_fingers.has(i) and not locked
 		_ring_widgets[i].refresh(run_state.ring_slots[i], locked, highlighted, in_shop)
+
+
+func _wrap_tooltip(raw: String, max_cols: int = 38) -> String:
+	var out_lines: Array[String] = []
+	for line in raw.split("\n"):
+		if line.length() <= max_cols:
+			out_lines.append(line)
+			continue
+		var cur := ""
+		for word in line.split(" "):
+			if cur == "":
+				cur = word
+			elif cur.length() + 1 + word.length() <= max_cols:
+				cur += " " + word
+			else:
+				out_lines.append(cur)
+				cur = word
+		if cur != "":
+			out_lines.append(cur)
+	return "\n".join(out_lines)
 
 
 func _sync_hp_bar_shader(bar: ProgressBar, graphic: ColorRect) -> void:

@@ -8,6 +8,7 @@
 [node name="DialogButton" type="TextureButton"]
 custom_minimum_size = Vector2(267, 36)
 size_flags_horizontal = 4
+mouse_default_cursor_shape = 2
 texture_normal = ExtResource("2_norm")
 texture_hover = ExtResource("3_hov")
 ignore_texture_size = true
