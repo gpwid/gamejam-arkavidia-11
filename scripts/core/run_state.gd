@@ -5,6 +5,7 @@ extends RefCounted
 
 const SAVE_PATH := "user://save_run.json"
 static var pending_load_from_save: bool = false
+static var active_run: RunState = null
 
 var layer: int = 1
 var encounter_index: int = 0 # 0: Normal, 1: Elite, 2: Boss
@@ -159,6 +160,13 @@ func destroy_ring(slot_index: int) -> void:
 
 static func has_save() -> bool:
 	return FileAccess.file_exists(SAVE_PATH)
+
+
+static func peek_saved_in_shop() -> bool:
+	if not has_save():
+		return false
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
+	return typeof(parsed) == TYPE_DICTIONARY and bool(parsed.get("in_shop", false))
 
 
 static func clear_save() -> void:

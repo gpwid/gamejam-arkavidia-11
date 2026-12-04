@@ -128,6 +128,14 @@ func _test_iron_glove_draw_and_enrage_venom() -> void:
 func _test_gambler_and_mimic_and_stamper() -> void:
 	var rs := RunState.new()
 	var gambler := CombatEngine.new(rs, "gambler", 1, GameTypes.EncounterType.NORMAL, [], _make_rng(99))
+	var g_vis := {GameTypes.Gesture.ROCK: 0, GameTypes.Gesture.SCISSORS: 0, GameTypes.Gesture.PAPER: 0}
+	var g_hid := 0
+	for item in gambler.bag:
+		if item["hidden"]:
+			g_hid += 1
+		else:
+			g_vis[item["gesture"]] = int(g_vis[item["gesture"]]) + 1
+	_check(gambler.bag.size() == 6 and g_hid == 2 and g_vis[GameTypes.Gesture.ROCK] >= 1 and g_vis[GameTypes.Gesture.SCISSORS] >= 1 and g_vis[GameTypes.Gesture.PAPER] >= 1, "Gambler has 6 total slots, 2 hidden, and >=1 visible of each gesture")
 	_force_enemy_gesture(gambler, GameTypes.Gesture.ROCK)
 	var draw_rep := gambler.resolve_turn(GameTypes.Gesture.ROCK)
 	_check(draw_rep["draw_multiplier"] == 2, "Gambler draw doubles multiplier (1 -> 2)")
@@ -143,28 +151,42 @@ func _test_gambler_and_mimic_and_stamper() -> void:
 
 
 func _test_prototype_scene_and_shop() -> void:
+	RunState.active_run = null
 	var packed := load("res://scenes/main.tscn") as PackedScene
 	_check(packed != null, "main.tscn loads as PackedScene")
 	var scene = packed.instantiate()
 	root.add_child(scene)
 	await process_frame
-	_check(scene.combat != null and not scene.in_shop, "Prototype starts in battle")
+	_check(scene.combat != null and scene._tabletop_area.visible and scene._bell_hint_lbl.text == "[SPASI]", "Prototype starts cleanly in battle")
 	scene._on_bell_pressed()
 
-	scene.run_state.coins = 30
-	scene._open_shop()
-	_check(scene.in_shop and scene.shop_offers.size() >= 5, "Shop opens with offers")
-	scene._buy_shop_offer(0, 0) # first offer is always a ring
-	_check(scene.run_state.ring_slots[0] != null, "Buying shop ring equips into slot 0")
-	scene._on_ring_moved(0, 2)
-	_check(scene.run_state.ring_slots[0] == null and scene.run_state.ring_slots[2] != null, "Moving ring from slot 0 to 2 works")
-	var coins_before_sell: int = scene.run_state.coins
-	scene._on_sell_ring_dropped({"slot_index": 2})
-	var coins_after_sell: int = scene.run_state.coins
-	_check(scene.run_state.ring_slots[2] == null and coins_after_sell > coins_before_sell, "Selling ring refunds coins")
-	scene._on_reroll_pressed()
-	_check(scene.run_state.coins == coins_after_sell - 3, "Reroll deducts 3 coins")
+	var rs: RunState = scene.run_state
+	rs.coins = 30
+	RunState.active_run = rs
 	scene.free()
+
+	var shop_packed := load("res://scenes/shop.tscn") as PackedScene
+	_check(shop_packed != null, "shop.tscn loads as PackedScene")
+	var shop = shop_packed.instantiate()
+	root.add_child(shop)
+	await process_frame
+	_check(shop.run_state == rs and RunState.active_run == null, "Shop receives RunState via active_run handoff")
+	_check(shop.shop_offers.size() == 11 and shop._shop_slots.size() == 11, "Shop opens with 11 shelf offers and slots")
+	_check(shop._bell_hint_lbl.text == "REROLL $3", "Shop bell hint displays REROLL $3")
+	shop._buy_shop_offer(0, 0) # first offer is always a ring
+	_check(shop.run_state.ring_slots[0] != null, "Buying shop ring equips into slot 0")
+	shop._on_ring_moved(0, 2)
+	_check(shop.run_state.ring_slots[0] == null and shop.run_state.ring_slots[2] != null, "Moving ring from slot 0 to 2 works")
+	var coins_before_sell: int = shop.run_state.coins
+	shop._on_sell_ring_dropped({"slot_index": 2})
+	var coins_after_sell: int = shop.run_state.coins
+	_check(shop.run_state.ring_slots[2] == null and coins_after_sell > coins_before_sell, "Selling ring refunds coins")
+	shop._buy_shop_offer(7, -1) # slot 7 is always Sarung Tinju
+	_check(shop.run_state.glove_id == "boxing", "Buying shop glove equips boxing glove")
+	var coins_before_bell_reroll: int = shop.run_state.coins
+	shop._on_reroll_pressed()
+	_check(shop.run_state.coins == coins_before_bell_reroll - 3, "Reroll bell deducts 3 coins")
+	shop.free()
 
 
 func _test_start_menu_and_save() -> void:
@@ -238,6 +260,7 @@ func _test_start_menu_and_save() -> void:
 	RunState.clear_save()
 
 	# Verify full scene transition lifecycle, Audio Bus routing, Settings UI, and Persistence
+	_check(gs._transition_layer != null and gs._transition_mat != null, "Checkerboard transition layer and ShaderMaterial initialized")
 	change_scene_to_file("res://scenes/start_menu.tscn")
 	await process_frame
 	await process_frame
@@ -374,6 +397,9 @@ func _test_start_menu_and_save() -> void:
 	_check(s_main.find_child("MetaStatsLabel", true, false) == null, "MetaStatsLabel removed from sidebar footer")
 	var game_theme := load("res://assets/ui/game_theme.tres") as Theme
 	_check(game_theme != null and game_theme.has_stylebox("panel", "TooltipPanel"), "Custom comic tooltip theme loads cleanly")
+	s_main._add_mystery_bag_counter(2)
+	var m_pill: Node = s_main._bag_container.find_child("MysteryBagPill", false, false)
+	_check(m_pill != null and (m_pill.get_child(0) as Label).text == "? 2x", "MysteryBagPill groups ? and count inside unified purple badge")
 	s_main._menu_btn.pressed.emit()
 	await process_frame
 	await process_frame
@@ -382,7 +408,21 @@ func _test_start_menu_and_save() -> void:
 	_check(s2._bgm_player.playing == true, "BGM plays again after returning to StartMenu")
 	_check(is_equal_approx(s2._music_volume_slider.value, 50.0), "StartMenu sliders retain saved settings after returning from gameplay")
 	s2._stop_menu_bgm()
-	s2.queue_free()
+
+	RunState.active_run = rs
+	gs.transition_to_scene("res://scenes/shop.tscn")
+	await process_frame
+	await process_frame
+	_check(current_scene != null and current_scene.name == "ShopScreen", "Transition switches to standalone ShopScreen")
+	current_scene.run_state.advance_after_shop()
+	RunState.active_run = current_scene.run_state
+	gs.transition_to_scene("res://scenes/main.tscn")
+	await process_frame
+	await process_frame
+	_check(current_scene != null and current_scene.name == "MainPrototype" and current_scene.run_state.layer == 4, "Transition returns to MainPrototype on next layer")
+	RunState.active_run = null
+	if current_scene != null:
+		current_scene.queue_free()
 	await process_frame
 	await process_frame
 	if FileAccess.file_exists(gs.config_path):

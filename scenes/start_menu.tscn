@@ -1,21 +1,21 @@
 [gd_scene format=3 uid="uid://u5l7j2jpc4l0"]
 
 [ext_resource type="Script" uid="uid://dpw8ldjw5jo2x" path="res://scripts/ui/start_menu.gd" id="1_script"]
-[ext_resource type="Texture2D" uid="uid://s3hlajk3vynu" path="res://assets/ui/bg_menu.png" id="2_bg"]
-[ext_resource type="Texture2D" uid="uid://bs033knn5bg1s" path="res://assets/ui/spiral_ring.png" id="3_spiral"]
-[ext_resource type="Texture2D" uid="uid://b1oin13r1x23o" path="res://assets/ui/btn_continue_normal.png" id="4_cont_norm"]
-[ext_resource type="Texture2D" uid="uid://mlq8g5d8sj2h" path="res://assets/ui/btn_continue_hover.png" id="5_cont_hov"]
-[ext_resource type="Texture2D" uid="uid://d4lum4nyer6nr" path="res://assets/ui/btn_continue_disabled.png" id="6_cont_dis"]
-[ext_resource type="Texture2D" uid="uid://mcbk5fo4q6nh" path="res://assets/ui/btn_newgame_normal.png" id="7_new_norm"]
-[ext_resource type="Texture2D" uid="uid://ca0a2qmdskc1m" path="res://assets/ui/btn_newgame_hover.png" id="8_new_hov"]
-[ext_resource type="Texture2D" uid="uid://bo5i3ecnmhufk" path="res://assets/ui/btn_credit_normal.png" id="9_cred_norm"]
-[ext_resource type="Texture2D" uid="uid://catd0oe27e816" path="res://assets/ui/btn_credit_hover.png" id="10_cred_hov"]
-[ext_resource type="Texture2D" uid="uid://bkqp5xarxcl0m" path="res://assets/ui/btn_opt_left_normal.png" id="11_quit_norm"]
-[ext_resource type="Texture2D" uid="uid://d2dq4gsoft0c0" path="res://assets/ui/btn_opt_left_hover.png" id="12_quit_hov"]
-[ext_resource type="Texture2D" uid="uid://covaqo37juns5" path="res://assets/ui/btn_opt_right_normal.png" id="13_set_norm"]
-[ext_resource type="Texture2D" uid="uid://copvt5mprohta" path="res://assets/ui/btn_opt_right_hover.png" id="14_set_hov"]
-[ext_resource type="Texture2D" uid="uid://dn0ub5q071ilc" path="res://assets/ui/char_portrait.png" id="15_char"]
-[ext_resource type="Texture2D" uid="uid://bcvs5w7li7era" path="res://assets/ui/logo_bare_hands.png" id="16_logo"]
+[ext_resource type="Texture2D" uid="uid://31gpejc7nao3" path="res://assets/ui/backgrounds/bg_menu.png" id="2_bg"]
+[ext_resource type="Texture2D" uid="uid://buyg5q8t36n4b" path="res://assets/ui/menu/spiral_ring.png" id="3_spiral"]
+[ext_resource type="Texture2D" uid="uid://xw4j6ede3a8d" path="res://assets/ui/buttons/btn_continue_normal.png" id="4_cont_norm"]
+[ext_resource type="Texture2D" uid="uid://crd61pfnucnyn" path="res://assets/ui/buttons/btn_continue_hover.png" id="5_cont_hov"]
+[ext_resource type="Texture2D" uid="uid://couqef7iws8ve" path="res://assets/ui/buttons/btn_continue_disabled.png" id="6_cont_dis"]
+[ext_resource type="Texture2D" uid="uid://cyxcyid0ppmfh" path="res://assets/ui/buttons/btn_newgame_normal.png" id="7_new_norm"]
+[ext_resource type="Texture2D" uid="uid://bf2v3e8s2y2i4" path="res://assets/ui/buttons/btn_newgame_hover.png" id="8_new_hov"]
+[ext_resource type="Texture2D" uid="uid://d0h7cxv33sp34" path="res://assets/ui/buttons/btn_credit_normal.png" id="9_cred_norm"]
+[ext_resource type="Texture2D" uid="uid://c8ns00fs3qv22" path="res://assets/ui/buttons/btn_credit_hover.png" id="10_cred_hov"]
+[ext_resource type="Texture2D" uid="uid://dkrbki0fypuwt" path="res://assets/ui/buttons/btn_opt_left_normal.png" id="11_quit_norm"]
+[ext_resource type="Texture2D" uid="uid://bfbkrp1k4e4k7" path="res://assets/ui/buttons/btn_opt_left_hover.png" id="12_quit_hov"]
+[ext_resource type="Texture2D" uid="uid://dpm32kg6gfs8t" path="res://assets/ui/buttons/btn_opt_right_normal.png" id="13_set_norm"]
+[ext_resource type="Texture2D" uid="uid://bgm5bd3286rbv" path="res://assets/ui/buttons/btn_opt_right_hover.png" id="14_set_hov"]
+[ext_resource type="Texture2D" uid="uid://c8smdpta4mdvl" path="res://assets/ui/menu/menu_hero_portrait.png" id="15_char"]
+[ext_resource type="Texture2D" uid="uid://bfg06in1bfaxt" path="res://assets/ui/menu/logo_bare_hands.png" id="16_logo"]
 [ext_resource type="PackedScene" path="res://scenes/effects/crt_vhs_overlay.tscn" id="17_crt"]
 [ext_resource type="PackedScene" path="res://scenes/ui/dialog_button.tscn" id="18_dialog_btn"]
 [ext_resource type="FontFile" uid="uid://d36uh065vey2a" path="res://assets/fonts/DelaGothicOne-Regular.ttf" id="19_font_title"]
@@ -227,7 +227,7 @@ layout_mode = 2
 theme_override_colors/font_color = Color(0, 0, 0, 1)
 theme_override_fonts/font = ExtResource("20_font_body")
 theme_override_font_sizes/font_size = 14
-text = "BARE HANDS — Gamevidia Arkavidia 11.0
+text = "BARE HANDS â€” Gamevidia Arkavidia 11.0
 Tema: BACK to BASICS
 
 100% Bebas Generative AI.

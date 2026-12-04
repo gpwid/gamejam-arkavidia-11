@@ -64,3 +64,33 @@ static func apply_bar_style(bar: ProgressBar, fill_col: Color, border_col: Color
 	fill.set_corner_radius_all(1)
 	bar.add_theme_stylebox_override("background", bg)
 	bar.add_theme_stylebox_override("fill", fill)
+
+
+static func apply_alpha_click_mask(btn: TextureButton) -> void:
+	if btn == null or btn.texture_normal == null:
+		return
+	var img: Image = btn.texture_normal.get_image()
+	if img != null and not img.is_empty():
+		var mask := BitMap.new()
+		mask.create_from_image_alpha(img, 0.25)
+		btn.texture_click_mask = mask
+
+
+static func wrap_tooltip(raw: String, max_cols: int = 38) -> String:
+	var out_lines: Array[String] = []
+	for line in raw.split("\n"):
+		if line.length() <= max_cols:
+			out_lines.append(line)
+			continue
+		var cur := ""
+		for word in line.split(" "):
+			if cur == "":
+				cur = word
+			elif cur.length() + 1 + word.length() <= max_cols:
+				cur += " " + word
+			else:
+				out_lines.append(cur)
+				cur = word
+		if cur != "":
+			out_lines.append(cur)
+	return "\n".join(out_lines)

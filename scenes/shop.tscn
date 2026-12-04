@@ -1,0 +1,525 @@
+[gd_scene load_steps=30 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/shop_screen.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/ui/backgrounds/bg_table.png" id="2_bg"]
+[ext_resource type="Texture2D" path="res://assets/ui/buttons/btn_pause_normal.png" id="3_pause_n"]
+[ext_resource type="Texture2D" path="res://assets/ui/buttons/btn_pause_hover.png" id="4_pause_h"]
+[ext_resource type="Texture2D" path="res://assets/shop/shop_cabinet.png" id="5_shop_cab"]
+[ext_resource type="Texture2D" path="res://assets/shop/shop_tray_rings.png" id="6_rings_tray"]
+[ext_resource type="Texture2D" path="res://assets/shop/shop_tray_pills.png" id="7_pills_tray"]
+[ext_resource type="Texture2D" path="res://assets/ui/cards/speech_bubble.png" id="8_bubble"]
+[ext_resource type="Texture2D" path="res://assets/ui/cards/sidebar_panel.png" id="9_sidebar"]
+[ext_resource type="Texture2D" path="res://assets/ui/cards/card_enemy_box.png" id="10_ebox"]
+[ext_resource type="Texture2D" path="res://assets/characters/portraits/shopkeeper_neutral.png" id="11_shopkeeper"]
+[ext_resource type="Texture2D" path="res://assets/shop/shop_card_title.png" id="12_shop_title"]
+[ext_resource type="Texture2D" path="res://assets/ui/cards/card_turn_player.png" id="13_turn_p"]
+[ext_resource type="Texture2D" path="res://assets/ui/cards/card_coin_box.png" id="14_coinbox"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/icon_bell_idle.png" id="15_bell"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/icon_bell_rang.png" id="16_bell_rang"]
+[ext_resource type="FontFile" path="res://assets/fonts/DelaGothicOne-Regular.ttf" id="17_font_title"]
+[ext_resource type="FontFile" path="res://assets/fonts/DaysOne-Regular.ttf" id="18_font_body"]
+[ext_resource type="PackedScene" path="res://scenes/ui/ring_slot.tscn" id="19_ring_slot"]
+[ext_resource type="PackedScene" path="res://scenes/ui/drop_zone.tscn" id="20_drop_zone"]
+[ext_resource type="PackedScene" path="res://scenes/ui/dialog_button.tscn" id="21_dialog_btn"]
+[ext_resource type="PackedScene" path="res://scenes/effects/crt_vhs_overlay.tscn" id="22_crt"]
+[ext_resource type="AudioStream" path="res://assets/audio/bgm/Three Red Hearts Go (No Vocal).ogg" id="23_bgm"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_shop_status"]
+content_margin_left = 14.0
+content_margin_top = 4.0
+content_margin_right = 14.0
+content_margin_bottom = 4.0
+bg_color = Color(0.11, 0.03, 0.09, 0.92)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0, 0, 0, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+shadow_color = Color(0, 0, 0, 0.85)
+shadow_size = 0
+shadow_offset = Vector2(3, 3)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_portrait_frame"]
+bg_color = Color(1, 1, 1, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0, 0, 0, 1)
+
+[sub_resource type="Gradient" id="Gradient_ambient_dark"]
+offsets = PackedFloat32Array(0, 0.55, 1)
+colors = PackedColorArray(0.01, 0.01, 0.03, 0, 0.01, 0.01, 0.03, 0.62, 0.01, 0.01, 0.03, 0.85)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_ambient_dark"]
+gradient = SubResource("Gradient_ambient_dark")
+width = 256
+height = 64
+fill_from = Vector2(0, 0.5)
+fill_to = Vector2(0.45, 0.5)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_dialog_body"]
+bg_color = Color(0.878431, 0.878431, 0.878431, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0, 0, 0, 1)
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+shadow_color = Color(0, 0, 0, 0.6)
+shadow_size = 0
+shadow_offset = Vector2(6, 6)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_dialog_header"]
+content_margin_left = 18.0
+content_margin_top = 6.0
+content_margin_right = 18.0
+content_margin_bottom = 8.0
+bg_color = Color(0, 0, 0, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+
+[node name="ShopScreen" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_script")
+
+[node name="BgTable" type="TextureRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("2_bg")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="ShopDim" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.06, 0.01, 0.05, 0.34)
+
+[node name="ShopCabinet" type="TextureRect" parent="."]
+texture_filter = 4
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("5_shop_cab")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="ShopStatusBar" type="PanelContainer" parent="."]
+layout_mode = 0
+offset_left = 86.0
+offset_top = 18.0
+offset_right = 746.0
+offset_bottom = 56.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_shop_status")
+
+[node name="ShopStatusLabel" type="Label" parent="ShopStatusBar"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_fonts/font = ExtResource("18_font_body")
+theme_override_font_sizes/font_size = 13
+text = "HP 60/60  |  Nyawa 3/3  |  B:15 G:15 K:15  |  Tangan Kosong"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="SellZone" parent="." instance=ExtResource("20_drop_zone")]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 536.0
+offset_top = 160.0
+offset_right = 884.0
+offset_bottom = 320.0
+accepted_kind = "equipped_ring"
+zone_title = "SERET CINCIN KE SINI
+Jual = 50% Koin"
+
+[node name="ShopTrayRings" type="TextureRect" parent="."]
+texture_filter = 4
+layout_mode = 0
+offset_left = 588.0
+offset_top = 360.0
+offset_right = 835.0
+offset_bottom = 433.0
+mouse_filter = 2
+texture = ExtResource("6_rings_tray")
+
+[node name="ShopTrayPills" type="TextureRect" parent="."]
+texture_filter = 4
+layout_mode = 0
+offset_left = 588.0
+offset_top = 502.0
+offset_right = 834.0
+offset_bottom = 591.0
+mouse_filter = 2
+texture = ExtResource("7_pills_tray")
+
+[node name="ShopSlots" type="Control" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="NextLayerBtn" parent="." instance=ExtResource("21_dialog_btn")]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 674.0
+offset_top = 656.0
+offset_right = 941.0
+offset_bottom = 698.0
+label_text = "Lanjut Laga >>"
+
+[node name="BtnPause" type="TextureButton" parent="."]
+unique_name_in_owner = true
+z_index = 5
+layout_mode = 0
+offset_left = 26.0
+offset_top = 20.0
+offset_right = 67.0
+offset_bottom = 56.0
+mouse_default_cursor_shape = 2
+texture_normal = ExtResource("3_pause_n")
+texture_hover = ExtResource("4_pause_h")
+ignore_texture_size = true
+stretch_mode = 3
+
+[node name="RingsRow" type="HBoxContainer" parent="."]
+unique_name_in_owner = true
+z_index = 20
+layout_mode = 0
+offset_left = 40.0
+offset_top = 646.0
+offset_right = 662.0
+offset_bottom = 712.0
+theme_override_constants/separation = 8
+
+[node name="RingSlot0" parent="RingsRow" instance=ExtResource("19_ring_slot")]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(118, 66)
+layout_mode = 2
+
+[node name="RingSlot1" parent="RingsRow" instance=ExtResource("19_ring_slot")]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(118, 66)
+layout_mode = 2
+slot_index = 1
+
+[node name="RingSlot2" parent="RingsRow" instance=ExtResource("19_ring_slot")]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(118, 66)
+layout_mode = 2
+slot_index = 2
+
+[node name="RingSlot3" parent="RingsRow" instance=ExtResource("19_ring_slot")]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(118, 66)
+layout_mode = 2
+slot_index = 3
+
+[node name="RingSlot4" parent="RingsRow" instance=ExtResource("19_ring_slot")]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(118, 66)
+layout_mode = 2
+slot_index = 4
+
+[node name="SpeechBubble" type="Control" parent="."]
+z_index = 10
+layout_mode = 0
+offset_left = 761.0
+offset_top = 31.0
+offset_right = 985.0
+offset_bottom = 106.0
+mouse_filter = 2
+
+[node name="BubbleBg" type="TextureRect" parent="SpeechBubble"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("8_bubble")
+
+[node name="ShopkeeperQuipLabel" type="Label" parent="SpeechBubble"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 14.0
+offset_top = 10.0
+offset_right = -24.0
+offset_bottom = -12.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_fonts/font = ExtResource("18_font_body")
+theme_override_font_sizes/font_size = 12
+text = "Selamat datang.."
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 3
+
+[node name="SidebarAmbientShadow" type="TextureRect" parent="."]
+z_index = 4
+layout_mode = 0
+offset_left = 840.0
+offset_right = 1280.0
+offset_bottom = 720.0
+mouse_filter = 2
+texture = SubResource("GradientTexture2D_ambient_dark")
+expand_mode = 1
+
+[node name="Sidebar" type="Control" parent="."]
+z_index = 5
+layout_mode = 0
+offset_left = 944.0
+offset_top = 7.0
+offset_right = 1280.0
+offset_bottom = 703.0
+
+[node name="SidebarPanel" type="TextureRect" parent="Sidebar"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("9_sidebar")
+
+[node name="CardShopkeeperBox" type="Control" parent="Sidebar"]
+layout_mode = 0
+offset_left = 35.0
+offset_top = 20.0
+offset_right = 303.0
+offset_bottom = 178.0
+
+[node name="ShopkeeperBoxBg" type="TextureRect" parent="Sidebar/CardShopkeeperBox"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("10_ebox")
+
+[node name="ShopkeeperPortraitFrame" type="PanelContainer" parent="Sidebar/CardShopkeeperBox"]
+layout_mode = 0
+offset_left = 16.0
+offset_top = 12.0
+offset_right = 92.0
+offset_bottom = 88.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_portrait_frame")
+
+[node name="ShopkeeperPortraitBtn" type="TextureButton" parent="Sidebar/CardShopkeeperBox/ShopkeeperPortraitFrame"]
+unique_name_in_owner = true
+texture_filter = 4
+layout_mode = 2
+mouse_default_cursor_shape = 2
+texture_normal = ExtResource("11_shopkeeper")
+ignore_texture_size = true
+stretch_mode = 6
+
+[node name="ShopkeeperNameLabel" type="Label" parent="Sidebar/CardShopkeeperBox"]
+layout_mode = 0
+offset_left = 100.0
+offset_top = 12.0
+offset_right = 250.0
+offset_bottom = 38.0
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_fonts/font = ExtResource("17_font_title")
+theme_override_font_sizes/font_size = 16
+text = "Shopkeeper"
+clip_text = true
+
+[node name="CardShopTitle" type="TextureRect" parent="Sidebar"]
+texture_filter = 4
+layout_mode = 0
+offset_left = 25.0
+offset_top = 159.0
+offset_right = 297.0
+offset_bottom = 300.0
+mouse_filter = 2
+texture = ExtResource("12_shop_title")
+
+[node name="CardTurn" type="TextureRect" parent="Sidebar"]
+layout_mode = 0
+offset_left = 41.0
+offset_top = 246.0
+offset_right = 281.0
+offset_bottom = 361.0
+mouse_filter = 2
+texture = ExtResource("13_turn_p")
+
+[node name="CardCoinBox" type="TextureRect" parent="Sidebar"]
+layout_mode = 0
+offset_left = 38.0
+offset_top = 302.0
+offset_right = 285.0
+offset_bottom = 469.0
+mouse_filter = 2
+texture = ExtResource("14_coinbox")
+
+[node name="CoinsLabel" type="Label" parent="Sidebar/CardCoinBox"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 14.0
+offset_top = 48.0
+offset_right = 220.0
+offset_bottom = 134.0
+rotation = 0.09
+pivot_offset = Vector2(103, 43)
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_fonts/font = ExtResource("17_font_title")
+theme_override_font_sizes/font_size = 42
+text = "$ 0"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="BellBtn" type="TextureButton" parent="Sidebar"]
+unique_name_in_owner = true
+texture_filter = 4
+layout_mode = 0
+offset_left = 89.0
+offset_top = 478.0
+offset_right = 253.0
+offset_bottom = 642.0
+pivot_offset = Vector2(76, 82)
+mouse_default_cursor_shape = 2
+texture_normal = ExtResource("15_bell")
+texture_pressed = ExtResource("16_bell_rang")
+ignore_texture_size = true
+stretch_mode = 5
+
+[node name="BellHintLabel" type="Label" parent="Sidebar/BellBtn"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.13
+anchor_top = 0.75
+anchor_right = 0.805
+anchor_bottom = 0.94
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 4
+theme_override_fonts/font = ExtResource("17_font_title")
+theme_override_font_sizes/font_size = 13
+text = "REROLL $3"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="PausePopup" type="ColorRect" parent="."]
+unique_name_in_owner = true
+visible = false
+z_index = 30
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.72)
+
+[node name="Center" type="CenterContainer" parent="PausePopup"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Card" type="PanelContainer" parent="PausePopup/Center"]
+custom_minimum_size = Vector2(400, 250)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_dialog_body")
+
+[node name="VBox" type="VBoxContainer" parent="PausePopup/Center/Card"]
+layout_mode = 2
+theme_override_constants/separation = 0
+
+[node name="HeaderBar" type="PanelContainer" parent="PausePopup/Center/Card/VBox"]
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_dialog_header")
+
+[node name="Title" type="Label" parent="PausePopup/Center/Card/VBox/HeaderBar"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_fonts/font = ExtResource("17_font_title")
+theme_override_font_sizes/font_size = 18
+text = "Paused"
+vertical_alignment = 1
+
+[node name="Margin" type="MarginContainer" parent="PausePopup/Center/Card/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 18
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 20
+
+[node name="Btns" type="VBoxContainer" parent="PausePopup/Center/Card/VBox/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 10
+alignment = 1
+
+[node name="ResumeBtn" parent="PausePopup/Center/Card/VBox/Margin/Btns" instance=ExtResource("21_dialog_btn")]
+unique_name_in_owner = true
+layout_mode = 2
+label_text = "Resume"
+
+[node name="RestartBtn" parent="PausePopup/Center/Card/VBox/Margin/Btns" instance=ExtResource("21_dialog_btn")]
+unique_name_in_owner = true
+layout_mode = 2
+label_text = "Restart Run"
+
+[node name="MenuBtn" parent="PausePopup/Center/Card/VBox/Margin/Btns" instance=ExtResource("21_dialog_btn")]
+unique_name_in_owner = true
+layout_mode = 2
+label_text = "Main Menu"
+
+[node name="BgmPlayer" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("23_bgm")
+volume_db = -8.0
+autoplay = true
+bus = &"Music"
+
+[node name="SfxPlayer" type="AudioStreamPlayer" parent="."]
+unique_name_in_owner = true
+bus = &"SFX"
+
+[node name="CrtVhsOverlay" parent="." instance=ExtResource("22_crt")]

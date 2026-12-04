@@ -3,6 +3,7 @@ extends Control
 ## Start Menu behaviors: pixel-accurate trapezoid click masks, idle motion, save check, and navigation.
 
 const MAIN_SCENE_PATH := "res://scenes/main.tscn"
+const SHOP_SCENE_PATH := "res://scenes/shop.tscn"
 
 @onready var _spiral_ring: TextureRect = %SpiralRing
 @onready var _logo: TextureRect = %LogoBareHands
@@ -58,6 +59,9 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	var gs := _get_settings()
+	if gs != null and gs.has_method("is_transitioning") and gs.is_transitioning():
+		return
 	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
 		if _quit_dialog.visible:
 			_quit_dialog.visible = false
@@ -69,14 +73,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _setup_click_masks() -> void:
 	for btn: TextureButton in [_btn_continue, _btn_new_game, _btn_credit, _btn_quit, _btn_settings]:
-		if btn.texture_normal == null:
-			continue
-		var img: Image = btn.texture_normal.get_image()
-		if img == null or img.is_empty():
-			continue
-		var mask := BitMap.new()
-		mask.create_from_image_alpha(img, 0.25)
-		btn.texture_click_mask = mask
+		UiTheme.apply_alpha_click_mask(btn)
 
 
 func _refresh_continue_state() -> void:
@@ -214,18 +211,33 @@ func _stop_menu_bgm() -> void:
 func _on_continue_pressed() -> void:
 	if not RunState.has_save():
 		return
+	var gs := _get_settings()
+	if gs != null and gs.has_method("is_transitioning") and gs.is_transitioning():
+		return
 	_stop_menu_bgm()
 	_detach_click_sfx_for_scene_change()
+	RunState.active_run = null
 	RunState.pending_load_from_save = true
-	get_tree().change_scene_to_file(MAIN_SCENE_PATH)
+	var dest := SHOP_SCENE_PATH if RunState.peek_saved_in_shop() else MAIN_SCENE_PATH
+	if gs != null and gs.has_method("transition_to_scene"):
+		gs.transition_to_scene(dest)
+	else:
+		get_tree().change_scene_to_file(dest)
 
 
 func _on_new_game_pressed() -> void:
+	var gs := _get_settings()
+	if gs != null and gs.has_method("is_transitioning") and gs.is_transitioning():
+		return
 	_stop_menu_bgm()
 	_detach_click_sfx_for_scene_change()
+	RunState.active_run = null
 	RunState.pending_load_from_save = false
 	RunState.clear_save()
-	get_tree().change_scene_to_file(MAIN_SCENE_PATH)
+	if gs != null and gs.has_method("transition_to_scene"):
+		gs.transition_to_scene(MAIN_SCENE_PATH)
+	else:
+		get_tree().change_scene_to_file(MAIN_SCENE_PATH)
 
 
 func _on_open_settings() -> void:

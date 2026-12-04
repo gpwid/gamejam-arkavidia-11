@@ -26,9 +26,10 @@ const HOTSPOT_POINT := Vector2(3, 3)
 const HOTSPOT_PINCH := Vector2(4, 16)
 const HOTSPOT_GRAB := Vector2(20, 22)
 
-const TEX_CURSOR_POINT := preload("res://assets/characters/hand_point.png")
-const TEX_CURSOR_PINCH := preload("res://assets/characters/hand_pinch.png")
-const TEX_CURSOR_GRAB := preload("res://assets/characters/hand_grab.png")
+const PATH_CURSOR_POINT := "res://assets/ui/cursors/cursor_point.png"
+const PATH_CURSOR_PINCH := "res://assets/ui/cursors/cursor_pinch.png"
+const PATH_CURSOR_GRAB := "res://assets/ui/cursors/cursor_grab.png"
+const SHADER_CHECKER_TRANSITION := preload("res://shaders/checker_transition.gdshader")
 
 var config_path: String = DEFAULT_SETTINGS_PATH
 var volumes: Dictionary = {
@@ -43,10 +44,16 @@ var _cursor_pinch: ImageTexture = null
 var _cursor_grab: ImageTexture = null
 var _cursor_grabbing: bool = false
 
+var _transition_layer: CanvasLayer = null
+var _transition_rect: ColorRect = null
+var _transition_mat: ShaderMaterial = null
+var _transitioning: bool = false
+
 
 func _ready() -> void:
 	load_and_apply()
 	_init_cursors()
+	_init_transition()
 
 
 func _exit_tree() -> void:
@@ -56,6 +63,7 @@ func _exit_tree() -> void:
 	_cursor_point = null
 	_cursor_pinch = null
 	_cursor_grab = null
+	_transition_mat = null
 
 
 func _input(event: InputEvent) -> void:
@@ -68,9 +76,11 @@ func _input(event: InputEvent) -> void:
 
 
 func _init_cursors() -> void:
-	_cursor_point = _make_cursor_texture(TEX_CURSOR_POINT)
-	_cursor_pinch = _make_cursor_texture(TEX_CURSOR_PINCH)
-	_cursor_grab = _make_cursor_texture(TEX_CURSOR_GRAB)
+	if Engine.is_editor_hint():
+		return
+	_cursor_point = _make_cursor_texture(load(PATH_CURSOR_POINT) as Texture2D)
+	_cursor_pinch = _make_cursor_texture(load(PATH_CURSOR_PINCH) as Texture2D)
+	_cursor_grab = _make_cursor_texture(load(PATH_CURSOR_GRAB) as Texture2D)
 	if DisplayServer.get_name() != "headless":
 		_set_cursor_grabbing(false)
 
@@ -169,3 +179,73 @@ func _apply_bus_volume(bus_name: StringName, percent: float) -> void:
 	else:
 		AudioServer.set_bus_mute(bus_idx, false)
 		AudioServer.set_bus_volume_db(bus_idx, linear_to_db(linear))
+
+
+func _init_transition() -> void:
+	_transition_layer = CanvasLayer.new()
+	_transition_layer.layer = 128
+	_transition_layer.visible = false
+	add_child(_transition_layer)
+
+	_transition_mat = ShaderMaterial.new()
+	_transition_mat.shader = SHADER_CHECKER_TRANSITION
+	_transition_mat.set_shader_parameter("progress", 0.0)
+	_transition_mat.set_shader_parameter("reverse", false)
+
+	_transition_rect = ColorRect.new()
+	_transition_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_transition_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_transition_rect.color = Color.WHITE
+	_transition_rect.material = _transition_mat
+	_transition_layer.add_child(_transition_rect)
+
+
+func is_transitioning() -> bool:
+	return _transitioning
+
+
+func transition_to_scene(scene_path: String, duration: float = 0.34) -> void:
+	if _transitioning:
+		return
+	var tree := get_tree()
+	if tree == null:
+		return
+	_transitioning = true
+	if DisplayServer.get_name() == "headless" or _transition_mat == null:
+		tree.change_scene_to_file(scene_path)
+		_transitioning = false
+		return
+
+	var vp_size := get_viewport().get_visible_rect().size
+	var cols := maxf(8.0, roundf(vp_size.x / 80.0))
+	var rows := maxf(5.0, roundf(vp_size.y / 80.0))
+	_transition_mat.set_shader_parameter("grid_size", Vector2(cols, rows))
+	_transition_mat.set_shader_parameter("reverse", false)
+	_transition_mat.set_shader_parameter("progress", 0.0)
+	_transition_rect.mouse_filter = Control.MOUSE_FILTER_STOP
+	_transition_layer.visible = true
+
+	var tw_in := create_tween()
+	tw_in.tween_method(func(v: float) -> void:
+		if _transition_mat != null:
+			_transition_mat.set_shader_parameter("progress", v)
+	, 0.0, 1.0, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	await tw_in.finished
+
+	tree.change_scene_to_file(scene_path)
+	await tree.process_frame
+	await tree.process_frame
+
+	if _transition_mat != null:
+		_transition_mat.set_shader_parameter("reverse", true)
+		_transition_mat.set_shader_parameter("progress", 0.0)
+	var tw_out := create_tween()
+	tw_out.tween_method(func(v: float) -> void:
+		if _transition_mat != null:
+			_transition_mat.set_shader_parameter("progress", v)
+	, 0.0, 1.0, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	await tw_out.finished
+
+	_transition_layer.visible = false
+	_transition_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_transitioning = false

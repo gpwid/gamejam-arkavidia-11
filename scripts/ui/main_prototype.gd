@@ -2,73 +2,73 @@ extends Control
 
 ## Battle & Shop controller wired to the 720p tabletop art scene (scenes/main.tscn).
 
-const SHOP_ITEM_SCENE := preload("res://scenes/ui/shop_item.tscn")
 const START_MENU_SCENE_PATH := "res://scenes/start_menu.tscn"
+const SHOP_SCENE_PATH := "res://scenes/shop.tscn"
 
-const TEX_PH_ROCK := preload("res://assets/characters/player_hand_base_rock.png")
-const TEX_PH_SCISSORS := preload("res://assets/characters/player_hand_base_scissors.png")
-const TEX_PH_PAPER := preload("res://assets/characters/player_hand_base_paper.png")
-const TEX_PH_HURT := preload("res://assets/characters/player_hand_base_hurt.png")
+const TEX_PH_ROCK := preload("res://assets/characters/hands/player_legacy/player_hand_rock.png")
+const TEX_PH_SCISSORS := preload("res://assets/characters/hands/player_legacy/player_hand_scissors.png")
+const TEX_PH_PAPER := preload("res://assets/characters/hands/player_legacy/player_hand_paper.png")
+const TEX_PH_HURT := preload("res://assets/characters/hands/player_legacy/player_hand_hurt.png")
 
-const TEX_EH_ROCK := preload("res://assets/characters/enemy_hand_rock.png")
-const TEX_EH_SCISSOR := preload("res://assets/characters/enemy_hand_scissor.png")
-const TEX_EH_PAPER := preload("res://assets/characters/enemy_hand_paper.png")
+const TEX_EH_ROCK := preload("res://assets/characters/hands/enemy/enemy_hand_rock.png")
+const TEX_EH_SCISSOR := preload("res://assets/characters/hands/enemy/enemy_hand_scissors.png")
+const TEX_EH_PAPER := preload("res://assets/characters/hands/enemy/enemy_hand_paper.png")
 
 const MC_PORTRAITS := {
-	"neutral": preload("res://assets/characters/mc_neutral.png"),
-	"happy": preload("res://assets/characters/mc_happy.png"),
-	"smug": preload("res://assets/characters/mc_smug.png"),
-	"shock": preload("res://assets/characters/mc_shock.png"),
+	"neutral": preload("res://assets/characters/portraits/mc_neutral.png"),
+	"happy": preload("res://assets/characters/portraits/mc_happy.png"),
+	"smug": preload("res://assets/characters/portraits/mc_smug.png"),
+	"shock": preload("res://assets/characters/portraits/mc_shock.png"),
 }
 const ENEMY_PORTRAITS := {
 	"bruiser": {
-		"neutral": preload("res://assets/characters/bruiser_neutral.png"),
-		"smug": preload("res://assets/characters/bruiser_smug.png"),
-		"hurt": preload("res://assets/characters/bruiser_hurt.png"),
+		"neutral": preload("res://assets/characters/portraits/bruiser_neutral.png"),
+		"smug": preload("res://assets/characters/portraits/bruiser_smug.png"),
+		"hurt": preload("res://assets/characters/portraits/bruiser_hurt.png"),
 	},
 	"tailor": {
-		"neutral": preload("res://assets/characters/tailor_neutral.png"),
-		"smug": preload("res://assets/characters/tailor_smug.png"),
-		"hurt": preload("res://assets/characters/tailor_hurt.png"),
+		"neutral": preload("res://assets/characters/portraits/tailor_neutral.png"),
+		"smug": preload("res://assets/characters/portraits/tailor_smug.png"),
+		"hurt": preload("res://assets/characters/portraits/tailor_hurt.png"),
 	},
 	"stamper": {
-		"neutral": preload("res://assets/characters/stamper_neutral.png"),
-		"smug": preload("res://assets/characters/stamper_smug.png"),
-		"hurt": preload("res://assets/characters/stamper_hurt.png"),
+		"neutral": preload("res://assets/characters/portraits/stamper_neutral.png"),
+		"smug": preload("res://assets/characters/portraits/stamper_smug.png"),
+		"hurt": preload("res://assets/characters/portraits/stamper_hurt.png"),
 	},
 	"mimic": {
-		"neutral": preload("res://assets/characters/mimic_neutral.png"),
-		"smug": preload("res://assets/characters/mimic_smug.png"),
-		"hurt": preload("res://assets/characters/mimic_hurt.png"),
+		"neutral": preload("res://assets/characters/portraits/mimic_neutral.png"),
+		"smug": preload("res://assets/characters/portraits/mimic_smug.png"),
+		"hurt": preload("res://assets/characters/portraits/mimic_hurt.png"),
 	},
 	"gambler": {
-		"neutral": preload("res://assets/characters/gambler_neutral.png"),
-		"smug": preload("res://assets/characters/gambler_smug.png"),
-		"hurt": preload("res://assets/characters/gambler_hurt.png"),
+		"neutral": preload("res://assets/characters/portraits/gambler_neutral.png"),
+		"smug": preload("res://assets/characters/portraits/gambler_smug.png"),
+		"hurt": preload("res://assets/characters/portraits/gambler_hurt.png"),
 	},
 	"judge": {
-		"neutral": preload("res://assets/characters/judge_neutral.png"),
-		"smug": preload("res://assets/characters/judge_smug.png"),
-		"hurt": preload("res://assets/characters/judge_hurt.png"),
+		"neutral": preload("res://assets/characters/portraits/judge_neutral.png"),
+		"smug": preload("res://assets/characters/portraits/judge_smug.png"),
+		"hurt": preload("res://assets/characters/portraits/judge_hurt.png"),
 	},
 }
 
-const TEX_FX_EXCLAIM := preload("res://assets/characters/fx_exclaim.png")
-const TEX_FX_GLOOM := preload("res://assets/characters/fx_gloom.png")
+const TEX_FX_EXCLAIM := preload("res://assets/ui/fx/fx_exclaim.png")
+const TEX_FX_GLOOM := preload("res://assets/ui/fx/fx_gloom.png")
 
-const TEX_HEART_FULL := preload("res://assets/ui/icon_heart_full.png")
-const TEX_HEART_BROKEN := preload("res://assets/ui/icon_heart_broken.png")
-const TEX_ICO_ROCK := preload("res://assets/ui/icon_rock.png")
-const TEX_ICO_SCISSOR := preload("res://assets/ui/icon_scissor.png")
-const TEX_ICO_PAPER := preload("res://assets/ui/icon_paper.png")
+const TEX_HEART_FULL := preload("res://assets/ui/icons/icon_heart_full.png")
+const TEX_HEART_BROKEN := preload("res://assets/ui/icons/icon_heart_broken.png")
+const TEX_ICO_ROCK := preload("res://assets/ui/icons/icon_rock.png")
+const TEX_ICO_SCISSOR := preload("res://assets/ui/icons/icon_scissors.png")
+const TEX_ICO_PAPER := preload("res://assets/ui/icons/icon_paper.png")
 
-const TEX_STAGE_1 := preload("res://assets/ui/card_stage_box_1of3.png")
-const TEX_STAGE_2 := preload("res://assets/ui/card_stage_box_2of3.png")
-const TEX_STAGE_3 := preload("res://assets/ui/card_stage_box_3of3.png")
-const TEX_TURN_PLAYER := preload("res://assets/ui/card_turn.png")
-const TEX_TURN_ENEMY := preload("res://assets/ui/card_turn_enemy.png")
-const TEX_BELL_IDLE := preload("res://assets/ui/bell.png")
-const TEX_BELL_RANG := preload("res://assets/ui/bell_rang.png")
+const TEX_STAGE_1 := preload("res://assets/ui/cards/card_stage_1of3.png")
+const TEX_STAGE_2 := preload("res://assets/ui/cards/card_stage_2of3.png")
+const TEX_STAGE_3 := preload("res://assets/ui/cards/card_stage_3of3.png")
+const TEX_TURN_PLAYER := preload("res://assets/ui/cards/card_turn_player.png")
+const TEX_TURN_ENEMY := preload("res://assets/ui/cards/card_turn_enemy.png")
+const TEX_BELL_IDLE := preload("res://assets/ui/icons/icon_bell_idle.png")
+const TEX_BELL_RANG := preload("res://assets/ui/icons/icon_bell_rang.png")
 
 const SFX_CLICK := preload("res://assets/audio/sfx/click.wav")
 const SFX_BELL := preload("res://assets/audio/sfx/bong_001.ogg")
@@ -90,8 +90,6 @@ var combat: CombatEngine = null
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 var selected_gesture: GameTypes.Gesture = GameTypes.Gesture.ROCK
-var in_shop: bool = false
-var shop_offers: Array[Dictionary] = []
 var _last_enemy_id: String = ""
 var _resolving_turn: bool = false
 var _impact_tween: Tween = null
@@ -118,10 +116,6 @@ var _last_avatar_fx: Dictionary = {}
 @onready var _player_hand: TextureRect = %PlayerHand
 
 @onready var _btn_pause: TextureButton = %BtnPause
-@onready var _rings_row: HBoxContainer = %RingsRow
-@onready var _ring_widgets: Array[RingSlotWidget] = [
-	%RingSlot0, %RingSlot1, %RingSlot2, %RingSlot3, %RingSlot4
-]
 @onready var _player_box: Control = %PlayerBox
 @onready var _player_portrait_frame: PanelContainer = %PortraitFrame
 @onready var _player_portrait: TextureRect = %PlayerPortrait
@@ -145,15 +139,7 @@ var _last_avatar_fx: Dictionary = {}
 @onready var _card_turn: TextureRect = %CardTurn
 @onready var _coins_lbl: Label = %CoinsLabel
 @onready var _bell_btn: TextureButton = %BellBtn
-
-@onready var _shop_overlay: ColorRect = %ShopOverlay
-@onready var _shop_coins_lbl: Label = %ShopCoinsLabel
-@onready var _shop_offers_row: HFlowContainer = %ShopOffersRow
-@onready var _buy_zone: DropZoneWidget = %BuyZone
-@onready var _sell_zone: DropZoneWidget = %SellZone
-@onready var _shop_log_lbl: Label = %ShopLogLabel
-@onready var _reroll_btn: DialogButton = %RerollBtn
-@onready var _next_layer_btn: DialogButton = %NextLayerBtn
+@onready var _bell_hint_lbl: Label = %BellHintLabel
 
 @onready var _pause_popup: ColorRect = %PausePopup
 @onready var _resume_btn: DialogButton = %ResumeBtn
@@ -173,31 +159,25 @@ func _ready() -> void:
 	rng.randomize()
 	_portrait_base_pos[_player_portrait_frame] = _player_portrait_frame.position
 	_portrait_base_pos[_enemy_portrait_frame] = _enemy_portrait_frame.position
-	_apply_alpha_click_mask(_btn_pause)
-	_apply_alpha_click_mask(_bell_btn)
+	UiTheme.apply_alpha_click_mask(_btn_pause)
+	UiTheme.apply_alpha_click_mask(_bell_btn)
 	_connect_signals()
-	_apply_button_styles()
 
+	if RunState.active_run != null:
+		run_state = RunState.active_run
+		RunState.active_run = null
+		_start_next_battle()
+		return
 	if RunState.pending_load_from_save:
 		RunState.pending_load_from_save = false
 		var loaded := run_state.load_from_disk()
 		if loaded["ok"]:
 			if loaded["in_shop"]:
-				_open_shop()
+				_go_to_shop()
 			else:
 				_start_next_battle()
 			return
 	_start_new_run()
-
-
-func _apply_alpha_click_mask(btn: TextureButton) -> void:
-	if btn.texture_normal == null:
-		return
-	var img: Image = btn.texture_normal.get_image()
-	if img != null and not img.is_empty():
-		var mask := BitMap.new()
-		mask.create_from_image_alpha(img, 0.25)
-		btn.texture_click_mask = mask
 
 
 func _connect_signals() -> void:
@@ -213,32 +193,22 @@ func _connect_signals() -> void:
 	_bell_btn.mouse_entered.connect(func() -> void: _bell_btn.scale = Vector2(1.05, 1.05))
 	_bell_btn.mouse_exited.connect(func() -> void: _bell_btn.scale = Vector2.ONE)
 	_magician_btn.pressed.connect(_on_magician_flip_pressed)
-	_reroll_btn.pressed.connect(_on_reroll_pressed)
-	_next_layer_btn.pressed.connect(_on_leave_shop_pressed)
-	_buy_zone.payload_dropped.connect(_on_shop_buy_dropped)
-	_sell_zone.payload_dropped.connect(_on_sell_ring_dropped)
 	_endless_btn.pressed.connect(_on_enter_endless)
 	_retry_btn.pressed.connect(_start_new_run)
 	_hp_bar.value_changed.connect(func(_v: float) -> void: _sync_hp_bar_shader(_hp_bar, _player_hp_graphic))
 	_enemy_hp_bar.value_changed.connect(func(_v: float) -> void: _sync_hp_bar_shader(_enemy_hp_bar, _enemy_hp_graphic))
 
-	for rw in _ring_widgets:
-		rw.ring_moved.connect(_on_ring_moved)
-		rw.shop_ring_dropped_on_slot.connect(_on_shop_ring_dropped_on_slot)
-
-
-func _apply_button_styles() -> void:
-	_buy_zone.apply_colors(Color("d6ebd9"), Color("1c7c3e"))
-	_sell_zone.apply_colors(Color("f2d5d8"), Color("b8223c"))
-
 
 func _unhandled_input(event: InputEvent) -> void:
+	var gs := get_node_or_null("/root/GameSettings")
+	if gs != null and gs.is_transitioning():
+		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
-		if not _end_overlay.visible and not in_shop:
+		if not _end_overlay.visible:
 			_pause_popup.visible = not _pause_popup.visible
 		return
 
-	if _end_overlay.visible or _pause_popup.visible or in_shop or _resolving_turn:
+	if _end_overlay.visible or _pause_popup.visible or _resolving_turn:
 		return
 
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -275,10 +245,10 @@ func _start_new_run() -> void:
 
 
 func _start_next_battle() -> void:
-	in_shop = false
 	_resolving_turn = false
-	_shop_overlay.visible = false
-	_rings_row.visible = false
+	_bell_hint_lbl.text = "[SPASI]"
+	_bell_btn.modulate = Color.WHITE
+	_bell_btn.tooltip_text = UiTheme.wrap_tooltip("Gebrak Bel!\nMengadu gestur pilihanmu melawan tangan musuh. Pintasan: [SPASI]")
 
 	var enc := run_state.current_encounter_type()
 	var enemy_id := _pick_enemy_id(enc)
@@ -670,186 +640,23 @@ func _handle_battle_victory() -> void:
 
 	var go_shop := run_state.advance_after_win()
 	if go_shop:
-		_open_shop()
+		_go_to_shop()
 	else:
 		_start_next_battle()
 
 
-func _open_shop() -> void:
-	in_shop = true
-	combat = null
-	_set_player_portrait_state("happy")
-	_shop_overlay.visible = true
-	_rings_row.visible = true
-	_shop_log_lbl.text = "Menang Bos! Seret barang ke Keranjang atau double-click untuk beli."
-	_roll_shop_offers()
+func _go_to_shop() -> void:
+	RunState.active_run = run_state
 	run_state.save_to_disk(true)
-	_refresh_all()
+	_goto_scene(SHOP_SCENE_PATH)
 
 
-func _roll_shop_offers() -> void:
-	shop_offers.clear()
-
-	var all_r := GameCatalog.all_rings().duplicate()
-	for i in range(all_r.size() - 1, 0, -1):
-		var j := rng.randi_range(0, i)
-		var tmp = all_r[i]
-		all_r[i] = all_r[j]
-		all_r[j] = tmp
-	for i in range(mini(3, all_r.size())):
-		var r: GameCatalog.RingDef = all_r[i]
-		shop_offers.append({
-			"type": "ring",
-			"id": r.id,
-			"title": r.display_name,
-			"cost": r.shop_cost,
-			"desc": r.desc,
-			"sold": false,
-			"can_buy": true,
-		})
-
-	var glove_pool: Array = []
-	for g in GameCatalog.all_gloves():
-		if g.id != run_state.glove_id and g.id != "bare_hands":
-			glove_pool.append(g)
-	if not glove_pool.is_empty():
-		var g_def: GameCatalog.GloveDef = glove_pool[rng.randi_range(0, glove_pool.size() - 1)]
-		shop_offers.append({
-			"type": "glove",
-			"id": g_def.id,
-			"title": g_def.display_name,
-			"cost": 12,
-			"desc": "Umum: %s\nBatu: %s" % [g_def.general_desc, g_def.rock_desc],
-			"sold": false,
-			"can_buy": true,
-		})
-
-	var upg_g := rng.randi_range(0, 2) as GameTypes.Gesture
-	shop_offers.append({
-		"type": "upgrade",
-		"gesture": upg_g,
-		"title": "Upgrade %s (+10)" % GameTypes.gesture_name(upg_g),
-		"cost": 6,
-		"desc": "Naikkan Base Damage %s permanen +10." % GameTypes.gesture_name(upg_g),
-		"sold": false,
-		"can_buy": true,
-	})
-
-	shop_offers.append({
-		"type": "bandage",
-		"title": "Perban (+30 HP)",
-		"cost": 6,
-		"desc": "Memulihkan 30 HP pada nyawa aktif.",
-		"sold": false,
-		"can_buy": run_state.current_life_hp < GameTypes.LIFE_MAX_HP,
-	})
-
-	if run_state.lives < GameTypes.MAX_LIVES and rng.randf() < 0.45:
-		shop_offers.append({
-			"type": "extra_life",
-			"title": "Jantung Cadangan",
-			"cost": 16,
-			"desc": "Menambah +1 Nyawa (maksimal 3).",
-			"sold": false,
-			"can_buy": true,
-		})
-
-	_rebuild_shop_cards()
-
-
-func _rebuild_shop_cards() -> void:
-	for c in _shop_offers_row.get_children():
-		c.queue_free()
-	for i in range(shop_offers.size()):
-		var card := SHOP_ITEM_SCENE.instantiate() as ShopItemWidget
-		card.shop_index = i
-		card.item_clicked.connect(_on_shop_quick_buy)
-		_shop_offers_row.add_child(card)
-		card.refresh(shop_offers[i], run_state.coins)
-
-
-func _on_reroll_pressed() -> void:
-	if run_state.coins < 3:
-		_shop_log_lbl.text = "Koin tidak cukup untuk Reroll (butuh 3 Koin)."
-		return
-	run_state.coins -= 3
-	_play_sfx(SFX_BELL, 1.2)
-	_roll_shop_offers()
-	_shop_log_lbl.text = "Stok toko di-reroll!"
-	_refresh_all()
-
-
-func _on_shop_quick_buy(shop_idx: int) -> void:
-	_buy_shop_offer(shop_idx, -1)
-
-
-func _on_shop_buy_dropped(data: Dictionary) -> void:
-	_buy_shop_offer(int(data.get("shop_index", -1)), -1)
-
-
-func _on_shop_ring_dropped_on_slot(shop_idx: int, target_slot: int) -> void:
-	_buy_shop_offer(shop_idx, target_slot)
-
-
-func _buy_shop_offer(shop_idx: int, target_slot: int) -> void:
-	if shop_idx < 0 or shop_idx >= shop_offers.size():
-		return
-	var offer := shop_offers[shop_idx]
-	if offer.get("sold", false):
-		return
-	var cost := int(offer["cost"])
-	if run_state.coins < cost:
-		_shop_log_lbl.text = "Koin tidak cukup (%d/%d)." % [run_state.coins, cost]
-		return
-
-	match offer["type"]:
-		"ring":
-			var slot := target_slot if target_slot != -1 else run_state.first_empty_ring_slot()
-			if slot == -1 or not run_state.equip_ring(slot, offer["id"]):
-				_shop_log_lbl.text = "Slot jari penuh! Jual cincin lama dulu."
-				return
-		"glove":
-			run_state.glove_id = offer["id"]
-		"upgrade":
-			run_state.upgrade_gesture(offer["gesture"])
-		"bandage":
-			if run_state.current_life_hp >= GameTypes.LIFE_MAX_HP:
-				_shop_log_lbl.text = "HP nyawa aktif sudah penuh."
-				return
-			run_state.heal_active_life(30)
-			_play_avatar_feedback(_player_portrait_frame, _player_portrait, AVATAR_GREEN_FLASH, false)
-		"extra_life":
-			if not run_state.add_extra_life():
-				_shop_log_lbl.text = "Nyawa sudah maksimal (3)."
-				return
-			_play_avatar_feedback(_player_portrait_frame, _player_portrait, AVATAR_GREEN_FLASH, false)
-
-	run_state.coins -= cost
-	offer["sold"] = true
-	_play_sfx(SFX_CONFIRM, 1.0)
-	_shop_log_lbl.text = "Membeli %s!" % offer["title"]
-	_refresh_all()
-
-
-func _on_ring_moved(from_idx: int, to_idx: int) -> void:
-	if run_state.swap_or_move_ring(from_idx, to_idx):
-		_play_sfx(SFX_CLICK, 1.1)
-		_shop_log_lbl.text = "Cincin dipindah dari %s ke %s." % [GameTypes.finger_name(from_idx), GameTypes.finger_name(to_idx)]
-		_refresh_all()
-
-
-func _on_sell_ring_dropped(data: Dictionary) -> void:
-	var idx := int(data.get("slot_index", -1))
-	var refund := run_state.sell_ring(idx)
-	if refund > 0:
-		_play_sfx(SFX_CONFIRM, 0.85)
-		_shop_log_lbl.text = "Cincin dijual seharga +$%d." % refund
-		_refresh_all()
-
-
-func _on_leave_shop_pressed() -> void:
-	run_state.advance_after_shop()
-	_start_next_battle()
+func _goto_scene(path: String) -> void:
+	var gs := get_node_or_null("/root/GameSettings")
+	if gs != null and gs.has_method("transition_to_scene"):
+		gs.transition_to_scene(path)
+	else:
+		get_tree().change_scene_to_file(path)
 
 
 func _show_victory_screen() -> void:
@@ -875,18 +682,18 @@ func _show_game_over() -> void:
 func _on_enter_endless() -> void:
 	_end_overlay.visible = false
 	run_state.endless_mode = true
-	_open_shop()
+	_go_to_shop()
 
 
 func _on_menu_pressed() -> void:
+	RunState.active_run = null
 	if not _end_overlay.visible:
-		run_state.save_to_disk(in_shop)
-	get_tree().change_scene_to_file(START_MENU_SCENE_PATH)
+		run_state.save_to_disk(false)
+	_goto_scene(START_MENU_SCENE_PATH)
 
 
 func _refresh_all() -> void:
 	_coins_lbl.text = "$ %d" % run_state.coins
-	_shop_coins_lbl.text = "$ %d" % run_state.coins
 	_layer_title_lbl.text = LAYER_TITLES[clampi(run_state.layer - 1, 0, LAYER_TITLES.size() - 1)]
 
 	match run_state.encounter_index:
@@ -899,8 +706,6 @@ func _refresh_all() -> void:
 
 	if combat != null:
 		_refresh_battle()
-	else:
-		_refresh_shop()
 
 	_refresh_player_bar()
 
@@ -909,7 +714,7 @@ func _refresh_battle() -> void:
 	_enemy_name_lbl.text = combat.enemy_def.display_name
 	var atk_extra := " (x%.1f!)" % combat.gambler_damage_mult if combat.gambler_damage_mult > 1.0 else ""
 	var enrage_extra := " | Marah x%d" % combat.enrage_stacks if combat.enrage_stacks > 0 else ""
-	var enemy_tip := _wrap_tooltip("%s  |  ATK: %d%s%s\nEfek: %s\n(Klik avatar untuk menyentuh)" % [
+	var enemy_tip := UiTheme.wrap_tooltip("%s  |  ATK: %d%s%s\nEfek: %s\n(Klik avatar untuk menyentuh)" % [
 		combat.enemy_def.display_name, combat.enemy_attack, atk_extra, enrage_extra, combat.enemy_def.gimmick_desc
 	])
 	_enemy_portrait_btn.tooltip_text = enemy_tip
@@ -931,7 +736,7 @@ func _refresh_battle() -> void:
 			continue
 		var pill := Label.new()
 		pill.text = "[%s]" % cdef.display_name
-		pill.tooltip_text = _wrap_tooltip(cdef.desc)
+		pill.tooltip_text = UiTheme.wrap_tooltip(cdef.desc)
 		pill.mouse_filter = Control.MOUSE_FILTER_STOP
 		pill.add_theme_color_override("font_color", Color("7a00b8"))
 		pill.add_theme_font_size_override("font_size", 11)
@@ -969,12 +774,12 @@ func _refresh_battle() -> void:
 
 func _add_bag_counter(tex: Texture2D, count: int, tip: String = "") -> void:
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 3)
+	row.add_theme_constant_override("separation", 2)
 	if tip != "":
 		row.tooltip_text = "%s: %dx" % [tip, count]
 		row.mouse_filter = Control.MOUSE_FILTER_PASS
 	var ico := TextureRect.new()
-	ico.custom_minimum_size = Vector2(24, 24)
+	ico.custom_minimum_size = Vector2(22, 22)
 	ico.texture = tex
 	ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -984,40 +789,46 @@ func _add_bag_counter(tex: Texture2D, count: int, tip: String = "") -> void:
 	lbl.text = "%dx" % count
 	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	lbl.add_theme_color_override("font_color", Color.BLACK)
-	lbl.add_theme_font_size_override("font_size", 15)
+	lbl.add_theme_font_size_override("font_size", 14)
 	row.add_child(lbl)
 	_bag_container.add_child(row)
 
 
 func _add_mystery_bag_counter(count: int) -> void:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 3)
-	row.mouse_filter = Control.MOUSE_FILTER_STOP
-	row.tooltip_text = _wrap_tooltip("Stok Acak Tertutup (?): %d gestur tersembunyi (bisa Batu, Gunting, atau Kertas)" % count)
-	var badge := PanelContainer.new()
-	badge.custom_minimum_size = Vector2(22, 22)
-	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sep := ColorRect.new()
+	sep.custom_minimum_size = Vector2(2, 18)
+	sep.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	sep.color = Color(0, 0, 0, 0.3)
+	sep.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bag_container.add_child(sep)
+
+	var pill := PanelContainer.new()
+	pill.name = "MysteryBagPill"
+	pill.mouse_filter = Control.MOUSE_FILTER_STOP
+	pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	pill.tooltip_text = UiTheme.wrap_tooltip("Stok Acak Tertutup (?): %d gestur tersembunyi (bisa Batu, Gunting, atau Kertas)" % count)
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color("7a00b8")
 	sb.border_color = Color.BLACK
 	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(4)
-	badge.add_theme_stylebox_override("panel", sb)
-	var q_mark := Label.new()
-	q_mark.text = "?"
-	q_mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	q_mark.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	q_mark.add_theme_color_override("font_color", Color.WHITE)
-	q_mark.add_theme_font_size_override("font_size", 13)
-	badge.add_child(q_mark)
-	row.add_child(badge)
+	sb.set_corner_radius_all(5)
+	sb.content_margin_left = 7.0
+	sb.content_margin_right = 7.0
+	sb.content_margin_top = 1.0
+	sb.content_margin_bottom = 1.0
+	sb.shadow_color = Color(0, 0, 0, 0.9)
+	sb.shadow_size = 0
+	sb.shadow_offset = Vector2(2, 2)
+	pill.add_theme_stylebox_override("panel", sb)
+
 	var lbl := Label.new()
-	lbl.text = "%dx" % count
+	lbl.text = "? %dx" % count
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	lbl.add_theme_color_override("font_color", Color("7a00b8"))
-	lbl.add_theme_font_size_override("font_size", 15)
-	row.add_child(lbl)
-	_bag_container.add_child(row)
+	lbl.add_theme_color_override("font_color", Color.WHITE)
+	lbl.add_theme_font_size_override("font_size", 13)
+	pill.add_child(lbl)
+	_bag_container.add_child(pill)
 
 
 func _update_law_triangle(inverted: bool, pair: Array) -> void:
@@ -1144,15 +955,6 @@ func _enemy_tint_color(enemy_id: String) -> Color:
 	return Color.WHITE
 
 
-func _refresh_shop() -> void:
-	_reroll_btn.disabled = run_state.coins < 3
-	var cards := _shop_offers_row.get_children()
-	for i in range(mini(cards.size(), shop_offers.size())):
-		var card := cards[i] as ShopItemWidget
-		if card != null:
-			card.refresh(shop_offers[i], run_state.coins)
-
-
 func _refresh_player_bar() -> void:
 	_sync_hp_bar_shader(_hp_bar, _player_hp_graphic)
 	var p_hp_tw := create_tween()
@@ -1162,37 +964,9 @@ func _refresh_player_bar() -> void:
 		_heart_icons[i].texture = TEX_HEART_FULL if i < run_state.lives else TEX_HEART_BROKEN
 
 	var g_def := GameCatalog.get_glove(run_state.glove_id)
-	var glove_tip := _wrap_tooltip("%s\nUmum: %s\nBatu: %s" % [g_def.display_name, g_def.general_desc, g_def.rock_desc])
+	var glove_tip := UiTheme.wrap_tooltip("%s\nUmum: %s\nBatu: %s" % [g_def.display_name, g_def.general_desc, g_def.rock_desc])
 	_player_box.tooltip_text = glove_tip
 	_player_portrait_frame.tooltip_text = glove_tip
-
-	var active_fingers: Array[int] = []
-	if not in_shop:
-		active_fingers = GameTypes.active_fingers_for_gesture(selected_gesture)
-	for i in range(GameTypes.FINGER_COUNT):
-		var locked := combat != null and combat.is_finger_locked(i)
-		var highlighted := (not in_shop) and active_fingers.has(i) and not locked
-		_ring_widgets[i].refresh(run_state.ring_slots[i], locked, highlighted, in_shop)
-
-
-func _wrap_tooltip(raw: String, max_cols: int = 38) -> String:
-	var out_lines: Array[String] = []
-	for line in raw.split("\n"):
-		if line.length() <= max_cols:
-			out_lines.append(line)
-			continue
-		var cur := ""
-		for word in line.split(" "):
-			if cur == "":
-				cur = word
-			elif cur.length() + 1 + word.length() <= max_cols:
-				cur += " " + word
-			else:
-				out_lines.append(cur)
-				cur = word
-		if cur != "":
-			out_lines.append(cur)
-	return "\n".join(out_lines)
 
 
 func _sync_hp_bar_shader(bar: ProgressBar, graphic: ColorRect) -> void:

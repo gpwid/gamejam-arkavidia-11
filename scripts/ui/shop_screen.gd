@@ -1,0 +1,446 @@
+extends Control
+
+## Standalone Shop scene (scenes/shop.tscn): Cabinet rack, Gloves/Rings/Pills, SellZone, Sidebar & Reroll Bell.
+
+const MAIN_SCENE_PATH := "res://scenes/main.tscn"
+const START_MENU_SCENE_PATH := "res://scenes/start_menu.tscn"
+
+const TEX_BELL_IDLE := preload("res://assets/ui/icons/icon_bell_idle.png")
+const TEX_BELL_RANG := preload("res://assets/ui/icons/icon_bell_rang.png")
+const TEX_SHOP_RING := preload("res://assets/shop/shop_ring_base.png")
+const TEX_SHOP_PILL := preload("res://assets/shop/shop_pill_base.png")
+
+const SHOP_GLOVE_IDS := ["boxing", "medic", "magician", "iron"]
+const SHOP_GLOVE_TEX := {
+	"boxing": preload("res://assets/shop/shop_glove_boxing.png"),
+	"medic": preload("res://assets/shop/shop_glove_medic.png"),
+	"magician": preload("res://assets/shop/shop_glove_magician.png"),
+	"iron": preload("res://assets/shop/shop_glove_iron.png"),
+}
+const RING_COLORS := {
+	"coal": Color("47444f"),
+	"needle": Color("7ce8ff"),
+	"gold": Color("ffd23f"),
+	"ember": Color("ff6b2b"),
+	"mirror": Color("d8ecff"),
+	"nail": Color("e63956"),
+	"tense": Color("ff47a3"),
+	"chain": Color("5b8cff"),
+	"glass": Color("7af5ff"),
+	"spring": Color("4de878"),
+	"inverted_ring": Color("b85cff"),
+	"magnet": Color("ff4d6d"),
+}
+const PILL_COLORS := [
+	Color("ff4458"),
+	Color("38e5be"),
+	Color("a654ff"),
+	Color("ffc629"),
+]
+const SHOPKEEPER_QUIPS := [
+	"Selamat datang..",
+	"Pilih sarung, cincin, atau pil.",
+	"Seret cincin ke jari atau ke Sell.",
+	"Gebrak bel untuk reroll ($3).",
+]
+
+const SFX_CLICK := preload("res://assets/audio/sfx/click.wav")
+const SFX_BELL := preload("res://assets/audio/sfx/bong_001.ogg")
+const SFX_CONFIRM := preload("res://assets/audio/sfx/confirmation_001.ogg")
+
+var run_state: RunState = RunState.new()
+var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var shop_offers: Array[Dictionary] = []
+var _shop_slots: Array[ShopShelfSlot] = []
+var _bell_ring_seq: int = 0
+var _leaving: bool = false
+
+@onready var _btn_pause: TextureButton = %BtnPause
+@onready var _rings_row: HBoxContainer = %RingsRow
+@onready var _ring_widgets: Array[RingSlotWidget] = [
+	%RingSlot0, %RingSlot1, %RingSlot2, %RingSlot3, %RingSlot4
+]
+@onready var _shop_status_lbl: Label = %ShopStatusLabel
+@onready var _sell_zone: DropZoneWidget = %SellZone
+@onready var _shop_slots_root: Control = %ShopSlots
+@onready var _next_layer_btn: DialogButton = %NextLayerBtn
+@onready var _quip_lbl: Label = %ShopkeeperQuipLabel
+@onready var _shopkeeper_btn: TextureButton = %ShopkeeperPortraitBtn
+@onready var _coins_lbl: Label = %CoinsLabel
+@onready var _bell_btn: TextureButton = %BellBtn
+@onready var _bell_hint_lbl: Label = %BellHintLabel
+
+@onready var _pause_popup: ColorRect = %PausePopup
+@onready var _resume_btn: DialogButton = %ResumeBtn
+@onready var _restart_btn: DialogButton = %RestartBtn
+@onready var _menu_btn: DialogButton = %MenuBtn
+@onready var _sfx_player: AudioStreamPlayer = %SfxPlayer
+
+
+func _ready() -> void:
+	rng.randomize()
+	_load_run_state()
+	UiTheme.apply_alpha_click_mask(_btn_pause)
+	UiTheme.apply_alpha_click_mask(_bell_btn)
+	_build_shop_slots()
+	_connect_signals()
+	_shopkeeper_btn.tooltip_text = UiTheme.wrap_tooltip("Shopkeeper\nKlik barang di rak untuk beli. Seret cincin ke jari atau ke Sell.")
+	_bell_hint_lbl.text = "REROLL $3"
+	_bell_btn.tooltip_text = UiTheme.wrap_tooltip("Reroll Stok Toko ($ 3)\nMengocok ulang Cincin dan Pil di rak.")
+	_quip_lbl.text = "Selamat datang.."
+	_roll_shop_offers()
+	run_state.save_to_disk(true)
+	_refresh_all()
+
+
+func _load_run_state() -> void:
+	if RunState.active_run != null:
+		run_state = RunState.active_run
+		RunState.active_run = null
+		return
+	if RunState.pending_load_from_save:
+		RunState.pending_load_from_save = false
+		var loaded := run_state.load_from_disk()
+		if loaded["ok"]:
+			return
+	run_state.reset_run()
+	run_state.coins = 30 # Standalone launch fallback (F6 editor preview)
+
+
+func _connect_signals() -> void:
+	_btn_pause.pressed.connect(func() -> void: _pause_popup.visible = true)
+	_resume_btn.pressed.connect(func() -> void: _pause_popup.visible = false)
+	_restart_btn.pressed.connect(_on_restart_pressed)
+	_menu_btn.pressed.connect(_on_menu_pressed)
+	_shopkeeper_btn.pressed.connect(_on_poke_shopkeeper)
+	_bell_btn.pressed.connect(_on_reroll_pressed)
+	_bell_btn.mouse_entered.connect(func() -> void: _bell_btn.scale = Vector2(1.05, 1.05))
+	_bell_btn.mouse_exited.connect(func() -> void: _bell_btn.scale = Vector2.ONE)
+	_next_layer_btn.pressed.connect(_on_leave_shop_pressed)
+	_sell_zone.payload_dropped.connect(_on_sell_ring_dropped)
+
+	for rw in _ring_widgets:
+		rw.ring_moved.connect(_on_ring_moved)
+		rw.shop_ring_dropped_on_slot.connect(_on_shop_ring_dropped_on_slot)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	var gs := get_node_or_null("/root/GameSettings")
+	if _leaving or (gs != null and gs.is_transitioning()):
+		return
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+		_pause_popup.visible = not _pause_popup.visible
+
+
+func _build_shop_slots() -> void:
+	_shop_slots.clear()
+	for i in range(3):
+		_add_shop_slot(i, "ring", Vector2(588.0 + i * 82.0, 369.0), Vector2(78.0, 88.0))
+	for i in range(4):
+		_add_shop_slot(3 + i, "pill", Vector2(588.0 + i * 61.5, 511.0), Vector2(61.0, 102.0))
+	var glove_coords := [
+		Vector2(102.0, 166.0),
+		Vector2(306.0, 166.0),
+		Vector2(102.0, 384.0),
+		Vector2(306.0, 384.0),
+	]
+	for i in range(SHOP_GLOVE_IDS.size()):
+		_add_shop_slot(7 + i, "glove", glove_coords[i], Vector2(192.0, 200.0))
+
+
+func _add_shop_slot(idx: int, kind: String, pos: Vector2, sz: Vector2) -> void:
+	var slot := ShopShelfSlot.new()
+	slot.position = pos
+	slot.configure(idx, kind, sz)
+	slot.slot_clicked.connect(_on_shop_quick_buy)
+	_shop_slots_root.add_child(slot)
+	_shop_slots.append(slot)
+
+
+func _roll_shop_offers() -> void:
+	shop_offers.clear()
+
+	# Indices 0..2: 3 random Rings
+	var all_r := GameCatalog.all_rings().duplicate()
+	for i in range(all_r.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var tmp = all_r[i]
+		all_r[i] = all_r[j]
+		all_r[j] = tmp
+	for i in range(mini(3, all_r.size())):
+		var r: GameCatalog.RingDef = all_r[i]
+		shop_offers.append({
+			"type": "ring",
+			"id": r.id,
+			"title": r.display_name,
+			"cost": r.shop_cost,
+			"desc": r.desc,
+			"sold": false,
+			"can_buy": true,
+		})
+
+	# Indices 3..6: 4 Pills
+	shop_offers.append({
+		"type": "bandage",
+		"title": "Pil Perban (+30 HP)",
+		"cost": 6,
+		"desc": "Memulihkan 30 HP pada nyawa aktif.",
+		"sold": false,
+		"can_buy": run_state.current_life_hp < GameTypes.LIFE_MAX_HP,
+	})
+
+	var gestures: Array[GameTypes.Gesture] = [GameTypes.Gesture.ROCK, GameTypes.Gesture.SCISSORS, GameTypes.Gesture.PAPER]
+	for i in range(gestures.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var tmp_g := gestures[i]
+		gestures[i] = gestures[j]
+		gestures[j] = tmp_g
+
+	for i in range(2):
+		var g_up := gestures[i]
+		shop_offers.append({
+			"type": "upgrade",
+			"gesture": g_up,
+			"title": "Pil %s (+10 ATK)" % GameTypes.gesture_name(g_up),
+			"cost": 6,
+			"desc": "Naikkan Base Damage %s permanen +10." % GameTypes.gesture_name(g_up),
+			"sold": false,
+			"can_buy": true,
+		})
+
+	if run_state.lives < GameTypes.MAX_LIVES:
+		shop_offers.append({
+			"type": "extra_life",
+			"title": "Pil Jantung (+1 Nyawa)",
+			"cost": 16,
+			"desc": "Menambah +1 Nyawa (maksimal 3).",
+			"sold": false,
+			"can_buy": true,
+		})
+	else:
+		var g_last := gestures[2]
+		shop_offers.append({
+			"type": "upgrade",
+			"gesture": g_last,
+			"title": "Pil %s (+10 ATK)" % GameTypes.gesture_name(g_last),
+			"cost": 6,
+			"desc": "Naikkan Base Damage %s permanen +10." % GameTypes.gesture_name(g_last),
+			"sold": false,
+			"can_buy": true,
+		})
+
+	# Indices 7..10: 4 Gloves in the 2x2 compartment
+	for g_id in SHOP_GLOVE_IDS:
+		var g_def := GameCatalog.get_glove(g_id)
+		shop_offers.append({
+			"type": "glove",
+			"id": g_def.id,
+			"title": g_def.display_name,
+			"cost": 12,
+			"desc": "Umum: %s\nBatu: %s" % [g_def.general_desc, g_def.rock_desc],
+			"sold": false,
+			"can_buy": run_state.glove_id != g_def.id,
+		})
+
+
+func _play_sfx(stream: AudioStream, pitch: float = 1.0) -> void:
+	if _sfx_player == null or stream == null:
+		return
+	_sfx_player.stream = stream
+	_sfx_player.pitch_scale = pitch
+	_sfx_player.play()
+
+
+func _ring_bell_visual() -> void:
+	_bell_ring_seq += 1
+	var my_seq := _bell_ring_seq
+	_bell_btn.texture_normal = TEX_BELL_RANG
+	if DisplayServer.get_name() == "headless":
+		return
+	_bell_btn.scale = Vector2(1.10, 0.90)
+	var tw := create_tween()
+	tw.tween_property(_bell_btn, "scale", Vector2(0.96, 1.04), 0.07).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_bell_btn, "scale", Vector2.ONE, 0.09).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(0.12)
+	tw.tween_callback(func() -> void:
+		if my_seq == _bell_ring_seq:
+			_bell_btn.texture_normal = TEX_BELL_IDLE
+	)
+
+
+func _on_poke_shopkeeper() -> void:
+	_play_sfx(SFX_CLICK, 1.25)
+	var prev := _quip_lbl.text
+	for _i in range(4):
+		var candidate: String = SHOPKEEPER_QUIPS[rng.randi_range(0, SHOPKEEPER_QUIPS.size() - 1)]
+		if candidate != prev:
+			_quip_lbl.text = candidate
+			return
+	_quip_lbl.text = SHOPKEEPER_QUIPS[0]
+
+
+func _on_reroll_pressed() -> void:
+	if run_state.coins < 3:
+		_play_sfx(SFX_CLICK, 0.75)
+		_quip_lbl.text = "Koin kurang untuk Reroll ($3)."
+		return
+	run_state.coins -= 3
+	_ring_bell_visual()
+	_play_sfx(SFX_BELL, 1.2)
+	_roll_shop_offers()
+	run_state.save_to_disk(true)
+	_quip_lbl.text = "Stok baru siap!"
+	_refresh_all()
+
+
+func _on_shop_quick_buy(shop_idx: int) -> void:
+	_buy_shop_offer(shop_idx, -1)
+
+
+func _on_shop_ring_dropped_on_slot(shop_idx: int, target_slot: int) -> void:
+	_buy_shop_offer(shop_idx, target_slot)
+
+
+func _buy_shop_offer(shop_idx: int, target_slot: int) -> void:
+	if shop_idx < 0 or shop_idx >= shop_offers.size():
+		return
+	var offer := shop_offers[shop_idx]
+	if offer.get("sold", false):
+		return
+	if offer["type"] == "glove" and offer["id"] == run_state.glove_id:
+		_quip_lbl.text = "Sarung ini sudah kamu pakai."
+		return
+	var cost := int(offer["cost"])
+	if run_state.coins < cost:
+		_play_sfx(SFX_CLICK, 0.75)
+		_quip_lbl.text = "Koin kurang (%d/%d)." % [run_state.coins, cost]
+		return
+
+	match offer["type"]:
+		"ring":
+			var slot := target_slot if target_slot != -1 else run_state.first_empty_ring_slot()
+			if slot == -1 or not run_state.equip_ring(slot, offer["id"]):
+				_play_sfx(SFX_CLICK, 0.75)
+				_quip_lbl.text = "Jari penuh! Jual cincin lama dulu."
+				return
+		"glove":
+			run_state.glove_id = offer["id"]
+		"upgrade":
+			run_state.upgrade_gesture(offer["gesture"])
+		"bandage":
+			if run_state.current_life_hp >= GameTypes.LIFE_MAX_HP:
+				_quip_lbl.text = "HP nyawa aktif sudah penuh."
+				return
+			run_state.heal_active_life(30)
+		"extra_life":
+			if not run_state.add_extra_life():
+				_quip_lbl.text = "Nyawa sudah maksimal (3)."
+				return
+
+	run_state.coins -= cost
+	if offer["type"] != "glove":
+		offer["sold"] = true
+	_play_sfx(SFX_CONFIRM, 1.0)
+	run_state.save_to_disk(true)
+	_quip_lbl.text = "Membeli %s!" % offer["title"]
+	_refresh_all()
+
+
+func _on_ring_moved(from_idx: int, to_idx: int) -> void:
+	if run_state.swap_or_move_ring(from_idx, to_idx):
+		_play_sfx(SFX_CLICK, 1.1)
+		run_state.save_to_disk(true)
+		_quip_lbl.text = "Pindah ke %s." % GameTypes.finger_name(to_idx)
+		_refresh_all()
+
+
+func _on_sell_ring_dropped(data: Dictionary) -> void:
+	var idx := int(data.get("slot_index", -1))
+	var refund := run_state.sell_ring(idx)
+	if refund > 0:
+		_play_sfx(SFX_CONFIRM, 0.85)
+		run_state.save_to_disk(true)
+		_quip_lbl.text = "Cincin terjual +$%d!" % refund
+		_refresh_all()
+
+
+func _on_leave_shop_pressed() -> void:
+	if _leaving:
+		return
+	_leaving = true
+	run_state.advance_after_shop()
+	RunState.active_run = run_state
+	run_state.save_to_disk(false)
+	_goto_scene(MAIN_SCENE_PATH)
+
+
+func _on_restart_pressed() -> void:
+	if _leaving:
+		return
+	_leaving = true
+	_pause_popup.visible = false
+	RunState.active_run = null
+	RunState.pending_load_from_save = false
+	RunState.clear_save()
+	_goto_scene(MAIN_SCENE_PATH)
+
+
+func _on_menu_pressed() -> void:
+	if _leaving:
+		return
+	_leaving = true
+	RunState.active_run = null
+	run_state.save_to_disk(true)
+	_goto_scene(START_MENU_SCENE_PATH)
+
+
+func _goto_scene(path: String) -> void:
+	var gs := get_node_or_null("/root/GameSettings")
+	if gs != null and gs.has_method("transition_to_scene"):
+		gs.transition_to_scene(path)
+	else:
+		get_tree().change_scene_to_file(path)
+
+
+func _refresh_all() -> void:
+	_coins_lbl.text = "$ %d" % run_state.coins
+	_bell_btn.modulate = Color.WHITE if run_state.coins >= 3 else Color(0.68, 0.65, 0.70)
+
+	var g_def := GameCatalog.get_glove(run_state.glove_id)
+	var atk_r := int(run_state.gesture_base_damage.get(GameTypes.Gesture.ROCK, GameTypes.BASE_GESTURE_DAMAGE))
+	var atk_s := int(run_state.gesture_base_damage.get(GameTypes.Gesture.SCISSORS, GameTypes.BASE_GESTURE_DAMAGE))
+	var atk_p := int(run_state.gesture_base_damage.get(GameTypes.Gesture.PAPER, GameTypes.BASE_GESTURE_DAMAGE))
+	_shop_status_lbl.text = "HP %d/%d  •  Nyawa %d/%d  •  B:%d  G:%d  K:%d  •  %s" % [
+		run_state.current_life_hp, GameTypes.LIFE_MAX_HP, run_state.lives, GameTypes.MAX_LIVES,
+		atk_r, atk_s, atk_p, g_def.display_name
+	]
+
+	for i in range(mini(_shop_slots.size(), shop_offers.size())):
+		var offer := shop_offers[i]
+		var slot := _shop_slots[i]
+		if offer["type"] == "bandage":
+			offer["can_buy"] = run_state.current_life_hp < GameTypes.LIFE_MAX_HP
+		elif offer["type"] == "glove":
+			offer["can_buy"] = run_state.glove_id != offer["id"]
+
+		var tex: Texture2D = null
+		var tint := Color.WHITE
+		var extra_hint := "Klik untuk beli"
+		match offer["type"]:
+			"ring":
+				tex = TEX_SHOP_RING
+				tint = RING_COLORS.get(offer["id"], Color("ffd24a"))
+				extra_hint = "Klik untuk beli atau seret ke slot jari di bawah"
+			"glove":
+				tex = SHOP_GLOVE_TEX.get(offer["id"], null)
+				extra_hint = "Sudah dipakai" if run_state.glove_id == offer["id"] else "Klik untuk ganti sarung tangan"
+			"bandage", "upgrade", "extra_life":
+				tex = TEX_SHOP_PILL
+				tint = PILL_COLORS[clampi(i - 3, 0, PILL_COLORS.size() - 1)]
+
+		var price_tag := "DIPAKAI" if (offer["type"] == "glove" and run_state.glove_id == offer["id"]) else "$ %d" % int(offer["cost"])
+		var tip := UiTheme.wrap_tooltip("%s (%s)\n%s\n(%s)" % [offer["title"], price_tag, offer["desc"], extra_hint])
+		slot.refresh(offer, run_state.coins, run_state.glove_id, tex, tint, tip)
+
+	for i in range(GameTypes.FINGER_COUNT):
+		_ring_widgets[i].refresh(run_state.ring_slots[i], false, false, true)

@@ -149,8 +149,8 @@ static func _ensure_init() -> void:
 			"draw": ["Sama persis.", "Gerakanmu sudah kubaca.", "Kita masih seirama~", "Pantulan sempurna!"],
 			"enrage": ["Cermin kembali utuh!", "Pantulan baru dimulai~"],
 		}),
-		EnemyDef.new("gambler", "Si Penjudi", false, 2, 2, 0, 2, "2 stok tertutup (?). Saat Seri, taruhan damage ke musuh x2, tapi damage masuk ke pemain x1.5.", {
-			"intro": ["2 tanganku tertutup (?). Tebak isinya!", "Berani nebak isi tangan rahasiaku?", "Hati-hati kalau Seri, taruhannya ikut naik!", "Dua stokku masih misteri. Ayo tebak!"],
+		EnemyDef.new("gambler", "Si Penjudi", false, 1, 1, 1, 2, "4 stok terlihat (min. 1 tiap gestur) + 2 stok tertutup (?). Saat Seri, taruhan damage ke musuh x2, tapi damage masuk ke pemain x1.5.", {
+			"intro": ["2 stok [?] ku acak—Batu, Gunting, atau Kertas!", "Berani nebak isi 2 tangan [?] rahasiaku?", "Hati-hati kalau Seri, taruhannya ikut naik!", "Dua stok [?] masih misteri. Ayo tebak!"],
 			"poke": ["Eits, jangan ngintip tanganku yang tertutup!", "Dua (?) itu bisa Batu, Gunting, atau Kertas~", "Colek terus? Taruhan seri bisa sakit lho.", "Santai bos, tebak aja sisa tanganku!"],
 			"win": ["Kena tipu bluff-ku! HP-mu melayang!", "Haha! Nggak nyangka sama tangan (?) ya?", "Tebakanmu meleset, seranganku telak!", "Taruhanku menang kali ini!"],
 			"hurt": ["Whoa, tebakan yang jitu!", "Sial, isi tanganku ketebak juga!", "Beruntung banget kau... awas nanti!", "Aduh! Kena pukul telak kali ini."],

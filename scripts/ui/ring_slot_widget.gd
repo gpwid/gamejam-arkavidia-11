@@ -36,7 +36,7 @@ func refresh(slot_data, locked: bool, highlighted: bool, p_can_drag: bool) -> vo
 		_title_lbl.text = "%s%s" % [def.display_name.replace("Cincin ", ""), bonus_txt]
 		_title_lbl.modulate = Color.WHITE
 		if can_drag_rings:
-			_sub_lbl.text = "Jual %dK" % int(floor(float(def.shop_cost) * 0.5))
+			_sub_lbl.text = "Jual $%d" % int(floor(float(def.shop_cost) * 0.5))
 			_sub_lbl.modulate = UiTheme.COL_GOLD
 		else:
 			_sub_lbl.text = "MENYALA" if highlighted else "TERPASANG"
@@ -61,9 +61,14 @@ func _get_drag_data(_at_position: Vector2) -> Variant:
 	if not can_drag_rings or _ring_data == null:
 		return null
 	var def := GameCatalog.get_ring(_ring_data["id"])
-	var preview := Label.new()
-	preview.text = def.display_name
-	set_drag_preview(preview)
+	var badge := PanelContainer.new()
+	badge.add_theme_stylebox_override("panel", UiTheme.make_card(Color("240b24"), UiTheme.COL_GOLD, 2, 3, 4))
+	var lbl := Label.new()
+	lbl.text = def.display_name
+	lbl.add_theme_font_size_override("font_size", 12)
+	lbl.add_theme_color_override("font_color", Color.WHITE)
+	badge.add_child(lbl)
+	set_drag_preview(badge)
 	return {"kind": "equipped_ring", "slot_index": slot_index}
 
 

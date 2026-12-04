@@ -421,6 +421,9 @@ func _fill_bag(is_refill: bool) -> void:
 		bag.append({"gesture": GameTypes.Gesture.SCISSORS, "used": false, "hidden": false})
 	for _i in range(enemy_def.paper_count):
 		bag.append({"gesture": GameTypes.Gesture.PAPER, "used": false, "hidden": false})
+	if enemy_def.id == "gambler":
+		var bonus_g := rng.randi_range(0, 2) as GameTypes.Gesture
+		bag.append({"gesture": bonus_g, "used": false, "hidden": false})
 	for _i in range(enemy_def.mystery_count):
 		var rand_g := rng.randi_range(0, 2) as GameTypes.Gesture
 		bag.append({"gesture": rand_g, "used": false, "hidden": true})
