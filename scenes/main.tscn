@@ -27,7 +27,6 @@
 [ext_resource type="FontFile" path="res://assets/fonts/DaysOne-Regular.ttf" id="25_font_body"]
 [ext_resource type="PackedScene" path="res://scenes/ui/dialog_button.tscn" id="28_dialog_btn"]
 [ext_resource type="PackedScene" path="res://scenes/effects/crt_vhs_overlay.tscn" id="29_crt"]
-[ext_resource type="AudioStream" path="res://assets/audio/bgm/Three Red Hearts Go (No Vocal).ogg" id="30_bgm"]
 [ext_resource type="Shader" path="res://shaders/special_hp_bar.gdshader" id="32_hpbar_shader"]
 [ext_resource type="Texture2D" path="res://assets/ui/icons/icon_bell_idle.png" id="33_bell"]
 [ext_resource type="Texture2D" path="res://assets/ui/icons/icon_bell_rang.png" id="34_bell_rang"]
@@ -838,6 +837,7 @@ offset_top = 478.0
 offset_right = 253.0
 offset_bottom = 642.0
 pivot_offset = Vector2(76, 82)
+focus_mode = 0
 mouse_default_cursor_shape = 2
 texture_normal = ExtResource("33_bell")
 texture_pressed = ExtResource("34_bell_rang")
@@ -1014,16 +1014,5 @@ label_text = "Endless Mode (Lapisan 6+)"
 unique_name_in_owner = true
 layout_mode = 2
 label_text = "COBA LAGI"
-
-[node name="BattleBgmPlayer" type="AudioStreamPlayer" parent="."]
-unique_name_in_owner = true
-stream = ExtResource("30_bgm")
-volume_db = -8.0
-autoplay = true
-bus = &"Music"
-
-[node name="SfxPlayer" type="AudioStreamPlayer" parent="."]
-unique_name_in_owner = true
-bus = &"SFX"
 
 [node name="CrtVhsOverlay" parent="." instance=ExtResource("29_crt")]

@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="CharacterAudioEntry" format=3 uid="uid://bsd86ehmplbnn"]
+
+[ext_resource type="Script" uid="uid://c0hfpneybt015" path="res://scripts/audio/character_audio_entry.gd" id="1_script"]
+[ext_resource type="AudioStream" uid="uid://bbf6r00186ko2" path="res://assets/audio/bgm/Week 19 - Dark Portents MYSTERIOUS TRAVELER.ogg" id="1_tngup"]
+
+[resource]
+script = ExtResource("1_script")
+enemy_id = "stamper"
+display_name = "Si Stempel (Stamper)"
+bgm = ExtResource("1_tngup")

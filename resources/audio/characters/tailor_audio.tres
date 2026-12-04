@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="CharacterAudioEntry" format=3 uid="uid://brlilischnc7y"]
+
+[ext_resource type="Script" uid="uid://c0hfpneybt015" path="res://scripts/audio/character_audio_entry.gd" id="1_script"]
+[ext_resource type="AudioStream" uid="uid://dp6ajn66tig7v" path="res://assets/audio/bgm/Patreon Challenge 11.ogg" id="1_wey1m"]
+
+[resource]
+script = ExtResource("1_script")
+enemy_id = "tailor"
+display_name = "Si Penjahit (Tailor)"
+bgm = ExtResource("1_wey1m")

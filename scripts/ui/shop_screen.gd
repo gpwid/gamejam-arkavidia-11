@@ -44,10 +44,6 @@ const SHOPKEEPER_QUIPS := [
 	"Gebrak bel untuk reroll ($3).",
 ]
 
-const SFX_CLICK := preload("res://assets/audio/sfx/click.wav")
-const SFX_BELL := preload("res://assets/audio/sfx/bong_001.ogg")
-const SFX_CONFIRM := preload("res://assets/audio/sfx/confirmation_001.ogg")
-
 var run_state: RunState = RunState.new()
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var shop_offers: Array[Dictionary] = []
@@ -74,7 +70,6 @@ var _leaving: bool = false
 @onready var _resume_btn: DialogButton = %ResumeBtn
 @onready var _restart_btn: DialogButton = %RestartBtn
 @onready var _menu_btn: DialogButton = %MenuBtn
-@onready var _sfx_player: AudioStreamPlayer = %SfxPlayer
 
 
 func _ready() -> void:
@@ -82,6 +77,12 @@ func _ready() -> void:
 	_load_run_state()
 	UiTheme.apply_alpha_click_mask(_btn_pause)
 	UiTheme.apply_alpha_click_mask(_bell_btn)
+	_bell_btn.focus_mode = Control.FOCUS_NONE
+	var audio := _get_audio()
+	if audio != null:
+		audio.mark_skip_auto_click(_bell_btn)
+		audio.mark_skip_auto_click(_shopkeeper_btn)
+		audio.play_shop_bgm()
 	_build_shop_slots()
 	_connect_signals()
 	_shopkeeper_btn.tooltip_text = UiTheme.wrap_tooltip("Shopkeeper\nKlik barang di rak untuk beli. Seret cincin ke jari atau ke Sell.")
@@ -243,12 +244,8 @@ func _roll_shop_offers() -> void:
 		})
 
 
-func _play_sfx(stream: AudioStream, pitch: float = 1.0) -> void:
-	if _sfx_player == null or stream == null:
-		return
-	_sfx_player.stream = stream
-	_sfx_player.pitch_scale = pitch
-	_sfx_player.play()
+func _get_audio() -> Node:
+	return get_node_or_null("/root/AudioManager")
 
 
 func _ring_bell_visual() -> void:
@@ -269,7 +266,9 @@ func _ring_bell_visual() -> void:
 
 
 func _on_poke_shopkeeper() -> void:
-	_play_sfx(SFX_CLICK, 1.25)
+	var audio := _get_audio()
+	if audio != null:
+		audio.play_ui_click(1.25)
 	var prev := _quip_lbl.text
 	for _i in range(4):
 		var candidate: String = SHOPKEEPER_QUIPS[rng.randi_range(0, SHOPKEEPER_QUIPS.size() - 1)]
@@ -280,13 +279,16 @@ func _on_poke_shopkeeper() -> void:
 
 
 func _on_reroll_pressed() -> void:
+	var audio := _get_audio()
 	if run_state.coins < 3:
-		_play_sfx(SFX_CLICK, 0.75)
+		if audio != null:
+			audio.play_ui_click(0.75)
 		_quip_lbl.text = "Koin kurang untuk Reroll ($3)."
 		return
 	run_state.coins -= 3
 	_ring_bell_visual()
-	_play_sfx(SFX_BELL, 1.2)
+	if audio != null:
+		audio.play_bell(1.2)
 	_roll_shop_offers()
 	run_state.save_to_disk(true)
 	_quip_lbl.text = "Stok baru siap!"
@@ -311,8 +313,10 @@ func _buy_shop_offer(shop_idx: int, target_slot: int) -> void:
 		_quip_lbl.text = "Sarung ini sudah kamu pakai."
 		return
 	var cost := int(offer["cost"])
+	var audio := _get_audio()
 	if run_state.coins < cost:
-		_play_sfx(SFX_CLICK, 0.75)
+		if audio != null:
+			audio.play_ui_click(0.75)
 		_quip_lbl.text = "Koin kurang (%d/%d)." % [run_state.coins, cost]
 		return
 
@@ -320,7 +324,8 @@ func _buy_shop_offer(shop_idx: int, target_slot: int) -> void:
 		"ring":
 			var slot := target_slot if target_slot != -1 else run_state.first_empty_ring_slot()
 			if slot == -1 or not run_state.equip_ring(slot, offer["id"]):
-				_play_sfx(SFX_CLICK, 0.75)
+				if audio != null:
+					audio.play_ui_click(0.75)
 				_quip_lbl.text = "Jari penuh! Jual cincin lama dulu."
 				return
 		"glove":
@@ -340,7 +345,8 @@ func _buy_shop_offer(shop_idx: int, target_slot: int) -> void:
 	run_state.coins -= cost
 	if offer["type"] != "glove":
 		offer["sold"] = true
-	_play_sfx(SFX_CONFIRM, 1.0)
+	if audio != null:
+		audio.play_shop_confirm(1.0)
 	run_state.save_to_disk(true)
 	_quip_lbl.text = "Membeli %s!" % offer["title"]
 	_refresh_all()
@@ -348,7 +354,9 @@ func _buy_shop_offer(shop_idx: int, target_slot: int) -> void:
 
 func _on_ring_moved(from_idx: int, to_idx: int) -> void:
 	if run_state.swap_or_move_ring(from_idx, to_idx):
-		_play_sfx(SFX_CLICK, 1.1)
+		var audio := _get_audio()
+		if audio != null:
+			audio.play_ui_click(1.1)
 		run_state.save_to_disk(true)
 		_quip_lbl.text = "Pindah ke %s." % GameTypes.finger_name(to_idx)
 		_refresh_all()
@@ -358,7 +366,9 @@ func _on_sell_ring_dropped(data: Dictionary) -> void:
 	var idx := int(data.get("slot_index", -1))
 	var refund := run_state.sell_ring(idx)
 	if refund > 0:
-		_play_sfx(SFX_CONFIRM, 0.85)
+		var audio := _get_audio()
+		if audio != null:
+			audio.play_shop_confirm(0.85)
 		run_state.save_to_disk(true)
 		_quip_lbl.text = "Cincin terjual +$%d!" % refund
 		_refresh_all()

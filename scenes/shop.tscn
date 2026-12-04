@@ -22,7 +22,6 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/drop_zone.tscn" id="20_drop_zone"]
 [ext_resource type="PackedScene" path="res://scenes/ui/dialog_button.tscn" id="21_dialog_btn"]
 [ext_resource type="PackedScene" path="res://scenes/effects/crt_vhs_overlay.tscn" id="22_crt"]
-[ext_resource type="AudioStream" path="res://assets/audio/bgm/Three Red Hearts Go (No Vocal).ogg" id="23_bgm"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_shop_status"]
 content_margin_left = 14.0
@@ -511,15 +510,5 @@ label_text = "Restart Run"
 unique_name_in_owner = true
 layout_mode = 2
 label_text = "Main Menu"
-
-[node name="BgmPlayer" type="AudioStreamPlayer" parent="."]
-stream = ExtResource("23_bgm")
-volume_db = -8.0
-autoplay = true
-bus = &"Music"
-
-[node name="SfxPlayer" type="AudioStreamPlayer" parent="."]
-unique_name_in_owner = true
-bus = &"SFX"
 
 [node name="CrtVhsOverlay" parent="." instance=ExtResource("22_crt")]

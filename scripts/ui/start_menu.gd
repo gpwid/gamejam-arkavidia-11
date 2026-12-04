@@ -27,14 +27,9 @@ const SHOP_SCENE_PATH := "res://scenes/shop.tscn"
 @onready var _quit_dialog: ColorRect = %QuitDialog
 @onready var _quit_yes_btn: DialogButton = %QuitYesBtn
 @onready var _quit_no_btn: DialogButton = %QuitNoBtn
-@onready var _bgm_player: AudioStreamPlayer = %BgmPlayer
-@onready var _hover_sfx_player: AudioStreamPlayer = %HoverSFXPlayer
-@onready var _click_sfx_player: AudioStreamPlayer = %ClickSFXPlayer
 
 var _time: float = 0.0
 var _logo_base_y: float = 0.0
-var _last_hover_frame: int = -1
-var _last_click_frame: int = -1
 
 
 func _ready() -> void:
@@ -44,11 +39,9 @@ func _ready() -> void:
 	_sync_settings_ui()
 	_connect_sfx_signals()
 	_connect_signals()
-	_start_menu_bgm()
-
-
-func _exit_tree() -> void:
-	_stop_menu_bgm()
+	var audio := _get_audio()
+	if audio != null:
+		audio.play_menu_bgm()
 
 
 func _process(delta: float) -> void:
@@ -98,6 +91,10 @@ func _set_volume_control(slider: HSlider, value_lbl: Label, percent: float) -> v
 
 func _get_settings() -> Node:
 	return get_node_or_null("/root/GameSettings")
+
+
+func _get_audio() -> Node:
+	return get_node_or_null("/root/AudioManager")
 
 
 func _connect_signals() -> void:
@@ -151,61 +148,14 @@ func _connect_sfx_signals() -> void:
 		var hover_cb := _on_sfx_button_entered.bind(btn)
 		if not btn.mouse_entered.is_connected(hover_cb):
 			btn.mouse_entered.connect(hover_cb)
-		if not btn.pressed.is_connected(_play_click_sfx):
-			btn.pressed.connect(_play_click_sfx)
 
 
 func _on_sfx_button_entered(btn: BaseButton) -> void:
 	if btn == null or btn.disabled:
 		return
-	_play_hover_sfx()
-
-
-func _play_hover_sfx() -> void:
-	if _hover_sfx_player == null or _hover_sfx_player.stream == null:
-		return
-	var frame := Engine.get_process_frames()
-	if frame == _last_hover_frame:
-		return
-	_last_hover_frame = frame
-	_hover_sfx_player.play()
-
-
-func _play_click_sfx() -> void:
-	if _click_sfx_player == null or not is_instance_valid(_click_sfx_player) or _click_sfx_player.stream == null:
-		return
-	var frame := Engine.get_process_frames()
-	if frame == _last_click_frame:
-		return
-	_last_click_frame = frame
-	_click_sfx_player.play()
-
-
-func _detach_click_sfx_for_scene_change() -> void:
-	if _click_sfx_player == null or not is_instance_valid(_click_sfx_player):
-		return
-	if not _click_sfx_player.playing:
-		return
-	var tree := get_tree()
-	if tree == null or tree.root == null:
-		return
-	_click_sfx_player.reparent(tree.root)
-	if not _click_sfx_player.finished.is_connected(_click_sfx_player.queue_free):
-		_click_sfx_player.finished.connect(_click_sfx_player.queue_free, CONNECT_ONE_SHOT)
-
-
-func _start_menu_bgm() -> void:
-	if _bgm_player == null or _bgm_player.stream == null:
-		return
-	if _bgm_player.stream is AudioStreamOggVorbis:
-		_bgm_player.stream.loop = true
-	if not _bgm_player.playing:
-		_bgm_player.play()
-
-
-func _stop_menu_bgm() -> void:
-	if _bgm_player != null and _bgm_player.playing:
-		_bgm_player.stop()
+	var audio := _get_audio()
+	if audio != null:
+		audio.play_ui_hover()
 
 
 func _on_continue_pressed() -> void:
@@ -214,8 +164,6 @@ func _on_continue_pressed() -> void:
 	var gs := _get_settings()
 	if gs != null and gs.has_method("is_transitioning") and gs.is_transitioning():
 		return
-	_stop_menu_bgm()
-	_detach_click_sfx_for_scene_change()
 	RunState.active_run = null
 	RunState.pending_load_from_save = true
 	var dest := SHOP_SCENE_PATH if RunState.peek_saved_in_shop() else MAIN_SCENE_PATH
@@ -229,8 +177,6 @@ func _on_new_game_pressed() -> void:
 	var gs := _get_settings()
 	if gs != null and gs.has_method("is_transitioning") and gs.is_transitioning():
 		return
-	_stop_menu_bgm()
-	_detach_click_sfx_for_scene_change()
 	RunState.active_run = null
 	RunState.pending_load_from_save = false
 	RunState.clear_save()
