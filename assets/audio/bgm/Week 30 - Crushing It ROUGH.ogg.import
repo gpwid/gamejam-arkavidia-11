@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://dt7ee6pp114kj"
+path="res://.godot/imported/Week 30 - Crushing It ROUGH.ogg-574a10a0ee26d73d7c9face8c293574c.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/audio/bgm/Week 30 - Crushing It ROUGH.ogg"
+dest_files=["res://.godot/imported/Week 30 - Crushing It ROUGH.ogg-574a10a0ee26d73d7c9face8c293574c.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

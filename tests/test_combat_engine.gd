@@ -20,6 +20,7 @@ func _run_tests() -> void:
 	_test_gambler_and_mimic_and_stamper()
 	await _test_prototype_scene_and_shop()
 	await _test_start_menu_and_save()
+	await _test_bgm_crossfade()
 
 	if _failures > 0:
 		push_error("FAILED %d assertions!" % _failures)
@@ -198,12 +199,20 @@ func _test_start_menu_and_save() -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(gs.config_path))
 	gs.load_and_apply()
 
+	var am := root.get_node_or_null("AudioManager")
+	_check(am != null, "AudioManager autoload exists")
+	_check(am.config != null and am.config is AudioConfig, "AudioManager loads AudioConfig resource")
+	_check(am.config.rock_audio != null and am.config.scissors_audio != null and am.config.paper_audio != null, "AudioConfig holds separate GestureAudioSet resources")
+	_check(am.config.character_bgm_list.size() == 6, "AudioConfig defines entries for all 6 enemies")
+
 	var m_idx := AudioServer.get_bus_index("Master")
 	var mu_idx := AudioServer.get_bus_index("Music")
 	var sf_idx := AudioServer.get_bus_index("SFX")
 	_check(m_idx == 0 and mu_idx > 0 and sf_idx > 0, "Audio buses Master, Music, and SFX exist")
 	_check(AudioServer.get_bus_send(mu_idx) == &"Master", "Music bus routes to Master")
 	_check(AudioServer.get_bus_send(sf_idx) == &"Master", "SFX bus routes to Master")
+	_check(am.get_active_bgm_player().bus == &"Music", "AudioManager BGM routes to Music bus")
+	_check(am._sfx_pool.size() >= 4 and am._sfx_pool[0].bus == &"SFX", "AudioManager SFX pool routes to SFX bus")
 
 	var packed := load("res://scenes/start_menu.tscn") as PackedScene
 	_check(packed != null, "start_menu.tscn loads as PackedScene")
@@ -217,19 +226,14 @@ func _test_start_menu_and_save() -> void:
 	_check(menu._btn_quit.texture_click_mask != null, "Quit button has alpha BitMap click mask")
 	_check(menu._btn_settings.texture_click_mask != null, "Settings button has alpha BitMap click mask")
 	_check(menu._quit_dialog.visible == false, "QuitDialog starts hidden")
-	_check(menu._bgm_player is AudioStreamPlayer and menu._bgm_player.bus == &"Music", "BgmPlayer routes to Music bus")
-	_check(menu._bgm_player.stream != null, "BGM stream is assigned on BgmPlayer")
-	_check(menu._bgm_player.stream is AudioStreamOggVorbis and menu._bgm_player.stream.loop == true, "BGM OGG stream has loop enabled")
-	_check(menu._bgm_player.volume_db <= -5.0, "BGM volume_db adjusted below 0 dB (%s)" % str(menu._bgm_player.volume_db))
-	_check(menu._bgm_player.playing == true, "BGM automatically plays when Main Menu is shown")
+	_check(menu.find_child("BgmPlayer", true, false) == null, "StartMenu delegates BGM to persistent AudioManager")
+	_check(am.get_active_bgm_player().playing == true and am.get_current_bgm_stream() == am.config.menu_bgm, "Menu BGM plays via AudioManager")
+	_check(am.config.menu_bgm is AudioStreamOggVorbis and am.config.menu_bgm.loop == true, "Menu BGM OGG stream has loop enabled")
 	menu._btn_settings.pressed.emit()
 	_check(menu._settings_popup.visible == true, "Settings button opens SettingsPopup")
 	menu._close_settings_btn.pressed.emit()
 	_check(menu._settings_popup.visible == false, "Save & Close closes SettingsPopup")
-	menu._start_menu_bgm()
-	_check(menu._bgm_player.playing == true, "BGM continues cleanly across UI popups and repeated _start_menu_bgm calls")
-	menu._stop_menu_bgm()
-	_check(menu._bgm_player.playing == false, "BGM stops when leaving Main Menu")
+	_check(am.get_active_bgm_player().playing == true, "Menu BGM continues across UI popups")
 	_check(menu._quit_yes_btn.label_text == "Yes" and menu._quit_yes_btn.texture_click_mask != null, "Quit Yes DialogButton ready with click mask")
 	_check(menu._quit_no_btn.label_text == "No" and menu._quit_no_btn.texture_click_mask != null, "Quit No DialogButton ready with click mask")
 	menu._btn_quit.pressed.emit()
@@ -249,7 +253,7 @@ func _test_start_menu_and_save() -> void:
 	root.add_child(menu2)
 	await process_frame
 	_check(menu2._btn_continue.disabled == false, "Continue enabled when save exists")
-	_check(menu2._bgm_player.playing == true, "BGM plays again when returning to Main Menu")
+	_check(am.get_active_bgm_player().playing == true, "Menu BGM active when StartMenu loads")
 	menu2.free()
 
 	var rs_loaded := RunState.new()
@@ -266,22 +270,20 @@ func _test_start_menu_and_save() -> void:
 	await process_frame
 	var s1 := current_scene
 	_check(s1 != null and s1.name == "StartMenu", "SceneTree loaded StartMenu")
-	_check(s1._bgm_player.playing == true, "BGM playing after scene load of StartMenu")
-	_check(s1._hover_sfx_player is AudioStreamPlayer and s1._hover_sfx_player.bus == &"SFX", "HoverSFXPlayer routes to SFX bus")
-	_check(s1._click_sfx_player is AudioStreamPlayer and s1._click_sfx_player.bus == &"SFX", "ClickSFXPlayer routes to SFX bus")
-	_check(s1._hover_sfx_player.volume_db < s1._click_sfx_player.volume_db, "Hover SFX volume is quieter than Click SFX volume")
+	_check(am.get_active_bgm_player().playing == true, "BGM playing after scene load of StartMenu")
 
-	# Empty streams must work without error on hover/click
-	var orig_hover_stream: AudioStream = s1._hover_sfx_player.stream
-	var orig_click_stream: AudioStream = s1._click_sfx_player.stream
-	s1._hover_sfx_player.stream = null
-	s1._click_sfx_player.stream = null
+	# Empty SFX streams must work without error on hover/click
+	var orig_hover_stream: AudioStream = am.config.ui_hover_sfx
+	var orig_click_stream: AudioStream = am.config.ui_click_sfx
+	am.config.ui_hover_sfx = null
+	am.config.ui_click_sfx = null
+	am.stop_all_sfx()
 	s1._btn_settings.mouse_entered.emit()
 	s1._btn_settings.pressed.emit()
 	s1._close_settings_btn.pressed.emit()
 	await process_frame
-	s1._hover_sfx_player.stream = orig_hover_stream
-	s1._click_sfx_player.stream = orig_click_stream
+	am.config.ui_hover_sfx = orig_hover_stream
+	am.config.ui_click_sfx = orig_click_stream
 
 	# Verify real-time sliders, 0% mute, 100% == 0 dB, linear-to-dB conversion, and persistence
 	s1._btn_settings.pressed.emit()
@@ -323,28 +325,28 @@ func _test_start_menu_and_save() -> void:
 	_check(is_equal_approx(gs.get_bus_volume_percent("sfx_volume"), 60.0), "Saved SFX volume reloads from ConfigFile")
 	_check(gs.fullscreen_mode == true, "Saved Fullscreen mode reloads from ConfigFile")
 
-	# Verify hover/disabled/exit/click SFX behavior
+	# Verify hover/disabled/exit/click SFX behavior with in-memory AudioStreamGenerator
 	var gen_hover := AudioStreamGenerator.new()
 	var gen_click := AudioStreamGenerator.new()
-	s1._hover_sfx_player.stream = gen_hover
-	s1._click_sfx_player.stream = gen_click
+	am.config.ui_hover_sfx = gen_hover
+	am.config.ui_click_sfx = gen_click
+	am.stop_all_sfx()
 	s1._btn_continue.mouse_entered.emit()
-	_check(s1._hover_sfx_player.playing == false, "Disabled Continue button does not play Hover SFX")
+	_check(_count_playing_sfx(am, gen_hover) == 0, "Disabled Continue button does not play Hover SFX")
 	s1._btn_settings.mouse_entered.emit()
-	_check(s1._hover_sfx_player.playing == true and s1._bgm_player.playing == true, "Hovering enabled button plays Hover SFX alongside BGM")
-	s1._hover_sfx_player.stop()
+	_check(_count_playing_sfx(am, gen_hover) == 1 and am.get_active_bgm_player().playing == true, "Hovering enabled button plays Hover SFX alongside BGM")
+	am.stop_all_sfx()
 	s1._btn_settings.mouse_exited.emit()
-	_check(s1._hover_sfx_player.playing == false, "Exiting button does not play Hover SFX")
+	_check(_count_playing_sfx(am, gen_hover) == 0, "Exiting button does not play Hover SFX")
 	s1._btn_settings.pressed.emit()
-	_check(s1._click_sfx_player.playing == true and s1._bgm_player.playing == true, "Pressing button plays Click SFX alongside BGM")
-	s1._click_sfx_player.stop()
+	_check(_count_playing_sfx(am, gen_click) == 1 and am.get_active_bgm_player().playing == true, "Pressing button plays Click SFX alongside BGM")
+	am.stop_all_sfx()
 	await process_frame
 	s1._close_settings_btn.pressed.emit()
-	_check(s1._click_sfx_player.playing == true, "Closing popup Save & Close button plays Click SFX")
-	s1._hover_sfx_player.stop()
-	s1._click_sfx_player.stop()
-	s1._hover_sfx_player.stream = null
-	s1._click_sfx_player.stream = null
+	_check(_count_playing_sfx(am, gen_click) == 1, "Closing popup Save & Close button plays Click SFX")
+	am.stop_all_sfx()
+	am.config.ui_hover_sfx = orig_hover_stream
+	am.config.ui_click_sfx = orig_click_stream
 	await process_frame
 
 	s1._btn_new_game.pressed.emit()
@@ -352,8 +354,124 @@ func _test_start_menu_and_save() -> void:
 	await process_frame
 	var s_main := current_scene
 	_check(s_main != null and s_main.name == "MainPrototype", "Transitioned to MainPrototype gameplay scene")
-	_check(s_main.find_child("BgmPlayer", true, false) == null, "No menu BgmPlayer active in gameplay scene")
+	_check(s_main.find_child("BgmPlayer", true, false) == null and s_main.find_child("BattleBgmPlayer", true, false) == null, "No per-scene BgmPlayer created in gameplay scene")
 	_check(absf(AudioServer.get_bus_volume_db(mu_idx) - linear_to_db(0.5)) < 0.05, "Audio Bus settings persist across scene change")
+
+	# --- Validate Bell, Gesture Selection, Gesture Winning, and Character BGM ---
+	var gen_bell := AudioStreamGenerator.new()
+	var gen_sel_r := AudioStreamGenerator.new()
+	var gen_sel_s := AudioStreamGenerator.new()
+	var gen_sel_p := AudioStreamGenerator.new()
+	var gen_win_r := AudioStreamGenerator.new()
+	var gen_win_s := AudioStreamGenerator.new()
+	var gen_win_p := AudioStreamGenerator.new()
+	var orig_bell: AudioStream = am.config.bell_sfx
+	var orig_rock_sel: AudioStream = am.config.rock_audio.select_sfx
+	var orig_scis_sel: AudioStream = am.config.scissors_audio.select_sfx
+	var orig_pap_sel: AudioStream = am.config.paper_audio.select_sfx
+	var orig_rock_win: AudioStream = am.config.rock_audio.win_sfx
+	var orig_scis_win: AudioStream = am.config.scissors_audio.win_sfx
+	var orig_pap_win: AudioStream = am.config.paper_audio.win_sfx
+
+	am.config.bell_sfx = gen_bell
+	am.config.rock_audio.select_sfx = gen_sel_r
+	am.config.scissors_audio.select_sfx = gen_sel_s
+	am.config.paper_audio.select_sfx = gen_sel_p
+	am.config.rock_audio.win_sfx = gen_win_r
+	am.config.scissors_audio.win_sfx = gen_win_s
+	am.config.paper_audio.win_sfx = gen_win_p
+	am.config.ui_click_sfx = gen_click
+
+	# Gesture selection SFX: only when gesture actually changes, not on same gesture or refresh
+	am.stop_all_sfx()
+	s_main._select_gesture(GameTypes.Gesture.ROCK) # already ROCK
+	_check(_count_playing_sfx(am, gen_sel_r) == 0, "Selecting already-active Rock does not replay Selection SFX")
+	s_main._select_gesture(GameTypes.Gesture.SCISSORS)
+	_check(_count_playing_sfx(am, gen_sel_s) == 1, "Switching to Scissors plays Scissors Selection SFX")
+	am.stop_all_sfx()
+	await process_frame
+	s_main._select_gesture(GameTypes.Gesture.PAPER)
+	_check(_count_playing_sfx(am, gen_sel_p) == 1, "Switching to Paper plays Paper Selection SFX")
+	am.stop_all_sfx()
+	await process_frame
+	s_main._select_gesture(GameTypes.Gesture.ROCK)
+	_check(_count_playing_sfx(am, gen_sel_r) == 1, "Switching to Rock plays Rock Selection SFX")
+	am.stop_all_sfx()
+	s_main._refresh_all()
+	_check(_count_playing_sfx(am, gen_sel_r) == 0, "_refresh_all does not trigger Gesture Selection SFX")
+
+	# Bell SFX: Space key & Bell button produce 1 sound each, zero click overlap, blocked when paused/invalid
+	_check(s_main._bell_btn.focus_mode == Control.FOCUS_NONE, "BellBtn has FOCUS_NONE so Space cannot double-trigger")
+	var space_ev := InputEventKey.new()
+	space_ev.keycode = KEY_SPACE
+	space_ev.pressed = true
+	s_main._unhandled_input(space_ev)
+	_check(_count_playing_sfx(am, gen_bell) == 1 and _count_playing_sfx(am, gen_click) == 0, "Space triggers exactly 1 Bell SFX without UI click overlap")
+	am.stop_all_sfx()
+	await process_frame
+	if not s_main.combat.battle_over:
+		s_main._bell_btn.pressed.emit()
+		_check(_count_playing_sfx(am, gen_bell) == 1 and _count_playing_sfx(am, gen_click) == 0, "Bell button click triggers exactly 1 Bell SFX without UI click overlap")
+	am.stop_all_sfx()
+	s_main._pause_popup.visible = true
+	s_main._unhandled_input(space_ev)
+	_check(_count_playing_sfx(am, gen_bell) == 0, "Space does not ring Bell while PausePopup is open")
+	s_main._pause_popup.visible = false
+	s_main.combat.battle_over = true
+	s_main._bell_btn.pressed.emit()
+	_check(_count_playing_sfx(am, gen_bell) == 0, "Bell button does not ring when battle_over is true")
+	s_main.combat.battle_over = false
+	s_main._bell_btn.texture_normal = s_main.TEX_BELL_IDLE
+
+	# Gesture Winning SFX: synchronized with outcome, same for player & enemy, silent on Draw
+	am.stop_all_sfx()
+	s_main._apply_turn_visuals({"damage_to_enemy": 25, "damage_to_player": 0, "boss_event": "", "poisoned": false, "player_gesture": GameTypes.Gesture.ROCK, "enemy_gesture": GameTypes.Gesture.SCISSORS}, GameTypes.Outcome.WIN, "-25", "MENANG!", Color.YELLOW, 0, false)
+	_check(_count_playing_sfx(am, gen_win_r) == 1, "Player winning with Rock plays Rock Winning SFX")
+	am.stop_all_sfx()
+	s_main._apply_turn_visuals({"damage_to_enemy": 0, "damage_to_player": 20, "boss_event": "", "poisoned": false, "player_gesture": GameTypes.Gesture.SCISSORS, "enemy_gesture": GameTypes.Gesture.ROCK}, GameTypes.Outcome.LOSE, "-20", "KALAH!", Color.RED, 0, true)
+	_check(_count_playing_sfx(am, gen_win_r) == 1, "Enemy winning with Rock plays the same Rock Winning SFX")
+	am.stop_all_sfx()
+	s_main._apply_turn_visuals({"damage_to_enemy": 0, "damage_to_player": 20, "boss_event": "", "poisoned": false, "player_gesture": GameTypes.Gesture.PAPER, "enemy_gesture": GameTypes.Gesture.SCISSORS}, GameTypes.Outcome.LOSE, "-20", "KALAH!", Color.RED, 0, true)
+	_check(_count_playing_sfx(am, gen_win_s) == 1, "Enemy winning with Scissors plays Scissors Winning SFX")
+	am.stop_all_sfx()
+	s_main._apply_turn_visuals({"damage_to_enemy": 25, "damage_to_player": 0, "boss_event": "", "poisoned": false, "player_gesture": GameTypes.Gesture.PAPER, "enemy_gesture": GameTypes.Gesture.ROCK}, GameTypes.Outcome.WIN, "-25", "MENANG!", Color.YELLOW, 0, false)
+	_check(_count_playing_sfx(am, gen_win_p) == 1, "Player winning with Paper plays Paper Winning SFX")
+	am.stop_all_sfx()
+	s_main._apply_turn_visuals({"damage_to_enemy": 0, "damage_to_player": 0, "boss_event": "", "poisoned": false, "player_gesture": GameTypes.Gesture.ROCK, "enemy_gesture": GameTypes.Gesture.ROCK}, GameTypes.Outcome.DRAW, "2x", "SERI!", Color.BLUE, 0, false)
+	_check(_count_playing_sfx(am, gen_win_r) == 0 and _count_playing_sfx(am, gen_win_s) == 0 and _count_playing_sfx(am, gen_win_p) == 0, "Draw plays no Gesture Winning SFX")
+
+	# Character-specific BGM switching & fallback & Battle <-> Shop continuity
+	var gen_bgm_bruiser := AudioStreamGenerator.new()
+	var gen_bgm_judge := AudioStreamGenerator.new()
+	var bruiser_entry: CharacterAudioEntry = am.config.get_character_entry("bruiser")
+	var judge_entry: CharacterAudioEntry = am.config.get_character_entry("judge")
+	var orig_bruiser_bgm: AudioStream = bruiser_entry.bgm
+	var orig_judge_bgm: AudioStream = judge_entry.bgm
+	bruiser_entry.bgm = gen_bgm_bruiser
+	judge_entry.bgm = gen_bgm_judge
+
+	am.play_character_bgm("bruiser", 0.0)
+	_check(am.get_current_bgm_stream() == gen_bgm_bruiser and am.get_active_bgm_player().playing, "Bruiser plays dedicated Bruiser BGM")
+	var active_before_shop: AudioStreamPlayer = am.get_active_bgm_player()
+	am.play_shop_bgm(0.0)
+	_check(am.get_current_bgm_stream() == gen_bgm_bruiser and am.get_active_bgm_player() == active_before_shop and active_before_shop.playing, "Battle -> Shop keeps active BGM playing without restart when shop_bgm is null")
+	am.play_character_bgm("judge", 0.0)
+	_check(am.get_current_bgm_stream() == gen_bgm_judge and am.get_active_bgm_player().playing, "Switching character switches to Judge BGM")
+	am.play_character_bgm("nonexistent_fallback_id", 0.0)
+	_check(am.get_current_bgm_stream() == am.config.fallback_battle_bgm and am.get_active_bgm_player().playing, "Character without dedicated BGM uses fallback_battle_bgm")
+
+	bruiser_entry.bgm = orig_bruiser_bgm
+	judge_entry.bgm = orig_judge_bgm
+	am.config.bell_sfx = orig_bell
+	am.config.rock_audio.select_sfx = orig_rock_sel
+	am.config.scissors_audio.select_sfx = orig_scis_sel
+	am.config.paper_audio.select_sfx = orig_pap_sel
+	am.config.rock_audio.win_sfx = orig_rock_win
+	am.config.scissors_audio.win_sfx = orig_scis_win
+	am.config.paper_audio.win_sfx = orig_pap_win
+	am.config.ui_click_sfx = orig_click_stream
+	am.stop_all_sfx()
+
 	s_main._update_law_triangle(false, [])
 	_check(s_main._broken_edge_icon.visible == false, "LawDial hides BrokenEdgeIcon when triangle is intact")
 	s_main._update_law_triangle(false, [GameTypes.Gesture.ROCK, GameTypes.Gesture.SCISSORS])
@@ -397,6 +515,9 @@ func _test_start_menu_and_save() -> void:
 	_check(s_main.find_child("MetaStatsLabel", true, false) == null, "MetaStatsLabel removed from sidebar footer")
 	var game_theme := load("res://assets/ui/game_theme.tres") as Theme
 	_check(game_theme != null and game_theme.has_stylebox("panel", "TooltipPanel"), "Custom comic tooltip theme loads cleanly")
+	for c in s_main._bag_container.get_children():
+		s_main._bag_container.remove_child(c)
+		c.free()
 	s_main._add_mystery_bag_counter(2)
 	var m_pill: Node = s_main._bag_container.find_child("MysteryBagPill", false, false)
 	_check(m_pill != null and (m_pill.get_child(0) as Label).text == "? 2x", "MysteryBagPill groups ? and count inside unified purple badge")
@@ -405,15 +526,15 @@ func _test_start_menu_and_save() -> void:
 	await process_frame
 	var s2 := current_scene
 	_check(s2 != null and s2.name == "StartMenu", "Returned to StartMenu from gameplay")
-	_check(s2._bgm_player.playing == true, "BGM plays again after returning to StartMenu")
+	_check(am.get_active_bgm_player().playing == true, "BGM plays after returning to StartMenu")
 	_check(is_equal_approx(s2._music_volume_slider.value, 50.0), "StartMenu sliders retain saved settings after returning from gameplay")
-	s2._stop_menu_bgm()
 
 	RunState.active_run = rs
 	gs.transition_to_scene("res://scenes/shop.tscn")
 	await process_frame
 	await process_frame
 	_check(current_scene != null and current_scene.name == "ShopScreen", "Transition switches to standalone ShopScreen")
+	_check(current_scene.find_child("BgmPlayer", true, false) == null and current_scene.find_child("SfxPlayer", true, false) == null, "No per-scene audio players created in ShopScreen")
 	current_scene.run_state.advance_after_shop()
 	RunState.active_run = current_scene.run_state
 	gs.transition_to_scene("res://scenes/main.tscn")
@@ -423,6 +544,8 @@ func _test_start_menu_and_save() -> void:
 	RunState.active_run = null
 	if current_scene != null:
 		current_scene.queue_free()
+	am.stop_bgm(0.0)
+	am.stop_all_sfx()
 	await process_frame
 	await process_frame
 	if FileAccess.file_exists(gs.config_path):
@@ -430,3 +553,184 @@ func _test_start_menu_and_save() -> void:
 	gs.config_path = gs.DEFAULT_SETTINGS_PATH
 	gs.load_and_apply()
 	RunState.clear_save()
+
+
+func _test_bgm_crossfade() -> void:
+	var am: Node = root.get_node_or_null("AudioManager")
+	var gs: Node = root.get_node_or_null("GameSettings")
+	_check(am != null and am.config != null, "AudioManager and AudioConfig available for crossfade tests")
+	if am == null or am.config == null:
+		return
+
+	# 1. Verify default Inspector transition parameters on AudioConfig
+	_check(is_equal_approx(am.config.default_fade_in_duration, 1.5), "AudioConfig default_fade_in_duration defaults to 1.5s")
+	_check(is_equal_approx(am.config.default_fade_out_duration, 1.5), "AudioConfig default_fade_out_duration defaults to 1.5s")
+	_check(is_equal_approx(am.config.character_transition_duration, 2.0), "AudioConfig character_transition_duration defaults to 2.0s")
+	_check(is_equal_approx(am.config.shop_transition_duration, 1.5), "AudioConfig shop_transition_duration defaults to 1.5s")
+	_check(is_equal_approx(am.config.menu_transition_duration, 1.5), "AudioConfig menu_transition_duration defaults to 1.5s")
+	_check(am.config.equal_power_crossfade == true, "AudioConfig equal_power_crossfade defaults to true")
+
+	# Snapshot config and volume so user-assigned Inspector settings remain untouched
+	var orig_fade_in: float = am.config.default_fade_in_duration
+	var orig_fade_out: float = am.config.default_fade_out_duration
+	var orig_char_dur: float = am.config.character_transition_duration
+	var orig_shop_dur: float = am.config.shop_transition_duration
+	var orig_menu_dur: float = am.config.menu_transition_duration
+	var orig_eq_power: bool = am.config.equal_power_crossfade
+	var orig_shop_bgm: AudioStream = am.config.shop_bgm
+	var orig_music_vol: float = gs.get_bus_volume_percent(gs.KEY_MUSIC) if gs != null else 100.0
+
+	var bruiser_entry: CharacterAudioEntry = am.config.get_character_entry("bruiser")
+	var judge_entry: CharacterAudioEntry = am.config.get_character_entry("judge")
+	var orig_bruiser_bgm: AudioStream = bruiser_entry.bgm if bruiser_entry != null else null
+	var orig_judge_bgm: AudioStream = judge_entry.bgm if judge_entry != null else null
+	var orig_menu_bgm: AudioStream = am.config.menu_bgm
+
+	# Use real assigned tracks when distinct; synthesize distinct tracks only if unassigned
+	var track_menu: AudioStream = orig_menu_bgm if orig_menu_bgm != null else AudioStreamGenerator.new()
+	var track_bruiser: AudioStream = orig_bruiser_bgm if (orig_bruiser_bgm != null and orig_bruiser_bgm != track_menu) else AudioStreamGenerator.new()
+	var track_judge: AudioStream = orig_judge_bgm if (orig_judge_bgm != null and orig_judge_bgm != track_menu and orig_judge_bgm != track_bruiser) else AudioStreamGenerator.new()
+	var track_shop := AudioStreamGenerator.new()
+
+	am.config.menu_bgm = track_menu
+	if bruiser_entry != null:
+		bruiser_entry.bgm = track_bruiser
+	if judge_entry != null:
+		judge_entry.bgm = track_judge
+	am.config.default_fade_in_duration = 0.36
+	am.config.default_fade_out_duration = 0.36
+	am.config.character_transition_duration = 0.36
+	am.config.shop_transition_duration = 0.36
+	am.config.menu_transition_duration = 0.36
+	am.config.equal_power_crossfade = true
+
+	am.stop_bgm(0.0)
+	await process_frame
+
+	# 2. Initial Main Menu BGM playback & no-restart guard
+	am.play_menu_bgm(0.0)
+	var p_menu: AudioStreamPlayer = am.get_active_bgm_player()
+	_check(p_menu.playing and am.get_current_bgm_stream() == track_menu, "Menu BGM starts playing cleanly")
+	_check(not am.is_crossfading(), "Direct initial start is not stuck in crossfading state")
+	am.play_menu_bgm()
+	_check(am.get_active_bgm_player() == p_menu and p_menu.playing and not am.is_crossfading(), "Re-requesting same Menu BGM does not restart or duplicate player")
+
+	# 3. Main Menu -> Battle crossfade overlap & completion (equal-power curve)
+	am.play_character_bgm("bruiser")
+	var p_bruiser: AudioStreamPlayer = am.get_active_bgm_player()
+	_check(p_bruiser != p_menu, "Menu -> Battle uses secondary AudioStreamPlayer for crossfade")
+	_check(am.is_crossfading(), "Menu -> Battle activates crossfade state")
+	_check(p_menu.playing and p_bruiser.playing, "Both outgoing Menu BGM and incoming Bruiser BGM play simultaneously during crossfade")
+
+	await create_timer(0.18).timeout
+	_check(am.is_crossfading() and p_menu.playing and p_bruiser.playing, "Mid-crossfade still overlaps both players smoothly")
+	var in_lin: float = db_to_linear(p_bruiser.volume_db)
+	var out_lin: float = db_to_linear(p_menu.volume_db)
+	var target_lin: float = db_to_linear(bruiser_entry.bgm_volume_db if bruiser_entry != null else -8.0)
+	_check(in_lin > 0.05 and out_lin > 0.05 and in_lin <= target_lin * 1.05 and out_lin <= target_lin * 1.05, "Mid-crossfade volumes overlap smoothly without sudden jumps")
+
+	await create_timer(0.42).timeout
+	_check(not am.is_crossfading(), "Crossfade finishes cleanly after transition duration")
+	var expected_bruiser_db: float = bruiser_entry.bgm_volume_db if bruiser_entry != null else -8.0
+	_check(p_bruiser.playing and is_equal_approx(p_bruiser.volume_db, expected_bruiser_db), "Incoming Battle BGM settles accurately at target volume")
+	_check(not p_menu.playing, "Outgoing Menu BGM stops cleanly after fade-out completes")
+
+	# 4. Battle -> Shop continuity (when shop_bgm is null) & crossfade (when shop_bgm is set)
+	am.config.shop_bgm = null
+	am.play_shop_bgm()
+	_check(am.get_active_bgm_player() == p_bruiser and p_bruiser.playing and not am.is_crossfading(), "Battle -> Shop continues current battle BGM seamlessly when shop_bgm is null")
+
+	am.config.shop_bgm = track_shop
+	am.play_shop_bgm()
+	var p_shop: AudioStreamPlayer = am.get_active_bgm_player()
+	_check(p_shop != p_bruiser and am.is_crossfading() and p_shop.playing and p_bruiser.playing, "Battle -> Shop crossfades when shop_bgm is assigned")
+	await create_timer(0.50).timeout
+	_check(not am.is_crossfading() and p_shop.playing and not p_bruiser.playing, "Battle -> Shop crossfade completes cleanly")
+
+	# Shop -> Battle crossfade back to character BGM
+	am.play_character_bgm("bruiser")
+	var p_bruiser_2: AudioStreamPlayer = am.get_active_bgm_player()
+	_check(p_bruiser_2 != p_shop and am.is_crossfading() and p_bruiser_2.playing and p_shop.playing, "Shop -> Battle crossfades back to character BGM smoothly")
+	await create_timer(0.45).timeout
+	_check(not am.is_crossfading() and p_bruiser_2.playing and not p_shop.playing, "Shop -> Battle crossfade completes cleanly")
+
+	# 5. Opponent switching (Bruiser -> Judge -> returning to Bruiser)
+	am.play_character_bgm("judge")
+	var p_judge: AudioStreamPlayer = am.get_active_bgm_player()
+	_check(p_judge != p_bruiser_2 and am.is_crossfading() and p_judge.playing and p_bruiser_2.playing, "Switching Bruiser -> Judge overlaps both character BGMs smoothly")
+	await create_timer(0.45).timeout
+	_check(not am.is_crossfading() and p_judge.playing and not p_bruiser_2.playing, "Bruiser -> Judge crossfade completes cleanly")
+
+	am.play_character_bgm("bruiser")
+	var p_return_bruiser: AudioStreamPlayer = am.get_active_bgm_player()
+	_check(p_return_bruiser != p_judge and am.is_crossfading() and p_return_bruiser.playing and p_judge.playing, "Returning to previously selected character crossfades smoothly")
+	await create_timer(0.45).timeout
+
+	# 6. Rapid switching stress tests: A -> B -> C mid-transition & A -> B -> A resume
+	am.play_character_bgm("judge")
+	await create_timer(0.10).timeout
+	_check(am.is_crossfading(), "Mid-transition confirmed before rapid A -> B -> C switch")
+	am.play_menu_bgm()
+	var p_rapid_c: AudioStreamPlayer = am.get_active_bgm_player()
+	_check(am.get_current_bgm_stream() == track_menu and p_rapid_c.playing, "Rapid A -> B -> C immediately targets C without error")
+	await create_timer(0.45).timeout
+	_check(not am.is_crossfading() and am.get_active_bgm_player() == p_rapid_c and p_rapid_c.playing, "Rapid A -> B -> C settles with exactly one active BGM player")
+	var p_other: AudioStreamPlayer = am._bgm_b if p_rapid_c == am._bgm_a else am._bgm_a
+	_check(not p_other.playing, "Inactive BGM player is fully stopped after rapid switch")
+
+	# Rapid A -> B -> A mid-crossfade resumes outgoing still-playing player smoothly
+	am.play_character_bgm("bruiser")
+	await create_timer(0.12).timeout
+	var p_before_reverse: AudioStreamPlayer = am.get_active_bgm_player()
+	_check(p_rapid_c.playing and p_before_reverse.playing, "Both players active before reversing A -> B -> A mid-crossfade")
+	am.play_menu_bgm()
+	_check(am.get_active_bgm_player() == p_rapid_c and p_rapid_c.playing and p_before_reverse.playing, "Rapid A -> B -> A resumes outgoing player A seamlessly while B fades out")
+	await create_timer(0.45).timeout
+	_check(not am.is_crossfading() and p_rapid_c.playing and not p_before_reverse.playing and is_equal_approx(p_rapid_c.volume_db, am.config.menu_bgm_volume_db), "Rapid A -> B -> A completes with A at full target volume and B stopped")
+
+	# 7. Linear crossfade option check + Music bus volume compatibility during crossfade
+	am.config.equal_power_crossfade = false
+	if gs != null:
+		gs.set_bus_volume_percent(gs.KEY_MUSIC, 50.0)
+	am.play_character_bgm("bruiser")
+	await create_timer(0.12).timeout
+	_check(am.is_crossfading(), "Linear crossfade mode works cleanly")
+	if gs != null:
+		gs.set_bus_volume_percent(gs.KEY_MUSIC, 0.0)
+	await create_timer(0.08).timeout
+	_check(am.get_active_bgm_player().playing, "Music bus mute (0%) does not disrupt or freeze active crossfade")
+	if gs != null:
+		gs.set_bus_volume_percent(gs.KEY_MUSIC, 100.0)
+	await create_timer(0.32).timeout
+	_check(not am.is_crossfading() and am.get_current_bgm_stream() == track_bruiser, "Linear crossfade completes normally with Music volume changes")
+
+	# 8. Graceful handling of null stream / stop_bgm fade-out
+	am.play_bgm(null, -8.0, 0.25, 0.25)
+	await create_timer(0.35).timeout
+	_check(not am.is_crossfading() and am.get_current_bgm_stream() == null and not am._bgm_a.playing and not am._bgm_b.playing, "play_bgm(null) fades out active BGM cleanly without errors")
+
+	# Restore original AudioConfig & GameSettings values
+	am.stop_bgm(0.0)
+	am.config.menu_bgm = orig_menu_bgm
+	if bruiser_entry != null:
+		bruiser_entry.bgm = orig_bruiser_bgm
+	if judge_entry != null:
+		judge_entry.bgm = orig_judge_bgm
+	am.config.shop_bgm = orig_shop_bgm
+	am.config.default_fade_in_duration = orig_fade_in
+	am.config.default_fade_out_duration = orig_fade_out
+	am.config.character_transition_duration = orig_char_dur
+	am.config.shop_transition_duration = orig_shop_dur
+	am.config.menu_transition_duration = orig_menu_dur
+	am.config.equal_power_crossfade = orig_eq_power
+	if gs != null:
+		gs.set_bus_volume_percent(gs.KEY_MUSIC, orig_music_vol)
+	await process_frame
+
+
+func _count_playing_sfx(am: Node, stream: AudioStream) -> int:
+	var count := 0
+	for p in am._sfx_pool:
+		if p != null and p.playing and p.stream == stream:
+			count += 1
+	return count

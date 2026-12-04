@@ -1,0 +1,8 @@
+[gd_resource type="Resource" script_class="GestureAudioSet" format=3 uid="uid://brcg5rrckhv27"]
+
+[ext_resource type="Script" uid="uid://b1r8imd4gfm1k" path="res://scripts/audio/gesture_audio_set.gd" id="1_script"]
+[ext_resource type="AudioStream" uid="uid://kknbvfdqigks" path="res://assets/audio/sfx/switch (2).wav" id="2_jptad"]
+
+[resource]
+script = ExtResource("1_script")
+select_sfx = ExtResource("2_jptad")

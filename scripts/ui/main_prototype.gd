@@ -70,10 +70,6 @@ const TEX_TURN_ENEMY := preload("res://assets/ui/cards/card_turn_enemy.png")
 const TEX_BELL_IDLE := preload("res://assets/ui/icons/icon_bell_idle.png")
 const TEX_BELL_RANG := preload("res://assets/ui/icons/icon_bell_rang.png")
 
-const SFX_CLICK := preload("res://assets/audio/sfx/click.wav")
-const SFX_BELL := preload("res://assets/audio/sfx/bong_001.ogg")
-const SFX_CONFIRM := preload("res://assets/audio/sfx/confirmation_001.ogg")
-
 const LAYER_TITLES := ["1 - Limbo", "2 - Lust", "3 - Gluttony", "4 - Greed", "5 - Wrath", "Endless"]
 
 const PLAYER_HAND_READY_Y := 468.0
@@ -152,8 +148,6 @@ var _last_avatar_fx: Dictionary = {}
 @onready var _endless_btn: DialogButton = %EndlessBtn
 @onready var _retry_btn: DialogButton = %RetryBtn
 
-@onready var _sfx_player: AudioStreamPlayer = %SfxPlayer
-
 
 func _ready() -> void:
 	rng.randomize()
@@ -161,6 +155,12 @@ func _ready() -> void:
 	_portrait_base_pos[_enemy_portrait_frame] = _enemy_portrait_frame.position
 	UiTheme.apply_alpha_click_mask(_btn_pause)
 	UiTheme.apply_alpha_click_mask(_bell_btn)
+	_bell_btn.focus_mode = Control.FOCUS_NONE
+	var audio := _get_audio()
+	if audio != null:
+		audio.mark_skip_auto_click(_bell_btn)
+		audio.mark_skip_auto_click(_enemy_portrait_btn)
+		audio.mark_skip_auto_click(_magician_btn)
 	_connect_signals()
 
 	if RunState.active_run != null:
@@ -228,12 +228,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_cycle_gesture(-1)
 
 
-func _play_sfx(stream: AudioStream, pitch: float = 1.0) -> void:
-	if _sfx_player == null or stream == null:
-		return
-	_sfx_player.stream = stream
-	_sfx_player.pitch_scale = pitch
-	_sfx_player.play()
+func _get_audio() -> Node:
+	return get_node_or_null("/root/AudioManager")
 
 
 func _start_new_run() -> void:
@@ -285,6 +281,9 @@ func _start_next_battle() -> void:
 	if combat.battle_over and not combat.player_won_battle:
 		_show_game_over()
 		return
+	var audio := _get_audio()
+	if audio != null:
+		audio.play_character_bgm(combat.enemy_def.id)
 	run_state.save_to_disk(false)
 	_refresh_all()
 
@@ -327,23 +326,33 @@ func _roll_curses(layer: int, enc: GameTypes.EncounterType) -> Array[String]:
 func _select_gesture(g: GameTypes.Gesture) -> void:
 	if combat == null or not combat.can_player_pick_gesture(g):
 		return
+	if selected_gesture == g:
+		return
 	selected_gesture = g
-	_play_sfx(SFX_CLICK, 1.0 + float(int(g)) * 0.08)
+	var audio := _get_audio()
+	if audio != null:
+		audio.play_gesture_select(g)
 	_refresh_all()
 
 
-func _cycle_gesture(dir: int) -> void:
+func _cycle_gesture(dir: int, silent: bool = false) -> void:
 	for step in range(1, 4):
 		var candidate := posmod(int(selected_gesture) + dir * step, 3) as GameTypes.Gesture
 		if combat != null and combat.can_player_pick_gesture(candidate):
-			_select_gesture(candidate)
+			if silent:
+				selected_gesture = candidate
+				_refresh_all()
+			else:
+				_select_gesture(candidate)
 			return
 
 
 func _on_poke_enemy() -> void:
 	if combat == null:
 		return
-	_play_sfx(SFX_CLICK, 1.35)
+	var audio := _get_audio()
+	if audio != null:
+		audio.play_ui_click(1.35)
 	_set_enemy_portrait_state("hurt")
 	_enemy_fx_icon.texture = TEX_FX_EXCLAIM
 	_enemy_fx_icon.visible = true
@@ -369,7 +378,9 @@ func _ring_bell_visual() -> void:
 
 func _on_magician_flip_pressed() -> void:
 	if combat != null and combat.try_magician_flip():
-		_play_sfx(SFX_CONFIRM, 1.2)
+		var audio := _get_audio()
+		if audio != null:
+			audio.play_shop_confirm(1.2)
 		_play_dial_impact("FLIP!", "Segitiga Terputar", Color(0.35, 0.72, 1.0), 0, false)
 		_refresh_all()
 
@@ -381,7 +392,9 @@ func _on_bell_pressed() -> void:
 		_cycle_gesture(1)
 		return
 
-	_play_sfx(SFX_CLICK, 0.9)
+	var audio := _get_audio()
+	if audio != null:
+		audio.play_bell()
 	_card_turn.texture = TEX_TURN_ENEMY
 	_ring_bell_visual()
 
@@ -460,7 +473,6 @@ func _on_bell_pressed() -> void:
 		if my_turn_seq != _turn_seq:
 			return
 		_enemy_hand.visible = true
-		_play_sfx(SFX_BELL, 1.0)
 	)
 	seq_tw.tween_property(_player_hand, "position:y", PLAYER_HAND_CLASH_Y, 0.08).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	seq_tw.parallel().tween_property(_enemy_hand, "position:y", ENEMY_HAND_CLASH_Y, 0.08).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
@@ -470,7 +482,7 @@ func _on_bell_pressed() -> void:
 			return
 		_apply_turn_visuals(rep, outcome, main_txt, sub_txt, impact_col, ring_cnt, hurt_flash)
 		if not combat.can_player_pick_gesture(selected_gesture):
-			_cycle_gesture(1)
+			_cycle_gesture(1, true)
 		_refresh_all()
 		if hurt_flash:
 			_player_hand.texture = TEX_PH_HURT
@@ -504,13 +516,15 @@ func _apply_turn_visuals(
 	hurt_flash: bool
 ) -> void:
 	var quip_text := ""
+	var audio := _get_audio()
 	match outcome:
 		GameTypes.Outcome.WIN:
 			_set_enemy_portrait_state("hurt")
 			_set_player_portrait_state("smug")
 			_enemy_fx_icon.texture = TEX_FX_GLOOM
 			_enemy_fx_icon.visible = true
-			_play_sfx(SFX_CONFIRM, 1.1)
+			if audio != null and rep.has("player_gesture"):
+				audio.play_gesture_win(rep["player_gesture"] as GameTypes.Gesture)
 			var dmg_e := int(rep.get("damage_to_enemy", 0))
 			if dmg_e > 0:
 				_play_avatar_feedback(_enemy_portrait_frame, _enemy_portrait_btn, AVATAR_RED_FLASH, true)
@@ -535,6 +549,8 @@ func _apply_turn_visuals(
 			_enemy_fx_icon.texture = TEX_FX_EXCLAIM
 			_enemy_fx_icon.visible = true
 			_player_hand.texture = TEX_PH_HURT
+			if audio != null and rep.has("enemy_gesture"):
+				audio.play_gesture_win(rep["enemy_gesture"] as GameTypes.Gesture)
 			_play_avatar_feedback(_enemy_portrait_frame, _enemy_portrait_btn, AVATAR_GREEN_FLASH, false)
 			if int(rep.get("damage_to_player", 0)) > 0 or rep.get("poisoned", false):
 				_play_avatar_feedback(_player_portrait_frame, _player_portrait, AVATAR_RED_FLASH, true)
@@ -593,7 +609,13 @@ func _play_dial_impact(main_text: String, sub_text: String, col: Color, ring_cou
 	for i in range(mini(ring_count, 4)):
 		var chime_tw := create_tween()
 		chime_tw.tween_interval(0.06 * float(i + 1))
-		chime_tw.tween_callback(_play_sfx.bind(SFX_CONFIRM, 1.05 + float(i) * 0.12))
+		chime_tw.tween_callback(func() -> void:
+			if my_seq != _impact_seq:
+				return
+			var audio := _get_audio()
+			if audio != null:
+				audio.play_shop_confirm(1.05 + float(i) * 0.12)
+		)
 
 	# Hold then fade out number and restore triangle visuals.
 	var fade_tw := create_tween()

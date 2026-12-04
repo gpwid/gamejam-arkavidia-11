@@ -15,9 +15,14 @@ run/main_scene="res://scenes/start_menu.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.svg"
 
+[audio]
+
+buses/default_bus_layout="res://default_bus_layout.tres"
+
 [autoload]
 
 GameSettings="*res://scripts/core/game_settings.gd"
+AudioManager="*res://scripts/audio/audio_manager.gd"
 
 [display]
 

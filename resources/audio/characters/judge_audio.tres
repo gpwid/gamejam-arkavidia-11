@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="CharacterAudioEntry" format=3 uid="uid://ctb000pw5bx8c"]
+
+[ext_resource type="AudioStream" uid="uid://cmi61fl8x5v7m" path="res://assets/audio/bgm/Week 20 - Dust Bowl HOPE OF RAIN.ogg" id="1_ckqnp"]
+[ext_resource type="Script" uid="uid://c0hfpneybt015" path="res://scripts/audio/character_audio_entry.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+enemy_id = "judge"
+display_name = "Hakim Dimensi (Judge)"
+bgm = ExtResource("1_ckqnp")

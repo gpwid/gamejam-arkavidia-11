@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="CharacterAudioEntry" format=3 uid="uid://rm4x8sio0x1d"]
+
+[ext_resource type="AudioStream" uid="uid://cvxogxx214plq" path="res://assets/audio/bgm/The Verdant Grove.ogg" id="1_2wbts"]
+[ext_resource type="Script" uid="uid://c0hfpneybt015" path="res://scripts/audio/character_audio_entry.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+enemy_id = "mimic"
+display_name = "Si Cermin (Mimic)"
+bgm = ExtResource("1_2wbts")

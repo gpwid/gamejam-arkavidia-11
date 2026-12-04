@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="AudioConfig" format=3 uid="uid://bl00jtmq0ixm"]
+
+[ext_resource type="AudioStream" uid="uid://4aiwelsxs1fi" path="res://assets/audio/sfx/bell.wav" id="1_5pl81"]
+[ext_resource type="Script" uid="uid://4wl3hnte52il" path="res://scripts/audio/audio_config.gd" id="1_config"]
+[ext_resource type="AudioStream" uid="uid://bhc68swe4hhnw" path="res://assets/audio/sfx/bong_001.ogg" id="2_hover"]
+[ext_resource type="AudioStream" uid="uid://dm4sg3twrl2fx" path="res://assets/audio/sfx/click.wav" id="3_click"]
+[ext_resource type="AudioStream" uid="uid://cjgb4k1qdbn8h" path="res://assets/audio/sfx/confirmation_001.ogg" id="4_confirm"]
+[ext_resource type="AudioStream" uid="uid://5l6jver7dbm" path="res://assets/audio/bgm/Three Red Hearts Go (No Vocal).ogg" id="5_bgm"]
+[ext_resource type="Resource" uid="uid://brcg5rrckhv27" path="res://resources/audio/gestures/rock_audio.tres" id="6_rock"]
+[ext_resource type="Resource" uid="uid://dj0oimlx55fqw" path="res://resources/audio/gestures/scissors_audio.tres" id="7_scissors"]
+[ext_resource type="Resource" uid="uid://c1i2if301c54l" path="res://resources/audio/gestures/paper_audio.tres" id="8_paper"]
+[ext_resource type="Script" uid="uid://c0hfpneybt015" path="res://scripts/audio/character_audio_entry.gd" id="9_char_script"]
+[ext_resource type="Resource" path="res://resources/audio/characters/bruiser_audio.tres" id="10_bruiser"]
+[ext_resource type="Resource" path="res://resources/audio/characters/tailor_audio.tres" id="11_tailor"]
+[ext_resource type="Resource" path="res://resources/audio/characters/stamper_audio.tres" id="12_stamper"]
+[ext_resource type="Resource" path="res://resources/audio/characters/mimic_audio.tres" id="13_mimic"]
+[ext_resource type="Resource" path="res://resources/audio/characters/gambler_audio.tres" id="14_gambler"]
+[ext_resource type="Resource" path="res://resources/audio/characters/judge_audio.tres" id="15_judge"]
+
+[resource]
+script = ExtResource("1_config")
+ui_hover_sfx = ExtResource("2_hover")
+ui_click_sfx = ExtResource("3_click")
+shop_confirm_sfx = ExtResource("4_confirm")
+bell_sfx = ExtResource("1_5pl81")
+rock_audio = ExtResource("6_rock")
+scissors_audio = ExtResource("7_scissors")
+paper_audio = ExtResource("8_paper")
+menu_bgm = ExtResource("5_bgm")
+fallback_battle_bgm = ExtResource("5_bgm")
+character_bgm_list = Array[ExtResource("9_char_script")]([ExtResource("10_bruiser"), ExtResource("11_tailor"), ExtResource("12_stamper"), ExtResource("13_mimic"), ExtResource("14_gambler"), ExtResource("15_judge")])

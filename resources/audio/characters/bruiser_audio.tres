@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="CharacterAudioEntry" format=3 uid="uid://c6kolpcu5rd6w"]
+
+[ext_resource type="AudioStream" uid="uid://dt7ee6pp114kj" path="res://assets/audio/bgm/Week 30 - Crushing It ROUGH.ogg" id="1_nuxbc"]
+[ext_resource type="Script" uid="uid://c0hfpneybt015" path="res://scripts/audio/character_audio_entry.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+enemy_id = "bruiser"
+display_name = "Si Pukul (Bruiser)"
+bgm = ExtResource("1_nuxbc")

@@ -20,9 +20,6 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/dialog_button.tscn" id="18_dialog_btn"]
 [ext_resource type="FontFile" uid="uid://d36uh065vey2a" path="res://assets/fonts/DelaGothicOne-Regular.ttf" id="19_font_title"]
 [ext_resource type="FontFile" uid="uid://cnj0x0vy44ofd" path="res://assets/fonts/DaysOne-Regular.ttf" id="20_font_body"]
-[ext_resource type="AudioStream" uid="uid://5l6jver7dbm" path="res://assets/audio/bgm/Three Red Hearts Go (No Vocal).ogg" id="21_mroui"]
-[ext_resource type="AudioStream" uid="uid://cjgb4k1qdbn8h" path="res://assets/audio/sfx/confirmation_001.ogg" id="22_0lulb"]
-[ext_resource type="AudioStream" uid="uid://bhc68swe4hhnw" path="res://assets/audio/sfx/bong_001.ogg" id="22_2o8dr"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_dialog_body"]
 bg_color = Color(0.878431, 0.878431, 0.878431, 1)
@@ -313,7 +310,7 @@ size_flags_horizontal = 3
 size_flags_vertical = 4
 value = 100.0
 
-[node name="MasterVolValue" type="Label" parent="SettingsPopup/Center/Card/VBox/BodyMargin/BodyVBox/MasterVolRow"]
+[node name="MasterVolValue" type="Label" parent="SettingsPopup/Center/Card/VBox/BodyMargin/BodyVBox/MasterVolRow" unique_id=2086357713]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(48, 0)
 layout_mode = 2
@@ -323,11 +320,11 @@ theme_override_font_sizes/font_size = 14
 text = "100%"
 horizontal_alignment = 2
 
-[node name="MusicVolRow" type="HBoxContainer" parent="SettingsPopup/Center/Card/VBox/BodyMargin/BodyVBox"]
+[node name="MusicVolRow" type="HBoxContainer" parent="SettingsPopup/Center/Card/VBox/BodyMargin/BodyVBox" unique_id=967485332]
 layout_mode = 2
 theme_override_constants/separation = 12
 
-[node name="MusicLabel" type="Label" parent="SettingsPopup/Center/Card/VBox/BodyMargin/BodyVBox/MusicVolRow"]
+[node name="MusicLabel" type="Label" parent="SettingsPopup/Center/Card/VBox/BodyMargin/BodyVBox/MusicVolRow" unique_id=2005002040]
 custom_minimum_size = Vector2(140, 0)
 layout_mode = 2
 theme_override_colors/font_color = Color(0, 0, 0, 1)
@@ -335,14 +332,14 @@ theme_override_fonts/font = ExtResource("20_font_body")
 theme_override_font_sizes/font_size = 14
 text = "Music Volume"
 
-[node name="MusicVolumeSlider" type="HSlider" parent="SettingsPopup/Center/Card/VBox/BodyMargin/BodyVBox/MusicVolRow"]
+[node name="MusicVolumeSlider" type="HSlider" parent="SettingsPopup/Center/Card/VBox/BodyMargin/BodyVBox/MusicVolRow" unique_id=1683681169]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 4
 value = 100.0
 
-[node name="MusicVolValue" type="Label" parent="SettingsPopup/Center/Card/VBox/BodyMargin/BodyVBox/MusicVolRow"]
+[node name="MusicVolValue" type="Label" parent="SettingsPopup/Center/Card/VBox/BodyMargin/BodyVBox/MusicVolRow" unique_id=1409498156]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(48, 0)
 layout_mode = 2
@@ -352,11 +349,11 @@ theme_override_font_sizes/font_size = 14
 text = "100%"
 horizontal_alignment = 2
 
-[node name="SfxVolRow" type="HBoxContainer" parent="SettingsPopup/Center/Card/VBox/BodyMargin/BodyVBox"]
+[node name="SfxVolRow" type="HBoxContainer" parent="SettingsPopup/Center/Card/VBox/BodyMargin/BodyVBox" unique_id=1501692762]
 layout_mode = 2
 theme_override_constants/separation = 12
 
-[node name="SfxLabel" type="Label" parent="SettingsPopup/Center/Card/VBox/BodyMargin/BodyVBox/SfxVolRow"]
+[node name="SfxLabel" type="Label" parent="SettingsPopup/Center/Card/VBox/BodyMargin/BodyVBox/SfxVolRow" unique_id=1907147964]
 custom_minimum_size = Vector2(140, 0)
 layout_mode = 2
 theme_override_colors/font_color = Color(0, 0, 0, 1)
@@ -364,14 +361,14 @@ theme_override_fonts/font = ExtResource("20_font_body")
 theme_override_font_sizes/font_size = 14
 text = "SFX Volume"
 
-[node name="SfxVolumeSlider" type="HSlider" parent="SettingsPopup/Center/Card/VBox/BodyMargin/BodyVBox/SfxVolRow"]
+[node name="SfxVolumeSlider" type="HSlider" parent="SettingsPopup/Center/Card/VBox/BodyMargin/BodyVBox/SfxVolRow" unique_id=1822097019]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 4
 value = 100.0
 
-[node name="SfxVolValue" type="Label" parent="SettingsPopup/Center/Card/VBox/BodyMargin/BodyVBox/SfxVolRow"]
+[node name="SfxVolValue" type="Label" parent="SettingsPopup/Center/Card/VBox/BodyMargin/BodyVBox/SfxVolRow" unique_id=1565964147]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(48, 0)
 layout_mode = 2
@@ -475,21 +472,3 @@ layout_mode = 2
 label_text = "No"
 
 [node name="CrtVhsOverlay" parent="." unique_id=1695054165 instance=ExtResource("17_crt")]
-
-[node name="BgmPlayer" type="AudioStreamPlayer" parent="." unique_id=684461814]
-unique_name_in_owner = true
-stream = ExtResource("21_mroui")
-volume_db = -10.0
-bus = &"Music"
-
-[node name="HoverSFXPlayer" type="AudioStreamPlayer" parent="." unique_id=1698173699]
-unique_name_in_owner = true
-stream = ExtResource("22_2o8dr")
-volume_db = -12.0
-bus = &"SFX"
-
-[node name="ClickSFXPlayer" type="AudioStreamPlayer" parent="." unique_id=2019284470]
-unique_name_in_owner = true
-stream = ExtResource("22_0lulb")
-volume_db = -4.0
-bus = &"SFX"
