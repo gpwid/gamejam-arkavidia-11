@@ -75,6 +75,7 @@ const ENEMY_HAND_HIDDEN_Y := -290.0
 const ENEMY_HAND_CLASH_Y := -18.0
 const AVATAR_RED_FLASH := Color(1.0, 0.25, 0.25, 1.0)
 const AVATAR_GREEN_FLASH := Color(0.30, 1.0, 0.45, 1.0)
+const HAND_WIN_FLASH := Color(1.16, 1.09, 0.78, 1.0)
 const DIAL_ICON_SELECTED_SCALE := Vector2(1.12, 1.12)
 const DIAL_ICON_LOCKED_TINT := Color(0.36, 0.33, 0.40, 0.85)
 const DIAL_ICON_PULSE_SCALE := Vector2(1.30, 1.30)
@@ -89,6 +90,7 @@ var _resolving_turn: bool = false
 var _leaving: bool = false
 var _clash_tween: Tween = null
 var _hand_intro_tween: Tween = null
+var _hand_pose_tween: Tween = null
 var _hand_hurt_tween: Tween = null
 var _impact_tween: Tween = null
 var _dial_fade_tween: Tween = null
@@ -412,6 +414,7 @@ func _select_gesture(g: GameTypes.Gesture) -> void:
 	if audio != null:
 		audio.play_gesture_select(g)
 	_refresh_all()
+	_play_player_hand_gesture_pulse()
 
 
 func _on_rejected_gesture_select(g: GameTypes.Gesture) -> void:
@@ -557,10 +560,12 @@ func _on_bell_pressed() -> void:
 		_hand_intro_tween.kill()
 	if _clash_tween != null and _clash_tween.is_valid():
 		_clash_tween.kill()
+	_reset_player_hand_feedback()
 	var seq_tw := create_tween()
 	_clash_tween = seq_tw
-	# 1. Wind-up: player hand pulls back before clash.
+	# 1. Wind-up: player hand pulls back and slightly coils before clash.
 	seq_tw.tween_property(_player_hand, "position:y", PLAYER_HAND_PULL_Y, 0.13).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	seq_tw.parallel().tween_property(_hand_visual, "scale", Vector2(1.04, 0.94), 0.13).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	# 2. Clash forward: enemy hand reveals and lunges in while player hand strikes forward.
 	seq_tw.tween_callback(func() -> void:
 		if my_turn_seq != _turn_seq:
@@ -569,6 +574,7 @@ func _on_bell_pressed() -> void:
 	)
 	seq_tw.tween_property(_player_hand, "position:y", PLAYER_HAND_CLASH_Y, 0.08).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	seq_tw.parallel().tween_property(_enemy_hand, "position:y", ENEMY_HAND_CLASH_Y, 0.08).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	seq_tw.parallel().tween_property(_hand_visual, "scale", Vector2(0.96, 1.05), 0.08).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	# 3. Impact inside the dial + recoil back to ready position.
 	seq_tw.tween_callback(func() -> void:
 		if my_turn_seq != _turn_seq:
@@ -640,6 +646,7 @@ func _apply_turn_visuals(
 			_set_player_portrait_state("smug")
 			_enemy_fx_icon.texture = TEX_FX_GLOOM
 			_enemy_fx_icon.visible = true
+			_play_player_hand_outcome_feedback(true)
 			if audio != null and rep.has("player_gesture"):
 				audio.play_gesture_win(rep["player_gesture"] as GameTypes.Gesture)
 			var dmg_e := int(rep.get("damage_to_enemy", 0))
@@ -657,6 +664,7 @@ func _apply_turn_visuals(
 			_set_enemy_portrait_state("neutral")
 			_set_player_portrait_state("neutral")
 			_enemy_fx_icon.visible = false
+			_play_player_hand_outcome_feedback(false)
 			quip_text = _pick_quip("draw", "")
 			if rep.get("poisoned", false):
 				_play_avatar_feedback(_player_portrait_frame, _player_portrait, AVATAR_RED_FLASH, true)
@@ -805,13 +813,54 @@ func _get_cached_ring_overlay_texture(gesture: GameTypes.Gesture, finger_index: 
 
 
 func _reset_player_hand_feedback() -> void:
+	if _hand_pose_tween != null and _hand_pose_tween.is_valid():
+		_hand_pose_tween.kill()
+	_hand_pose_tween = null
 	if _hand_hurt_tween != null and _hand_hurt_tween.is_valid():
 		_hand_hurt_tween.kill()
 	_hand_hurt_tween = null
+	if _player_hand != null:
+		_player_hand.scale = Vector2.ONE
+		_player_hand.rotation = 0.0
 	if _hand_visual != null:
 		_hand_visual.position = Vector2.ZERO
 		_hand_visual.scale = Vector2.ONE
+		_hand_visual.rotation = PI
 		_hand_visual.modulate = Color.WHITE
+
+
+func _play_player_hand_gesture_pulse() -> void:
+	if _hand_visual == null or _resolving_turn:
+		return
+	if DisplayServer.get_name() == "headless" or not _hand_visual.is_inside_tree():
+		return
+	_reset_player_hand_feedback()
+	_hand_visual.position = Vector2(0.0, 5.0)
+	_hand_visual.scale = Vector2(0.95, 1.05)
+	var tw := create_tween().set_parallel(true)
+	_hand_pose_tween = tw
+	tw.tween_property(_hand_visual, "scale", Vector2.ONE, 0.11).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_hand_visual, "position", Vector2.ZERO, 0.11).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+
+func _play_player_hand_outcome_feedback(is_win: bool) -> void:
+	_reset_player_hand_feedback()
+	if _hand_visual == null:
+		return
+	if DisplayServer.get_name() == "headless" or not _hand_visual.is_inside_tree():
+		return
+	if is_win:
+		_hand_visual.modulate = HAND_WIN_FLASH
+		_hand_visual.scale = Vector2(1.05, 0.96)
+		var tw := create_tween().set_parallel(true)
+		_hand_pose_tween = tw
+		tw.tween_property(_hand_visual, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(_hand_visual, "modulate", Color.WHITE, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	else:
+		_hand_visual.scale = Vector2(1.03, 0.97)
+		var tw := create_tween()
+		_hand_pose_tween = tw
+		tw.tween_property(_hand_visual, "scale", Vector2.ONE, 0.15).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
 func _play_player_hand_hurt_feedback() -> void:
@@ -821,14 +870,19 @@ func _play_player_hand_hurt_feedback() -> void:
 	if DisplayServer.get_name() == "headless" or not _hand_visual.is_inside_tree():
 		return
 	_hand_visual.modulate = AVATAR_RED_FLASH
-	var tw := create_tween()
-	_hand_hurt_tween = tw
-	tw.tween_property(_hand_visual, "position", Vector2(-5.0, 12.0), 0.04)
-	tw.parallel().tween_property(_hand_visual, "modulate", Color.WHITE, 0.36).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_property(_hand_visual, "position", Vector2(5.0, 9.0), 0.04)
-	tw.tween_property(_hand_visual, "position", Vector2(-3.0, 5.0), 0.04)
-	tw.tween_property(_hand_visual, "position", Vector2(2.0, 2.0), 0.04)
-	tw.tween_property(_hand_visual, "position", Vector2.ZERO, 0.05)
+	_hand_visual.scale = Vector2(1.05, 0.94)
+	var style_tw := create_tween().set_parallel(true)
+	_hand_pose_tween = style_tw
+	style_tw.tween_property(_hand_visual, "modulate", Color.WHITE, 0.36).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	style_tw.tween_property(_hand_visual, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+	var shake_tw := create_tween()
+	_hand_hurt_tween = shake_tw
+	shake_tw.tween_property(_hand_visual, "position", Vector2(-5.0, 12.0), 0.04)
+	shake_tw.tween_property(_hand_visual, "position", Vector2(5.0, 9.0), 0.04)
+	shake_tw.tween_property(_hand_visual, "position", Vector2(-3.0, 5.0), 0.04)
+	shake_tw.tween_property(_hand_visual, "position", Vector2(2.0, 2.0), 0.04)
+	shake_tw.tween_property(_hand_visual, "position", Vector2.ZERO, 0.05)
 
 
 func _handle_battle_victory() -> void:
@@ -852,6 +906,9 @@ func _go_to_shop() -> void:
 	if _is_leaving_or_transitioning():
 		return
 	_leaving = true
+	_turn_seq += 1
+	_impact_seq += 1
+	_kill_battle_tweens()
 	_close_pause_popup()
 	_end_overlay.visible = false
 	RunState.active_run = run_state
@@ -911,6 +968,9 @@ func _on_menu_pressed() -> void:
 	if _is_leaving_or_transitioning():
 		return
 	_leaving = true
+	_turn_seq += 1
+	_impact_seq += 1
+	_kill_battle_tweens()
 	_close_pause_popup()
 	RunState.active_run = null
 	if not _end_overlay.visible:
@@ -1055,11 +1115,12 @@ func _is_leaving_or_transitioning() -> bool:
 
 
 func _kill_battle_tweens() -> void:
-	for tw: Tween in [_clash_tween, _hand_intro_tween, _hand_hurt_tween, _impact_tween, _dial_fade_tween, _dial_shake_tween]:
+	for tw: Tween in [_clash_tween, _hand_intro_tween, _hand_pose_tween, _hand_hurt_tween, _impact_tween, _dial_fade_tween, _dial_shake_tween]:
 		if tw != null and tw.is_valid():
 			tw.kill()
 	_clash_tween = null
 	_hand_intro_tween = null
+	_hand_pose_tween = null
 	_hand_hurt_tween = null
 	_impact_tween = null
 	_dial_fade_tween = null
