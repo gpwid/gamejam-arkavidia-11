@@ -30,6 +30,30 @@ func _ready() -> void:
 	_sync_visual_state()
 
 
+func _enter_tree() -> void:
+	if Engine.is_editor_hint():
+		return
+	var gs := get_node_or_null("/root/GameSettings")
+	if gs != null and gs.has_signal("input_modality_changed"):
+		if not gs.input_modality_changed.is_connected(_on_input_modality_changed):
+			gs.input_modality_changed.connect(_on_input_modality_changed)
+	if is_node_ready():
+		_sync_visual_state()
+
+
+func _exit_tree() -> void:
+	if Engine.is_editor_hint():
+		return
+	var gs := get_node_or_null("/root/GameSettings")
+	if gs != null and gs.has_signal("input_modality_changed"):
+		if gs.input_modality_changed.is_connected(_on_input_modality_changed):
+			gs.input_modality_changed.disconnect(_on_input_modality_changed)
+
+
+func _on_input_modality_changed(_keyboard_active: bool) -> void:
+	_sync_visual_state()
+
+
 func _setup_click_mask() -> void:
 	if texture_normal == null:
 		return
@@ -47,10 +71,10 @@ func _set_hovered(hovered: bool) -> void:
 
 
 func _sync_visual_state() -> void:
-	var focused := is_inside_tree() and has_focus()
+	var focus_visual := UiTheme.is_focus_visual_active(self)
 	if _label != null:
 		_label.add_theme_color_override("font_color", Color.WHITE if _hovered else Color.BLACK)
-	self_modulate = Color(1.0, 0.96, 0.78, 1.0) if (focused and not _hovered) else Color.WHITE
+	self_modulate = Color(1.0, 0.96, 0.78, 1.0) if (focus_visual and not _hovered) else Color.WHITE
 	if _focus_overlay != null and _focus_overlay.has_method("sync"):
 		_focus_overlay.sync()
 

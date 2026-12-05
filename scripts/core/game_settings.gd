@@ -48,6 +48,9 @@ var _transition_layer: CanvasLayer = null
 var _transition_rect: ColorRect = null
 var _transition_mat: ShaderMaterial = null
 var _transitioning: bool = false
+var keyboard_focus_visible: bool = true
+
+signal input_modality_changed(keyboard_active: bool)
 
 
 func _ready() -> void:
@@ -73,12 +76,23 @@ func _input(event: InputEvent) -> void:
 			if vp != null:
 				vp.set_input_as_handled()
 		return
+	if event is InputEventMouseButton and event.pressed:
+		set_keyboard_focus_visible(false)
+	elif (event is InputEventKey and event.pressed and not event.echo) or (event is InputEventAction and event.pressed):
+		set_keyboard_focus_visible(true)
 	if DisplayServer.get_name() == "headless":
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		_set_cursor_grabbing(event.pressed)
 	elif event is InputEventMouseMotion and _cursor_grabbing and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		_set_cursor_grabbing(false)
+
+
+func set_keyboard_focus_visible(active: bool) -> void:
+	if keyboard_focus_visible == active:
+		return
+	keyboard_focus_visible = active
+	input_modality_changed.emit(active)
 
 
 func _init_cursors() -> void:

@@ -53,6 +53,25 @@ static func apply_button_style(btn: Button, base: Color, border: Color, hover_mu
 	btn.add_theme_stylebox_override("disabled", disabled)
 
 
+static func is_keyboard_focus_visible(node: Node) -> bool:
+	if node == null or not node.is_inside_tree():
+		return true
+	var gs := node.get_node_or_null("/root/GameSettings")
+	if gs != null and "keyboard_focus_visible" in gs:
+		return bool(gs.keyboard_focus_visible)
+	return true
+
+
+static func is_focus_visual_active(target: Control) -> bool:
+	return (
+		target != null
+		and is_instance_valid(target)
+		and target.is_visible_in_tree()
+		and target.has_focus()
+		and is_keyboard_focus_visible(target)
+	)
+
+
 class FocusOverlay extends Control:
 	var _target: Control
 	var _pad: float
@@ -72,8 +91,24 @@ class FocusOverlay extends Control:
 		_rect_override = p_rect
 		visible = false
 
+	func _enter_tree() -> void:
+		var gs := get_node_or_null("/root/GameSettings")
+		if gs != null and gs.has_signal("input_modality_changed"):
+			if not gs.input_modality_changed.is_connected(_on_input_modality_changed):
+				gs.input_modality_changed.connect(_on_input_modality_changed)
+		sync()
+
+	func _exit_tree() -> void:
+		var gs := get_node_or_null("/root/GameSettings")
+		if gs != null and gs.has_signal("input_modality_changed"):
+			if gs.input_modality_changed.is_connected(_on_input_modality_changed):
+				gs.input_modality_changed.disconnect(_on_input_modality_changed)
+
+	func _on_input_modality_changed(_keyboard_active: bool) -> void:
+		sync()
+
 	func sync() -> void:
-		var should_show := _target != null and is_instance_valid(_target) and _target.is_visible_in_tree() and _target.has_focus()
+		var should_show := UiTheme.is_focus_visual_active(_target)
 		visible = should_show
 		if should_show:
 			queue_redraw()
@@ -128,8 +163,22 @@ static func apply_check_button_focus(btn: CheckButton, col: Color = COL_GOLD) ->
 	focus_sb.content_margin_right = 8
 	focus_sb.content_margin_top = 4
 	focus_sb.content_margin_bottom = 4
-	btn.add_theme_stylebox_override("focus", focus_sb)
+	var empty_sb := StyleBoxEmpty.new()
+	var sync_cb := func(keyboard_active: bool) -> void:
+		if not is_instance_valid(btn):
+			return
+		btn.add_theme_stylebox_override("focus", focus_sb if keyboard_active else empty_sb)
+	var gs := btn.get_node_or_null("/root/GameSettings") if btn.is_inside_tree() else null
+	var kb_now := true if gs == null or not ("keyboard_focus_visible" in gs) else bool(gs.keyboard_focus_visible)
+	sync_cb.call(kb_now)
 	btn.add_theme_color_override("font_focus_color", Color.BLACK)
+	if gs != null and gs.has_signal("input_modality_changed"):
+		if not gs.input_modality_changed.is_connected(sync_cb):
+			gs.input_modality_changed.connect(sync_cb)
+		btn.tree_exiting.connect(func() -> void:
+			if is_instance_valid(gs) and gs.input_modality_changed.is_connected(sync_cb):
+				gs.input_modality_changed.disconnect(sync_cb)
+		, CONNECT_ONE_SHOT)
 
 
 static func apply_bar_style(bar: ProgressBar, fill_col: Color, border_col: Color = Color("3a3447")) -> void:

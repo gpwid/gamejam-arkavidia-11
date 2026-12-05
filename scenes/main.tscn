@@ -11,7 +11,7 @@
 [ext_resource type="Texture2D" path="res://assets/ui/law_dial/law_arrow.png" id="9_arrow"]
 [ext_resource type="Texture2D" path="res://assets/ui/law_dial/law_arrow_disconnected.png" id="10_arrow_cut"]
 [ext_resource type="Texture2D" path="res://assets/characters/hands/enemy/enemy_hand_paper.png" id="11_eh_p"]
-[ext_resource type="Texture2D" path="res://assets/characters/hands/player_legacy/player_hand_scissors.png" id="12_ph_s"]
+[ext_resource type="Texture2D" path="res://assets/characters/hands/player/rock/rock_bare_hands.png" id="12_ph_default"]
 [ext_resource type="Texture2D" path="res://assets/ui/cards/card_player_box.png" id="13_pbox"]
 [ext_resource type="Texture2D" path="res://assets/characters/portraits/mc_neutral.png" id="14_pport"]
 [ext_resource type="Texture2D" path="res://assets/ui/icons/icon_heart_full.png" id="15_heart"]
@@ -519,6 +519,7 @@ autowrap_mode = 3
 [node name="MagicianBtn" type="Button" parent="TabletopArea"]
 unique_name_in_owner = true
 visible = false
+z_index = 2
 layout_mode = 0
 offset_left = 396.0
 offset_top = 476.0
@@ -544,17 +545,103 @@ texture = ExtResource("11_eh_p")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="PlayerHand" type="TextureRect" parent="TabletopArea"]
+[node name="PlayerHand" type="Control" parent="TabletopArea"]
 unique_name_in_owner = true
 layout_mode = 0
 offset_left = 336.0
 offset_top = 468.0
 offset_right = 656.0
-offset_bottom = 772.0
-rotation = -0.506145
-pivot_offset = Vector2(160, 152)
+offset_bottom = 788.0
+pivot_offset = Vector2(160, 160)
 mouse_filter = 2
-texture = ExtResource("12_ph_s")
+
+[node name="HandVisual" type="Control" parent="TabletopArea/PlayerHand"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+rotation = 3.1415927
+pivot_offset = Vector2(160, 160)
+mouse_filter = 2
+
+[node name="BaseHand" type="TextureRect" parent="TabletopArea/PlayerHand/HandVisual"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("12_ph_default")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="RingOverlay0" type="TextureRect" parent="TabletopArea/PlayerHand/HandVisual"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="RingOverlay1" type="TextureRect" parent="TabletopArea/PlayerHand/HandVisual"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="RingOverlay2" type="TextureRect" parent="TabletopArea/PlayerHand/HandVisual"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="RingOverlay3" type="TextureRect" parent="TabletopArea/PlayerHand/HandVisual"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="RingOverlay4" type="TextureRect" parent="TabletopArea/PlayerHand/HandVisual"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
 expand_mode = 1
 stretch_mode = 5
 
