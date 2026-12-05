@@ -53,6 +53,85 @@ static func apply_button_style(btn: Button, base: Color, border: Color, hover_mu
 	btn.add_theme_stylebox_override("disabled", disabled)
 
 
+class FocusOverlay extends Control:
+	var _target: Control
+	var _pad: float
+	var _col: Color
+	var _width: float
+	var _rect_override: Rect2
+
+	func _init(p_target: Control, p_pad: float, p_col: Color, p_width: float, p_rect: Rect2) -> void:
+		name = "FocusOverlay"
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		set_anchors_preset(Control.PRESET_FULL_RECT)
+		z_index = 10
+		_target = p_target
+		_pad = p_pad
+		_col = p_col
+		_width = p_width
+		_rect_override = p_rect
+		visible = false
+
+	func sync() -> void:
+		var should_show := _target != null and is_instance_valid(_target) and _target.is_visible_in_tree() and _target.has_focus()
+		visible = should_show
+		if should_show:
+			queue_redraw()
+
+	func _draw() -> void:
+		if not visible:
+			return
+		var base_rect := _rect_override if _rect_override.size != Vector2.ZERO else Rect2(Vector2.ZERO, size)
+		var r := base_rect.grow(_pad)
+		draw_rect(r.grow(1.5), Color(0.0, 0.0, 0.0, 0.92), false, _width + 2.0)
+		draw_rect(r, _col, false, _width)
+		var d := maxf(4.0, _width + 2.0)
+		var c := r.position + Vector2(d * 0.6, d * 0.6)
+		var diamond := PackedVector2Array([
+			c + Vector2(0.0, -d),
+			c + Vector2(d, 0.0),
+			c + Vector2(0.0, d),
+			c + Vector2(-d, 0.0),
+		])
+		draw_colored_polygon(diamond, _col)
+		draw_polyline(PackedVector2Array([diamond[0], diamond[1], diamond[2], diamond[3], diamond[0]]), Color.BLACK, 1.5)
+
+
+static func attach_focus_ring(
+	target: Control,
+	pad: float = 2.0,
+	col: Color = COL_GOLD,
+	width: float = 2.5,
+	rect_override: Rect2 = Rect2()
+) -> Control:
+	if target == null:
+		return null
+	var existing := target.get_node_or_null("FocusOverlay") as FocusOverlay
+	if existing != null:
+		existing.sync()
+		return existing
+	var overlay := FocusOverlay.new(target, pad, col, width, rect_override)
+	target.add_child(overlay)
+	target.focus_entered.connect(overlay.sync)
+	target.focus_exited.connect(overlay.sync)
+	target.visibility_changed.connect(overlay.sync)
+	target.resized.connect(overlay.queue_redraw)
+	overlay.sync()
+	return overlay
+
+
+static func apply_check_button_focus(btn: CheckButton, col: Color = COL_GOLD) -> void:
+	if btn == null:
+		return
+	var focus_sb := make_card(Color(col.r, col.g, col.b, 0.22), col, 2, 2, 4)
+	focus_sb.content_margin_left = 8
+	focus_sb.content_margin_right = 8
+	focus_sb.content_margin_top = 4
+	focus_sb.content_margin_bottom = 4
+	btn.add_theme_stylebox_override("focus", focus_sb)
+	btn.add_theme_color_override("font_focus_color", Color.BLACK)
+
+
 static func apply_bar_style(bar: ProgressBar, fill_col: Color, border_col: Color = Color("3a3447")) -> void:
 	var bg := StyleBoxFlat.new()
 	bg.bg_color = Color("121016")

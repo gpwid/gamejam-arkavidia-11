@@ -30,12 +30,17 @@ const SHOP_SCENE_PATH := "res://scenes/shop.tscn"
 
 var _time: float = 0.0
 var _logo_base_y: float = 0.0
+var _leaving: bool = false
+var _closing_settings: bool = false
+var _modal_return_focus: Control = null
 
 
 func _ready() -> void:
 	_logo_base_y = _logo.position.y
 	_setup_click_masks()
+	_setup_focus_visuals()
 	_refresh_continue_state()
+	_setup_focus_navigation()
 	_sync_settings_ui()
 	_connect_sfx_signals()
 	_connect_signals()
@@ -52,16 +57,29 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	var gs := _get_settings()
-	if gs != null and gs.has_method("is_transitioning") and gs.is_transitioning():
+	if _is_leaving_or_transitioning():
 		return
-	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+	if event is InputEventKey and event.pressed and not event.echo and not _has_shortcut_modifier(event) and event.keycode == KEY_ESCAPE:
 		if _quit_dialog.visible:
-			_quit_dialog.visible = false
+			_close_modal(_quit_dialog)
+			_mark_input_handled()
 		elif _credit_popup.visible:
-			_credit_popup.visible = false
+			_close_modal(_credit_popup)
+			_mark_input_handled()
 		elif _settings_popup.visible:
-			_settings_popup.visible = false
+			_on_save_and_close_settings()
+			_mark_input_handled()
+
+
+static func _has_shortcut_modifier(event: InputEventKey) -> bool:
+	return event.alt_pressed or event.ctrl_pressed or event.shift_pressed or event.meta_pressed
+
+
+func _mark_input_handled() -> void:
+	if is_inside_tree():
+		var vp := get_viewport()
+		if vp != null:
+			vp.set_input_as_handled()
 
 
 func _setup_click_masks() -> void:
@@ -69,8 +87,39 @@ func _setup_click_masks() -> void:
 		UiTheme.apply_alpha_click_mask(btn)
 
 
+func _setup_focus_visuals() -> void:
+	for btn: TextureButton in [_btn_continue, _btn_new_game, _btn_credit, _btn_quit, _btn_settings]:
+		var art_rect := _compute_button_art_rect(btn)
+		UiTheme.attach_focus_ring(btn, 0.0, UiTheme.COL_GOLD, 3.0, art_rect)
+		btn.focus_entered.connect(_sync_menu_btn_focus_tint.bind(btn))
+		btn.focus_exited.connect(_sync_menu_btn_focus_tint.bind(btn))
+	for slider: HSlider in [_master_volume_slider, _music_volume_slider, _sfx_volume_slider]:
+		UiTheme.attach_focus_ring(slider, 3.0, UiTheme.COL_GOLD, 2.5)
+	UiTheme.apply_check_button_focus(_fullscreen_check)
+
+
+func _compute_button_art_rect(btn: TextureButton) -> Rect2:
+	if btn == null or btn.texture_normal == null:
+		return Rect2()
+	var img := btn.texture_normal.get_image()
+	if img == null or img.is_empty():
+		return Rect2()
+	var used := Rect2(img.get_used_rect())
+	var tex_sz := btn.texture_normal.get_size()
+	var offset := (btn.size - tex_sz) * 0.5
+	return Rect2(used.position + offset, used.size)
+
+
+func _sync_menu_btn_focus_tint(btn: TextureButton) -> void:
+	if btn == null:
+		return
+	var focused := btn.is_inside_tree() and btn.has_focus() and not btn.disabled
+	btn.self_modulate = Color(1.06, 0.97, 0.75, 1.0) if focused else Color.WHITE
+
+
 func _refresh_continue_state() -> void:
 	_btn_continue.disabled = not RunState.has_save()
+	_sync_menu_focus_modes()
 
 
 func _sync_settings_ui() -> void:
@@ -100,13 +149,13 @@ func _get_audio() -> Node:
 func _connect_signals() -> void:
 	_btn_continue.pressed.connect(_on_continue_pressed)
 	_btn_new_game.pressed.connect(_on_new_game_pressed)
-	_btn_credit.pressed.connect(func() -> void: _credit_popup.visible = true)
-	_close_credit_btn.pressed.connect(func() -> void: _credit_popup.visible = false)
+	_btn_credit.pressed.connect(_on_open_credit)
+	_close_credit_btn.pressed.connect(func() -> void: _close_modal(_credit_popup))
 	_btn_settings.pressed.connect(_on_open_settings)
 	_close_settings_btn.pressed.connect(_on_save_and_close_settings)
-	_btn_quit.pressed.connect(func() -> void: _quit_dialog.visible = true)
+	_btn_quit.pressed.connect(_on_open_quit_dialog)
 	_quit_yes_btn.pressed.connect(_on_quit_confirmed)
-	_quit_no_btn.pressed.connect(func() -> void: _quit_dialog.visible = false)
+	_quit_no_btn.pressed.connect(func() -> void: _close_modal(_quit_dialog))
 	_master_volume_slider.value_changed.connect(_on_volume_slider_changed.bind("master_volume", _master_vol_value))
 	_music_volume_slider.value_changed.connect(_on_volume_slider_changed.bind("music_volume", _music_vol_value))
 	_sfx_volume_slider.value_changed.connect(_on_volume_slider_changed.bind("sfx_volume", _sfx_vol_value))
@@ -159,14 +208,13 @@ func _on_sfx_button_entered(btn: BaseButton) -> void:
 
 
 func _on_continue_pressed() -> void:
-	if not RunState.has_save():
+	if not RunState.has_save() or _is_leaving_or_transitioning():
 		return
-	var gs := _get_settings()
-	if gs != null and gs.has_method("is_transitioning") and gs.is_transitioning():
-		return
+	_begin_scene_exit()
 	RunState.active_run = null
 	RunState.pending_load_from_save = true
 	var dest := SHOP_SCENE_PATH if RunState.peek_saved_in_shop() else MAIN_SCENE_PATH
+	var gs := _get_settings()
 	if gs != null and gs.has_method("transition_to_scene"):
 		gs.transition_to_scene(dest)
 	else:
@@ -174,28 +222,163 @@ func _on_continue_pressed() -> void:
 
 
 func _on_new_game_pressed() -> void:
-	var gs := _get_settings()
-	if gs != null and gs.has_method("is_transitioning") and gs.is_transitioning():
+	if _is_leaving_or_transitioning():
 		return
+	_begin_scene_exit()
 	RunState.active_run = null
 	RunState.pending_load_from_save = false
 	RunState.clear_save()
+	var gs := _get_settings()
 	if gs != null and gs.has_method("transition_to_scene"):
 		gs.transition_to_scene(MAIN_SCENE_PATH)
 	else:
 		get_tree().change_scene_to_file(MAIN_SCENE_PATH)
 
 
+func _on_open_credit() -> void:
+	if _is_modal_open() or _is_leaving_or_transitioning():
+		return
+	_open_modal(_credit_popup, _close_credit_btn, _btn_credit)
+
+
 func _on_open_settings() -> void:
+	if _is_modal_open() or _is_leaving_or_transitioning():
+		return
 	_sync_settings_ui()
-	_settings_popup.visible = true
+	_open_modal(_settings_popup, _master_volume_slider, _btn_settings)
 
 
 func _on_save_and_close_settings() -> void:
+	if not _settings_popup.visible or _closing_settings or _is_leaving_or_transitioning():
+		return
+	_closing_settings = true
 	var settings := _get_settings()
 	if settings != null:
 		settings.save_settings()
-	_settings_popup.visible = false
+	_close_modal(_settings_popup)
+	_closing_settings = false
+
+
+func _on_open_quit_dialog() -> void:
+	if _is_modal_open() or _is_leaving_or_transitioning():
+		return
+	_open_modal(_quit_dialog, _quit_no_btn, _btn_quit)
+
+
+func _is_modal_open() -> bool:
+	return _credit_popup.visible or _settings_popup.visible or _quit_dialog.visible
+
+
+func _sync_menu_focus_modes() -> void:
+	var allow := not _is_modal_open() and not _is_leaving_or_transitioning()
+	_btn_continue.focus_mode = Control.FOCUS_ALL if (allow and not _btn_continue.disabled) else Control.FOCUS_NONE
+	for btn: TextureButton in [_btn_new_game, _btn_credit, _btn_quit, _btn_settings]:
+		btn.focus_mode = Control.FOCUS_ALL if allow else Control.FOCUS_NONE
+	_setup_menu_focus_neighbors()
+
+
+func _setup_focus_navigation() -> void:
+	_setup_menu_focus_neighbors()
+	_close_credit_btn.focus_next = _close_credit_btn.get_path()
+	_close_credit_btn.focus_previous = _close_credit_btn.get_path()
+
+	var settings_ring: Array[Control] = [
+		_master_volume_slider,
+		_music_volume_slider,
+		_sfx_volume_slider,
+		_fullscreen_check,
+		_close_settings_btn,
+	]
+	_wire_vertical_focus_ring(settings_ring)
+
+	var quit_ring: Array[Control] = [_quit_yes_btn, _quit_no_btn]
+	_wire_vertical_focus_ring(quit_ring)
+
+
+func _setup_menu_focus_neighbors() -> void:
+	var top_btn: Control = _btn_new_game if _btn_continue.disabled else _btn_continue
+	var continue_path := _btn_continue.get_path()
+	var new_game_path := _btn_new_game.get_path()
+	var credit_path := _btn_credit.get_path()
+	var quit_path := _btn_quit.get_path()
+	var settings_path := _btn_settings.get_path()
+	var top_path := top_btn.get_path()
+
+	_btn_continue.focus_neighbor_top = settings_path
+	_btn_continue.focus_neighbor_bottom = new_game_path
+	_btn_continue.focus_previous = settings_path
+	_btn_continue.focus_next = new_game_path
+
+	_btn_new_game.focus_neighbor_top = settings_path if _btn_continue.disabled else continue_path
+	_btn_new_game.focus_neighbor_bottom = credit_path
+	_btn_new_game.focus_previous = settings_path if _btn_continue.disabled else continue_path
+	_btn_new_game.focus_next = credit_path
+
+	_btn_credit.focus_neighbor_top = new_game_path
+	_btn_credit.focus_neighbor_bottom = quit_path
+	_btn_credit.focus_neighbor_right = settings_path
+	_btn_credit.focus_previous = new_game_path
+	_btn_credit.focus_next = quit_path
+
+	_btn_quit.focus_neighbor_top = credit_path
+	_btn_quit.focus_neighbor_left = credit_path
+	_btn_quit.focus_neighbor_right = settings_path
+	_btn_quit.focus_neighbor_bottom = top_path
+	_btn_quit.focus_previous = credit_path
+	_btn_quit.focus_next = settings_path
+
+	_btn_settings.focus_neighbor_top = credit_path
+	_btn_settings.focus_neighbor_left = quit_path
+	_btn_settings.focus_neighbor_bottom = top_path
+	_btn_settings.focus_previous = quit_path
+	_btn_settings.focus_next = top_path
+
+
+func _wire_vertical_focus_ring(controls: Array[Control]) -> void:
+	var count := controls.size()
+	for i in range(count):
+		var cur := controls[i]
+		var prev := controls[(i - 1 + count) % count]
+		var nxt := controls[(i + 1) % count]
+		cur.focus_neighbor_top = prev.get_path()
+		cur.focus_neighbor_bottom = nxt.get_path()
+		cur.focus_previous = prev.get_path()
+		cur.focus_next = nxt.get_path()
+
+
+func _open_modal(modal: Control, initial_focus: Control, fallback_return: Control = null) -> void:
+	if is_inside_tree():
+		var vp := get_viewport()
+		var cur_focus := vp.gui_get_focus_owner() if vp != null else null
+		_modal_return_focus = cur_focus if (cur_focus != null and is_instance_valid(cur_focus)) else fallback_return
+	else:
+		_modal_return_focus = fallback_return
+	modal.visible = true
+	_sync_menu_focus_modes()
+	if is_inside_tree() and initial_focus != null and initial_focus.is_visible_in_tree():
+		initial_focus.grab_focus()
+
+
+func _close_modal(modal: Control) -> void:
+	modal.visible = false
+	_sync_menu_focus_modes()
+	if not is_inside_tree():
+		_modal_return_focus = null
+		return
+	var target := _modal_return_focus
+	_modal_return_focus = null
+	if (
+		target != null
+		and is_instance_valid(target)
+		and target.is_visible_in_tree()
+		and target.focus_mode != Control.FOCUS_NONE
+		and not (target is BaseButton and target.disabled)
+	):
+		target.grab_focus()
+	else:
+		var vp := get_viewport()
+		if vp != null:
+			vp.gui_release_focus()
 
 
 func _on_volume_slider_changed(val: float, key: String, value_lbl: Label) -> void:
@@ -213,4 +396,27 @@ func _on_fullscreen_toggled(enabled: bool) -> void:
 
 
 func _on_quit_confirmed() -> void:
+	if _is_leaving_or_transitioning():
+		return
+	_leaving = true
 	get_tree().quit()
+
+
+func _is_leaving_or_transitioning() -> bool:
+	if _leaving:
+		return true
+	var gs := _get_settings()
+	return gs != null and gs.has_method("is_transitioning") and gs.is_transitioning()
+
+
+func _begin_scene_exit() -> void:
+	_leaving = true
+	_modal_return_focus = null
+	_credit_popup.visible = false
+	_settings_popup.visible = false
+	_quit_dialog.visible = false
+	_sync_menu_focus_modes()
+	if is_inside_tree():
+		var vp := get_viewport()
+		if vp != null:
+			vp.gui_release_focus()

@@ -80,6 +80,9 @@ const ENEMY_HAND_HIDDEN_Y := -290.0
 const ENEMY_HAND_CLASH_Y := -18.0
 const AVATAR_RED_FLASH := Color(1.0, 0.25, 0.25, 1.0)
 const AVATAR_GREEN_FLASH := Color(0.30, 1.0, 0.45, 1.0)
+const DIAL_ICON_SELECTED_SCALE := Vector2(1.12, 1.12)
+const DIAL_ICON_LOCKED_TINT := Color(0.36, 0.33, 0.40, 0.85)
+const DIAL_ICON_PULSE_SCALE := Vector2(1.30, 1.30)
 
 var run_state: RunState = RunState.new()
 var combat: CombatEngine = null
@@ -88,13 +91,23 @@ var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var selected_gesture: GameTypes.Gesture = GameTypes.Gesture.ROCK
 var _last_enemy_id: String = ""
 var _resolving_turn: bool = false
+var _leaving: bool = false
+var _clash_tween: Tween = null
+var _hand_intro_tween: Tween = null
 var _impact_tween: Tween = null
+var _dial_fade_tween: Tween = null
+var _dial_shake_tween: Tween = null
 var _impact_seq: int = 0
 var _turn_seq: int = 0
 var _bell_ring_seq: int = 0
 var _portrait_base_pos: Dictionary = {}
 var _portrait_tweens: Dictionary = {}
 var _last_avatar_fx: Dictionary = {}
+var _dial_icon_tweens: Dictionary = {}
+var _dial_icon_fx_tweens: Dictionary = {}
+var _dial_icon_base_pos: Dictionary = {}
+var _dial_icon_targets: Dictionary = {}
+var _last_dial_icon_fx: Dictionary = {}
 
 @onready var _tabletop_area: Control = %TabletopArea
 @onready var _law_dial: Control = %LawDial
@@ -103,6 +116,12 @@ var _last_avatar_fx: Dictionary = {}
 @onready var _arrow_sp: TextureRect = %ArrowSP
 @onready var _arrow_pr: TextureRect = %ArrowPR
 @onready var _arrow_rs: TextureRect = %ArrowRS
+@onready var _icon_top_paper: TextureRect = %IconTopPaper
+@onready var _icon_right_rock: TextureRect = %IconRightRock
+@onready var _icon_left_scissors: TextureRect = %IconLeftScissors
+@onready var _paper_lock_mark: Control = %PaperLockMark
+@onready var _rock_lock_mark: Control = %RockLockMark
+@onready var _scissors_lock_mark: Control = %ScissorsLockMark
 @onready var _broken_edge_icon: TextureRect = %BrokenEdgeIcon
 @onready var _dial_flash: Polygon2D = %DialFlash
 @onready var _dial_result_lbl: Label = %DialResultLabel
@@ -153,9 +172,16 @@ func _ready() -> void:
 	rng.randomize()
 	_portrait_base_pos[_player_portrait_frame] = _player_portrait_frame.position
 	_portrait_base_pos[_enemy_portrait_frame] = _enemy_portrait_frame.position
+	for entry in _dial_gesture_slots():
+		var icon: TextureRect = entry["icon"]
+		_dial_icon_base_pos[icon] = icon.position
 	UiTheme.apply_alpha_click_mask(_btn_pause)
 	UiTheme.apply_alpha_click_mask(_bell_btn)
 	_bell_btn.focus_mode = Control.FOCUS_NONE
+	_btn_pause.focus_mode = Control.FOCUS_NONE
+	_enemy_portrait_btn.focus_mode = Control.FOCUS_NONE
+	_magician_btn.focus_mode = Control.FOCUS_NONE
+	_setup_modal_focus_navigation()
 	var audio := _get_audio()
 	if audio != null:
 		audio.mark_skip_auto_click(_bell_btn)
@@ -181,10 +207,20 @@ func _ready() -> void:
 
 
 func _connect_signals() -> void:
-	_btn_pause.pressed.connect(func() -> void: _pause_popup.visible = true)
-	_resume_btn.pressed.connect(func() -> void: _pause_popup.visible = false)
+	_btn_pause.pressed.connect(func() -> void:
+		if _resolving_turn or _end_overlay.visible or _is_leaving_or_transitioning():
+			return
+		_open_pause_popup()
+	)
+	_resume_btn.pressed.connect(func() -> void:
+		if _is_leaving_or_transitioning():
+			return
+		_close_pause_popup()
+	)
 	_restart_btn.pressed.connect(func() -> void:
-		_pause_popup.visible = false
+		if _is_leaving_or_transitioning():
+			return
+		_close_pause_popup()
 		_start_new_run()
 	)
 	_menu_btn.pressed.connect(_on_menu_pressed)
@@ -194,38 +230,70 @@ func _connect_signals() -> void:
 	_bell_btn.mouse_exited.connect(func() -> void: _bell_btn.scale = Vector2.ONE)
 	_magician_btn.pressed.connect(_on_magician_flip_pressed)
 	_endless_btn.pressed.connect(_on_enter_endless)
-	_retry_btn.pressed.connect(_start_new_run)
+	_retry_btn.pressed.connect(func() -> void:
+		if _is_leaving_or_transitioning():
+			return
+		_start_new_run()
+	)
 	_hp_bar.value_changed.connect(func(_v: float) -> void: _sync_hp_bar_shader(_hp_bar, _player_hp_graphic))
 	_enemy_hp_bar.value_changed.connect(func(_v: float) -> void: _sync_hp_bar_shader(_enemy_hp_bar, _enemy_hp_graphic))
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	var gs := get_node_or_null("/root/GameSettings")
-	if gs != null and gs.is_transitioning():
+	if _is_leaving_or_transitioning():
 		return
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
-		if not _end_overlay.visible:
-			_pause_popup.visible = not _pause_popup.visible
+	if event is InputEventKey and event.pressed and not event.echo and not _has_shortcut_modifier(event) and event.keycode == KEY_ESCAPE:
+		if not _end_overlay.visible and not _resolving_turn:
+			if _pause_popup.visible:
+				_close_pause_popup()
+			else:
+				_open_pause_popup()
+			_mark_input_handled()
 		return
 
 	if _end_overlay.visible or _pause_popup.visible or _resolving_turn:
 		return
 
 	if event is InputEventKey and event.pressed and not event.echo:
+		if _has_shortcut_modifier(event):
+			return
 		match event.keycode:
-			KEY_1:
+			KEY_1, KEY_KP_1:
 				_select_gesture(GameTypes.Gesture.ROCK)
-			KEY_2:
+				_mark_input_handled()
+			KEY_2, KEY_KP_2:
 				_select_gesture(GameTypes.Gesture.SCISSORS)
-			KEY_3:
+				_mark_input_handled()
+			KEY_3, KEY_KP_3:
 				_select_gesture(GameTypes.Gesture.PAPER)
-			KEY_SPACE, KEY_ENTER:
+				_mark_input_handled()
+			KEY_RIGHT:
+				_cycle_gesture(1)
+				_mark_input_handled()
+			KEY_LEFT:
+				_cycle_gesture(-1)
+				_mark_input_handled()
+			KEY_SPACE, KEY_ENTER, KEY_KP_ENTER:
 				_on_bell_pressed()
+				_mark_input_handled()
 	elif event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_RIGHT:
 			_cycle_gesture(1)
+			_mark_input_handled()
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			_cycle_gesture(-1)
+			_mark_input_handled()
+
+
+static func _has_shortcut_modifier(event: InputEventKey) -> bool:
+	return event.alt_pressed or event.ctrl_pressed or event.shift_pressed or event.meta_pressed
+
+
+func _mark_input_handled() -> void:
+	if is_inside_tree():
+		var vp := get_viewport()
+		if vp != null:
+			vp.set_input_as_handled()
 
 
 func _get_audio() -> Node:
@@ -235,13 +303,16 @@ func _get_audio() -> Node:
 func _start_new_run() -> void:
 	run_state.reset_run()
 	_last_enemy_id = ""
+	_leaving = false
 	_end_overlay.visible = false
-	_pause_popup.visible = false
+	_close_pause_popup()
 	_start_next_battle()
 
 
 func _start_next_battle() -> void:
+	_kill_battle_tweens()
 	_resolving_turn = false
+	_leaving = false
 	_bell_hint_lbl.text = "[SPASI]"
 	_bell_btn.modulate = Color.WHITE
 	_bell_btn.tooltip_text = UiTheme.wrap_tooltip("Gebrak Bel!\nMengadu gestur pilihanmu melawan tangan musuh. Pintasan: [SPASI]")
@@ -261,6 +332,7 @@ func _start_next_battle() -> void:
 	_dial_result_lbl.visible = false
 	_dial_sub_lbl.visible = false
 	_triangle_visuals.modulate.a = 1.0
+	_reset_dial_gesture_icons()
 	_card_turn.texture = TEX_TURN_PLAYER
 	_enemy_quip_lbl.text = _pick_quip("intro", "...")
 	_reset_avatar_feedback(_player_portrait_frame, _player_portrait)
@@ -273,8 +345,8 @@ func _start_next_battle() -> void:
 	_sync_player_hand_pose()
 	if DisplayServer.get_name() != "headless":
 		_player_hand.position.y = PLAYER_HAND_HIDDEN_Y
-		var intro_tw := create_tween()
-		intro_tw.tween_property(_player_hand, "position:y", PLAYER_HAND_READY_Y, 0.30).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_hand_intro_tween = create_tween()
+		_hand_intro_tween.tween_property(_player_hand, "position:y", PLAYER_HAND_READY_Y, 0.30).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	else:
 		_player_hand.position.y = PLAYER_HAND_READY_Y
 
@@ -324,7 +396,10 @@ func _roll_curses(layer: int, enc: GameTypes.EncounterType) -> Array[String]:
 
 
 func _select_gesture(g: GameTypes.Gesture) -> void:
-	if combat == null or not combat.can_player_pick_gesture(g):
+	if combat == null or combat.battle_over:
+		return
+	if not combat.can_player_pick_gesture(g):
+		_on_rejected_gesture_select(g)
 		return
 	if selected_gesture == g:
 		return
@@ -333,6 +408,13 @@ func _select_gesture(g: GameTypes.Gesture) -> void:
 	if audio != null:
 		audio.play_gesture_select(g)
 	_refresh_all()
+
+
+func _on_rejected_gesture_select(g: GameTypes.Gesture) -> void:
+	var audio := _get_audio()
+	if audio != null:
+		audio.play_ui_click(0.75)
+	_play_dial_icon_feedback(g, false, true)
 
 
 func _cycle_gesture(dir: int, silent: bool = false) -> void:
@@ -348,7 +430,7 @@ func _cycle_gesture(dir: int, silent: bool = false) -> void:
 
 
 func _on_poke_enemy() -> void:
-	if combat == null:
+	if combat == null or _resolving_turn or _pause_popup.visible or _end_overlay.visible or _is_leaving_or_transitioning():
 		return
 	var audio := _get_audio()
 	if audio != null:
@@ -377,6 +459,8 @@ func _ring_bell_visual() -> void:
 
 
 func _on_magician_flip_pressed() -> void:
+	if _resolving_turn or _pause_popup.visible or _end_overlay.visible or _is_leaving_or_transitioning():
+		return
 	if combat != null and combat.try_magician_flip():
 		var audio := _get_audio()
 		if audio != null:
@@ -386,7 +470,7 @@ func _on_magician_flip_pressed() -> void:
 
 
 func _on_bell_pressed() -> void:
-	if combat == null or combat.battle_over or _resolving_turn:
+	if combat == null or combat.battle_over or _resolving_turn or _pause_popup.visible or _end_overlay.visible or _is_leaving_or_transitioning():
 		return
 	if not combat.can_player_pick_gesture(selected_gesture):
 		_cycle_gesture(1)
@@ -400,6 +484,12 @@ func _on_bell_pressed() -> void:
 
 	var rep := combat.resolve_turn(selected_gesture)
 	_update_enemy_hand_texture(rep["enemy_gesture"] as GameTypes.Gesture)
+	var rock_newly_locked: bool = (
+		combat.forbidden_rock_turns > 0
+		and int(rep.get("outcome", -1)) == int(GameTypes.Outcome.LOSE)
+		and combat.enemy_def.id == "bruiser"
+		and int(rep.get("enemy_gesture", -1)) == int(GameTypes.Gesture.ROCK)
+	)
 
 	var main_txt := ""
 	var sub_parts: Array[String] = []
@@ -448,24 +538,23 @@ func _on_bell_pressed() -> void:
 	var ring_cnt := int(rep["ring_triggers"].size())
 
 	if DisplayServer.get_name() == "headless":
-		_apply_turn_visuals(rep, outcome, main_txt, sub_txt, impact_col, ring_cnt, hurt_flash)
-		if combat.battle_over:
-			if combat.player_won_battle:
-				_handle_battle_victory()
-			else:
-				_show_game_over()
-		else:
-			_card_turn.texture = TEX_TURN_PLAYER
-			_refresh_all()
+		_apply_turn_impact(rep, outcome, main_txt, sub_txt, impact_col, ring_cnt, hurt_flash, false)
+		_complete_turn_resolution(rock_newly_locked)
 		return
 
 	_resolving_turn = true
+	_sync_magician_btn()
 	_turn_seq += 1
 	var my_turn_seq := _turn_seq
 	_enemy_hand.visible = false
 	_enemy_hand.position.y = ENEMY_HAND_HIDDEN_Y
 
+	if _hand_intro_tween != null and _hand_intro_tween.is_valid():
+		_hand_intro_tween.kill()
+	if _clash_tween != null and _clash_tween.is_valid():
+		_clash_tween.kill()
 	var seq_tw := create_tween()
+	_clash_tween = seq_tw
 	# 1. Wind-up: player hand pulls back before clash.
 	seq_tw.tween_property(_player_hand, "position:y", PLAYER_HAND_PULL_Y, 0.13).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	# 2. Clash forward: enemy hand reveals and lunges in while player hand strikes forward.
@@ -480,12 +569,7 @@ func _on_bell_pressed() -> void:
 	seq_tw.tween_callback(func() -> void:
 		if my_turn_seq != _turn_seq:
 			return
-		_apply_turn_visuals(rep, outcome, main_txt, sub_txt, impact_col, ring_cnt, hurt_flash)
-		if not combat.can_player_pick_gesture(selected_gesture):
-			_cycle_gesture(1, true)
-		_refresh_all()
-		if hurt_flash:
-			_player_hand.texture = TEX_PH_HURT
+		_apply_turn_impact(rep, outcome, main_txt, sub_txt, impact_col, ring_cnt, hurt_flash, true)
 	)
 	seq_tw.tween_property(_player_hand, "position:y", PLAYER_HAND_READY_Y, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	# 4. Hold enemy pose briefly, then enemy hand retreats off-screen.
@@ -496,14 +580,45 @@ func _on_bell_pressed() -> void:
 			return
 		_enemy_hand.visible = false
 		_resolving_turn = false
-		if combat.battle_over:
-			if combat.player_won_battle:
-				_handle_battle_victory()
-			else:
-				_show_game_over()
-		else:
-			_card_turn.texture = TEX_TURN_PLAYER
+		_sync_magician_btn()
+		_complete_turn_resolution(rock_newly_locked)
 	)
+
+
+func _normalize_selected_gesture_post_clash() -> void:
+	if combat == null or combat.battle_over:
+		return
+	if not combat.can_player_pick_gesture(selected_gesture):
+		_cycle_gesture(1, true)
+
+
+func _apply_turn_impact(
+	rep: Dictionary,
+	outcome: GameTypes.Outcome,
+	main_txt: String,
+	sub_txt: String,
+	impact_col: Color,
+	ring_cnt: int,
+	hurt_flash: bool,
+	keep_hurt_pose: bool
+) -> void:
+	_apply_turn_visuals(rep, outcome, main_txt, sub_txt, impact_col, ring_cnt, hurt_flash)
+	_normalize_selected_gesture_post_clash()
+	_refresh_all()
+	if keep_hurt_pose and hurt_flash:
+		_player_hand.texture = TEX_PH_HURT
+
+
+func _complete_turn_resolution(rock_newly_locked: bool) -> void:
+	if combat.battle_over:
+		if combat.player_won_battle:
+			_handle_battle_victory()
+		else:
+			_show_game_over()
+	else:
+		_card_turn.texture = TEX_TURN_PLAYER
+		if rock_newly_locked:
+			_play_dial_icon_feedback(GameTypes.Gesture.ROCK, true, false)
 
 
 func _apply_turn_visuals(
@@ -576,6 +691,11 @@ func _play_dial_impact(main_text: String, sub_text: String, col: Color, ring_cou
 	var my_seq := _impact_seq
 	if _impact_tween != null and _impact_tween.is_valid():
 		_impact_tween.kill()
+	if _dial_fade_tween != null and _dial_fade_tween.is_valid():
+		_dial_fade_tween.kill()
+	if _dial_shake_tween != null and _dial_shake_tween.is_valid():
+		_dial_shake_tween.kill()
+	_tabletop_area.position = Vector2.ZERO
 
 	_dial_result_lbl.text = main_text
 	_dial_result_lbl.add_theme_color_override("font_color", col)
@@ -599,6 +719,7 @@ func _play_dial_impact(main_text: String, sub_text: String, col: Color, ring_cou
 
 	# Micro screen-shake on TabletopArea.
 	var shake_tw := create_tween()
+	_dial_shake_tween = shake_tw
 	var amp := 7.0 if hurt_flash or ring_count > 0 else 4.0
 	shake_tw.tween_property(_tabletop_area, "position", Vector2(amp, -amp * 0.6), 0.03)
 	shake_tw.tween_property(_tabletop_area, "position", Vector2(-amp * 0.8, amp * 0.5), 0.04)
@@ -619,6 +740,7 @@ func _play_dial_impact(main_text: String, sub_text: String, col: Color, ring_cou
 
 	# Hold then fade out number and restore triangle visuals.
 	var fade_tw := create_tween()
+	_dial_fade_tween = fade_tw
 	fade_tw.tween_interval(0.55)
 	fade_tw.tween_callback(func() -> void:
 		if my_seq == _impact_seq and hurt_flash and not battle_over_safe():
@@ -668,6 +790,11 @@ func _handle_battle_victory() -> void:
 
 
 func _go_to_shop() -> void:
+	if _is_leaving_or_transitioning():
+		return
+	_leaving = true
+	_close_pause_popup()
+	_end_overlay.visible = false
 	RunState.active_run = run_state
 	run_state.save_to_disk(true)
 	_goto_scene(SHOP_SCENE_PATH)
@@ -682,15 +809,20 @@ func _goto_scene(path: String) -> void:
 
 
 func _show_victory_screen() -> void:
+	_close_pause_popup()
 	_end_title_lbl.text = "DIMENSI DITAKLUKKAN!"
 	_end_desc_lbl.text = "Kamu mengalahkan Hakim Dimensi di Lapisan 5 dengan sisa %d Nyawa dan $%d." % [run_state.lives, run_state.coins]
 	_endless_btn.visible = true
 	_retry_btn.label_text = "Main Lagi"
 	_end_overlay.visible = true
+	_sync_end_overlay_focus_neighbors()
 	_refresh_all()
+	if is_inside_tree():
+		_endless_btn.grab_focus()
 
 
 func _show_game_over() -> void:
+	_close_pause_popup()
 	RunState.clear_save()
 	var enemy_name := combat.enemy_def.display_name if combat != null else "Musuh"
 	_end_title_lbl.text = "GAME OVER"
@@ -698,16 +830,29 @@ func _show_game_over() -> void:
 	_endless_btn.visible = false
 	_retry_btn.label_text = "COBA LAGI"
 	_end_overlay.visible = true
+	_sync_end_overlay_focus_neighbors()
 	_refresh_all()
+	if is_inside_tree():
+		_retry_btn.grab_focus()
 
 
 func _on_enter_endless() -> void:
+	if _is_leaving_or_transitioning():
+		return
 	_end_overlay.visible = false
+	if is_inside_tree():
+		var vp := get_viewport()
+		if vp != null:
+			vp.gui_release_focus()
 	run_state.endless_mode = true
 	_go_to_shop()
 
 
 func _on_menu_pressed() -> void:
+	if _is_leaving_or_transitioning():
+		return
+	_leaving = true
+	_close_pause_popup()
 	RunState.active_run = null
 	if not _end_overlay.visible:
 		run_state.save_to_disk(false)
@@ -783,15 +928,88 @@ func _refresh_battle() -> void:
 	if hidden_count > 0:
 		_add_mystery_bag_counter(hidden_count)
 
-	# Law Triangle arrows (Normal vs Inverted + Broken edge)
+	# Law Triangle arrows (Normal vs Inverted + Broken edge) & gesture icon states
 	var inverted := combat.triangle_mode == GameTypes.TriangleMode.INVERTED
 	_update_law_triangle(inverted, combat.broken_pair)
+	_sync_law_dial_gestures()
 
-	_magician_btn.visible = run_state.glove_id == "magician" and combat.glove_effects_enabled()
-	_magician_btn.disabled = combat.magician_flip_used
+	_sync_magician_btn()
 
 	# Player hand pose
 	_sync_player_hand_pose()
+
+
+func _sync_magician_btn() -> void:
+	_magician_btn.visible = combat != null and run_state.glove_id == "magician" and combat.glove_effects_enabled()
+	_magician_btn.disabled = combat == null or combat.magician_flip_used or _resolving_turn or combat.battle_over
+
+
+func _setup_modal_focus_navigation() -> void:
+	var pause_ring: Array[Control] = [_resume_btn, _restart_btn, _menu_btn]
+	for i in range(pause_ring.size()):
+		var cur := pause_ring[i]
+		var prev := pause_ring[(i - 1 + pause_ring.size()) % pause_ring.size()]
+		var nxt := pause_ring[(i + 1) % pause_ring.size()]
+		cur.focus_neighbor_top = prev.get_path()
+		cur.focus_neighbor_bottom = nxt.get_path()
+		cur.focus_previous = prev.get_path()
+		cur.focus_next = nxt.get_path()
+	_sync_end_overlay_focus_neighbors()
+
+
+func _sync_end_overlay_focus_neighbors() -> void:
+	if _endless_btn.visible:
+		_endless_btn.focus_neighbor_top = _retry_btn.get_path()
+		_endless_btn.focus_neighbor_bottom = _retry_btn.get_path()
+		_endless_btn.focus_previous = _retry_btn.get_path()
+		_endless_btn.focus_next = _retry_btn.get_path()
+		_retry_btn.focus_neighbor_top = _endless_btn.get_path()
+		_retry_btn.focus_neighbor_bottom = _endless_btn.get_path()
+		_retry_btn.focus_previous = _endless_btn.get_path()
+		_retry_btn.focus_next = _endless_btn.get_path()
+	else:
+		_retry_btn.focus_neighbor_top = _retry_btn.get_path()
+		_retry_btn.focus_neighbor_bottom = _retry_btn.get_path()
+		_retry_btn.focus_previous = _retry_btn.get_path()
+		_retry_btn.focus_next = _retry_btn.get_path()
+
+
+func _open_pause_popup() -> void:
+	_pause_popup.visible = true
+	if is_inside_tree():
+		_resume_btn.grab_focus()
+
+
+func _close_pause_popup() -> void:
+	_pause_popup.visible = false
+	if is_inside_tree():
+		var vp := get_viewport()
+		if vp != null:
+			vp.gui_release_focus()
+
+
+func _is_leaving_or_transitioning() -> bool:
+	if _leaving:
+		return true
+	var gs := get_node_or_null("/root/GameSettings")
+	return gs != null and gs.is_transitioning()
+
+
+func _kill_battle_tweens() -> void:
+	for tw: Tween in [_clash_tween, _hand_intro_tween, _impact_tween, _dial_fade_tween, _dial_shake_tween]:
+		if tw != null and tw.is_valid():
+			tw.kill()
+	_clash_tween = null
+	_hand_intro_tween = null
+	_impact_tween = null
+	_dial_fade_tween = null
+	_dial_shake_tween = null
+	if _tabletop_area != null:
+		_tabletop_area.position = Vector2.ZERO
+	if _law_dial != null:
+		_law_dial.scale = Vector2.ONE
+	if _dial_flash != null:
+		_dial_flash.color.a = 0.0
 
 
 func _add_bag_counter(tex: Texture2D, count: int, tip: String = "") -> void:
@@ -885,6 +1103,136 @@ func _set_arrow_mask(arrow: TextureRect, hide_arrow: bool, hide_flat: bool) -> v
 	if mat:
 		mat.set_shader_parameter("hide_arrow_leg", hide_arrow)
 		mat.set_shader_parameter("hide_flat_leg", hide_flat)
+
+
+func _dial_gesture_slots() -> Array[Dictionary]:
+	return [
+		{"gesture": GameTypes.Gesture.ROCK, "icon": _icon_right_rock, "lock": _rock_lock_mark},
+		{"gesture": GameTypes.Gesture.SCISSORS, "icon": _icon_left_scissors, "lock": _scissors_lock_mark},
+		{"gesture": GameTypes.Gesture.PAPER, "icon": _icon_top_paper, "lock": _paper_lock_mark},
+	]
+
+
+func _reset_dial_gesture_icons() -> void:
+	_last_dial_icon_fx.clear()
+	for entry in _dial_gesture_slots():
+		var icon: TextureRect = entry["icon"]
+		var lock_mark: Control = entry["lock"]
+		_kill_dial_icon_tween(icon)
+		_dial_icon_targets.erase(icon)
+		icon.position = _dial_icon_base_pos.get(icon, icon.position)
+		icon.scale = Vector2.ONE
+		icon.self_modulate = Color.WHITE
+		lock_mark.visible = false
+		lock_mark.modulate = Color.WHITE
+		for line in lock_mark.get_children():
+			if line is Line2D and (line.name == "FgA" or line.name == "FgB"):
+				line.default_color = UiTheme.COL_CRIMSON
+
+
+func _sync_law_dial_gestures() -> void:
+	for entry in _dial_gesture_slots():
+		var g: GameTypes.Gesture = entry["gesture"]
+		var icon: TextureRect = entry["icon"]
+		var lock_mark: Control = entry["lock"]
+		var is_locked := combat != null and not combat.can_player_pick_gesture(g)
+		var is_selected := (not is_locked) and (selected_gesture == g)
+
+		var target_col := Color.WHITE
+		var target_scale := Vector2.ONE
+		if is_locked:
+			target_col = DIAL_ICON_LOCKED_TINT
+			target_scale = Vector2.ONE
+		elif is_selected:
+			target_col = UiTheme.COL_GOLD
+			target_scale = DIAL_ICON_SELECTED_SCALE
+
+		lock_mark.visible = is_locked
+		_apply_dial_icon_visual(icon, target_col, target_scale)
+
+
+func _apply_dial_icon_visual(icon: TextureRect, target_col: Color, target_scale: Vector2) -> void:
+	var prev: Dictionary = _dial_icon_targets.get(icon, {})
+	if not prev.is_empty() and prev.get("col") == target_col and prev.get("scale") == target_scale:
+		return
+	_dial_icon_targets[icon] = {"col": target_col, "scale": target_scale}
+
+	_kill_dial_icon_tween(icon)
+	if DisplayServer.get_name() == "headless" or not icon.is_inside_tree():
+		icon.self_modulate = target_col
+		icon.scale = target_scale
+		return
+
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(icon, "self_modulate", target_col, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(icon, "scale", target_scale, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_dial_icon_tweens[icon] = tw
+
+
+func _kill_dial_icon_tween(icon: TextureRect) -> void:
+	var tw: Tween = _dial_icon_tweens.get(icon, null)
+	if tw != null and tw.is_valid():
+		tw.kill()
+	_dial_icon_tweens.erase(icon)
+	if _dial_icon_fx_tweens.has(icon):
+		for fx_tw in _dial_icon_fx_tweens[icon]:
+			if fx_tw != null and fx_tw.is_valid():
+				fx_tw.kill()
+		_dial_icon_fx_tweens.erase(icon)
+
+
+func _play_dial_icon_feedback(g: GameTypes.Gesture, pulse_scale: bool, shake: bool) -> void:
+	var slot := {}
+	for entry in _dial_gesture_slots():
+		if entry["gesture"] == g:
+			slot = entry
+			break
+	if slot.is_empty():
+		return
+
+	var icon: TextureRect = slot["icon"]
+	var lock_mark: Control = slot["lock"]
+	var is_locked := combat != null and not combat.can_player_pick_gesture(g)
+	var is_selected := (not is_locked) and (selected_gesture == g)
+	var rest_col := DIAL_ICON_LOCKED_TINT if is_locked else (UiTheme.COL_GOLD if is_selected else Color.WHITE)
+	var rest_scale := DIAL_ICON_SELECTED_SCALE if is_selected else Vector2.ONE
+
+	_kill_dial_icon_tween(icon)
+	_dial_icon_targets[icon] = {"col": rest_col, "scale": rest_scale}
+	var base_pos: Vector2 = _dial_icon_base_pos.get(icon, icon.position)
+	icon.position = base_pos
+	_last_dial_icon_fx[g] = {"col": AVATAR_RED_FLASH, "pulse": pulse_scale, "shake": shake}
+
+	if DisplayServer.get_name() == "headless" or not icon.is_inside_tree():
+		icon.self_modulate = rest_col
+		icon.scale = rest_scale
+		lock_mark.modulate = Color.WHITE
+		return
+
+	var fx_tweens: Array[Tween] = []
+	icon.self_modulate = AVATAR_RED_FLASH
+	var col_tw := create_tween().set_parallel(true)
+	col_tw.tween_property(icon, "self_modulate", rest_col, 0.30).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	if lock_mark.visible:
+		lock_mark.modulate = Color(1.45, 0.75, 0.80, 1.0)
+		col_tw.tween_property(lock_mark, "modulate", Color.WHITE, 0.30).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	fx_tweens.append(col_tw)
+
+	if pulse_scale:
+		icon.scale = DIAL_ICON_PULSE_SCALE
+		var scale_tw := create_tween()
+		scale_tw.tween_property(icon, "scale", rest_scale, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		fx_tweens.append(scale_tw)
+	else:
+		icon.scale = rest_scale
+
+	if shake:
+		var shake_tw := create_tween()
+		for off in [Vector2(4, -2), Vector2(-4, 2), Vector2(3, 1), Vector2(-3, -1), Vector2(1.5, 0.5), Vector2.ZERO]:
+			shake_tw.tween_property(icon, "position", base_pos + off, 0.035)
+		fx_tweens.append(shake_tw)
+
+	_dial_icon_fx_tweens[icon] = fx_tweens
 
 
 func _update_enemy_hand_texture(g: GameTypes.Gesture) -> void:

@@ -14,6 +14,7 @@ var _slot_kind: String = ""
 var _press_pos: Vector2 = Vector2.ZERO
 var _pressing: bool = false
 var _can_interact: bool = false
+var interaction_locked: bool = false
 
 var _icon_root: Control
 var _glove_left: TextureRect
@@ -31,7 +32,10 @@ func configure(p_index: int, p_kind: String, p_size: Vector2) -> void:
 	size = p_size
 	pivot_offset = p_size * 0.5
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	focus_mode = Control.FOCUS_ALL
 	_build_visuals()
+	UiTheme.attach_focus_ring(self, 2.0, UiTheme.COL_GOLD, 2.5)
+	_sync_focus_mode()
 
 
 func _build_visuals() -> void:
@@ -123,15 +127,18 @@ func refresh(p_offer: Dictionary, coins: int, equipped_glove_id: String, icon_te
 	offer = p_offer
 	if offer.is_empty():
 		visible = false
+		_sync_focus_mode()
 		return
 
 	var is_sold: bool = bool(offer.get("sold", false))
 	var is_equipped_glove: bool = (_slot_kind == "glove" and str(offer.get("id", "")) == equipped_glove_id)
 	if is_sold and _slot_kind != "glove":
 		visible = false
+		_sync_focus_mode()
 		return
 
 	visible = true
+	_sync_focus_mode()
 	tooltip_text = tip
 	var cost: int = int(offer.get("cost", 0))
 	var can_buy: bool = bool(offer.get("can_buy", true))
@@ -185,8 +192,29 @@ func _apply_glove_tag_style(bg: Color, border: Color) -> void:
 	_tag_panel.add_theme_stylebox_override("panel", sb)
 
 
+func set_interaction_locked(locked: bool) -> void:
+	interaction_locked = locked
+	if locked:
+		_pressing = false
+		scale = Vector2.ONE
+	_sync_focus_mode()
+
+
+func _sync_focus_mode() -> void:
+	var is_sold_non_glove := (not offer.is_empty()) and bool(offer.get("sold", false)) and _slot_kind != "glove"
+	var can_focus := visible and not offer.is_empty() and not is_sold_non_glove and not interaction_locked
+	focus_mode = Control.FOCUS_ALL if can_focus else Control.FOCUS_NONE
+
+
+func _is_interaction_blocked() -> bool:
+	if interaction_locked:
+		return true
+	var gs := get_node_or_null("/root/GameSettings")
+	return gs != null and gs.is_transitioning()
+
+
 func _on_mouse_entered() -> void:
-	if DisplayServer.get_name() == "headless":
+	if _is_interaction_blocked() or DisplayServer.get_name() == "headless":
 		return
 	var tw := create_tween()
 	tw.tween_property(self, "scale", Vector2(1.07, 1.07), 0.09).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
@@ -197,6 +225,9 @@ func _on_mouse_exited() -> void:
 
 
 func _gui_input(event: InputEvent) -> void:
+	if _is_interaction_blocked():
+		_pressing = false
+		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
 			_pressing = true
@@ -205,10 +236,16 @@ func _gui_input(event: InputEvent) -> void:
 			_pressing = false
 			if event.position.distance_to(_press_pos) < 8.0 and _can_interact:
 				slot_clicked.emit(shop_index)
+	elif event.is_action_pressed("ui_accept") and not event.is_echo():
+		if event is InputEventKey and (event.alt_pressed or event.ctrl_pressed or event.shift_pressed or event.meta_pressed):
+			return
+		slot_clicked.emit(shop_index)
+		accept_event()
 
 
 func _get_drag_data(_at_position: Vector2) -> Variant:
-	if offer.is_empty() or offer.get("sold", false) or _slot_kind != "ring":
+	if _is_interaction_blocked() or offer.is_empty() or offer.get("sold", false) or _slot_kind != "ring":
+		_pressing = false
 		return null
 	_pressing = false
 	var preview := TextureRect.new()
