@@ -50,6 +50,8 @@ var shop_offers: Array[Dictionary] = []
 var _shop_slots: Array[ShopShelfSlot] = []
 var _bell_ring_seq: int = 0
 var _leaving: bool = false
+var _kb_selected_ring_idx: int = -1
+var _pause_return_focus: Control = null
 
 @onready var _btn_pause: TextureButton = %BtnPause
 @onready var _rings_row: HBoxContainer = %RingsRow
@@ -77,7 +79,11 @@ func _ready() -> void:
 	_load_run_state()
 	UiTheme.apply_alpha_click_mask(_btn_pause)
 	UiTheme.apply_alpha_click_mask(_bell_btn)
-	_bell_btn.focus_mode = Control.FOCUS_NONE
+	_bell_btn.focus_mode = Control.FOCUS_ALL
+	_btn_pause.focus_mode = Control.FOCUS_NONE
+	_shopkeeper_btn.focus_mode = Control.FOCUS_NONE
+	UiTheme.attach_focus_ring(_bell_btn, 2.0, UiTheme.COL_GOLD, 2.5)
+	_wire_pause_focus_navigation()
 	var audio := _get_audio()
 	if audio != null:
 		audio.mark_skip_auto_click(_bell_btn)
@@ -87,7 +93,7 @@ func _ready() -> void:
 	_connect_signals()
 	_shopkeeper_btn.tooltip_text = UiTheme.wrap_tooltip("Shopkeeper\nKlik barang di rak untuk beli. Seret cincin ke jari atau ke Sell.")
 	_bell_hint_lbl.text = "REROLL $3"
-	_bell_btn.tooltip_text = UiTheme.wrap_tooltip("Reroll Stok Toko ($ 3)\nMengocok ulang Cincin dan Pil di rak.")
+	_bell_btn.tooltip_text = UiTheme.wrap_tooltip("Reroll Stok Toko ($ 3) [R]\nMengocok ulang Cincin dan Pil di rak.")
 	_quip_lbl.text = "Selamat datang.."
 	_roll_shop_offers()
 	run_state.save_to_disk(true)
@@ -109,28 +115,67 @@ func _load_run_state() -> void:
 
 
 func _connect_signals() -> void:
-	_btn_pause.pressed.connect(func() -> void: _pause_popup.visible = true)
-	_resume_btn.pressed.connect(func() -> void: _pause_popup.visible = false)
+	_btn_pause.pressed.connect(func() -> void:
+		if _is_leaving_or_transitioning():
+			return
+		_open_pause_popup()
+	)
+	_resume_btn.pressed.connect(func() -> void:
+		if _is_leaving_or_transitioning():
+			return
+		_close_pause_popup()
+	)
 	_restart_btn.pressed.connect(_on_restart_pressed)
 	_menu_btn.pressed.connect(_on_menu_pressed)
 	_shopkeeper_btn.pressed.connect(_on_poke_shopkeeper)
 	_bell_btn.pressed.connect(_on_reroll_pressed)
-	_bell_btn.mouse_entered.connect(func() -> void: _bell_btn.scale = Vector2(1.05, 1.05))
+	_bell_btn.mouse_entered.connect(func() -> void:
+		if not _is_shop_input_blocked():
+			_bell_btn.scale = Vector2(1.05, 1.05)
+	)
 	_bell_btn.mouse_exited.connect(func() -> void: _bell_btn.scale = Vector2.ONE)
 	_next_layer_btn.pressed.connect(_on_leave_shop_pressed)
 	_sell_zone.payload_dropped.connect(_on_sell_ring_dropped)
+	_sell_zone.zone_activated.connect(_on_sell_zone_keyboard_activated)
 
 	for rw in _ring_widgets:
 		rw.ring_moved.connect(_on_ring_moved)
 		rw.shop_ring_dropped_on_slot.connect(_on_shop_ring_dropped_on_slot)
+		rw.slot_activated.connect(_on_ring_slot_keyboard_activated)
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	var gs := get_node_or_null("/root/GameSettings")
-	if _leaving or (gs != null and gs.is_transitioning()):
+	if _is_leaving_or_transitioning():
 		return
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
-		_pause_popup.visible = not _pause_popup.visible
+	if event is InputEventKey and event.pressed and not event.echo and not _has_shortcut_modifier(event):
+		match event.keycode:
+			KEY_ESCAPE:
+				if _pause_popup.visible:
+					_close_pause_popup()
+				elif _kb_selected_ring_idx != -1:
+					_clear_kb_selection("Pilihan dibatalkan.", true)
+				else:
+					_open_pause_popup()
+				_mark_input_handled()
+			KEY_BACKSPACE:
+				if not _pause_popup.visible and _kb_selected_ring_idx != -1:
+					_clear_kb_selection("Pilihan dibatalkan.", true)
+					_mark_input_handled()
+			KEY_R:
+				if not _is_shop_input_blocked():
+					_on_reroll_pressed()
+					_mark_input_handled()
+
+
+static func _has_shortcut_modifier(event: InputEventKey) -> bool:
+	return event.alt_pressed or event.ctrl_pressed or event.shift_pressed or event.meta_pressed
+
+
+func _mark_input_handled() -> void:
+	if is_inside_tree():
+		var vp := get_viewport()
+		if vp != null:
+			vp.set_input_as_handled()
 
 
 func _build_shop_slots() -> void:
@@ -266,6 +311,9 @@ func _ring_bell_visual() -> void:
 
 
 func _on_poke_shopkeeper() -> void:
+	if _is_shop_input_blocked():
+		return
+	_clear_kb_selection()
 	var audio := _get_audio()
 	if audio != null:
 		audio.play_ui_click(1.25)
@@ -279,6 +327,9 @@ func _on_poke_shopkeeper() -> void:
 
 
 func _on_reroll_pressed() -> void:
+	if _is_shop_input_blocked():
+		return
+	_clear_kb_selection()
 	var audio := _get_audio()
 	if run_state.coins < 3:
 		if audio != null:
@@ -296,14 +347,25 @@ func _on_reroll_pressed() -> void:
 
 
 func _on_shop_quick_buy(shop_idx: int) -> void:
+	if _is_shop_input_blocked():
+		return
+	_clear_kb_selection()
+	var had_focus := shop_idx >= 0 and shop_idx < _shop_slots.size() and _shop_slots[shop_idx].has_focus()
 	_buy_shop_offer(shop_idx, -1)
+	if had_focus and is_inside_tree() and (shop_idx < 0 or shop_idx >= _shop_slots.size() or not _shop_slots[shop_idx].is_visible_in_tree()):
+		_focus_fallback_after_slot_sold(shop_idx)
 
 
 func _on_shop_ring_dropped_on_slot(shop_idx: int, target_slot: int) -> void:
+	if _is_shop_input_blocked():
+		return
+	_clear_kb_selection()
 	_buy_shop_offer(shop_idx, target_slot)
 
 
 func _buy_shop_offer(shop_idx: int, target_slot: int) -> void:
+	if _is_shop_input_blocked():
+		return
 	if shop_idx < 0 or shop_idx >= shop_offers.size():
 		return
 	var offer := shop_offers[shop_idx]
@@ -353,6 +415,9 @@ func _buy_shop_offer(shop_idx: int, target_slot: int) -> void:
 
 
 func _on_ring_moved(from_idx: int, to_idx: int) -> void:
+	if _is_shop_input_blocked():
+		return
+	_clear_kb_selection()
 	if run_state.swap_or_move_ring(from_idx, to_idx):
 		var audio := _get_audio()
 		if audio != null:
@@ -363,6 +428,9 @@ func _on_ring_moved(from_idx: int, to_idx: int) -> void:
 
 
 func _on_sell_ring_dropped(data: Dictionary) -> void:
+	if _is_shop_input_blocked():
+		return
+	_clear_kb_selection()
 	var idx := int(data.get("slot_index", -1))
 	var refund := run_state.sell_ring(idx)
 	if refund > 0:
@@ -374,10 +442,67 @@ func _on_sell_ring_dropped(data: Dictionary) -> void:
 		_refresh_all()
 
 
-func _on_leave_shop_pressed() -> void:
-	if _leaving:
+func _on_ring_slot_keyboard_activated(slot_idx: int) -> void:
+	if _is_shop_input_blocked() or slot_idx < 0 or slot_idx >= GameTypes.FINGER_COUNT:
 		return
-	_leaving = true
+	var audio := _get_audio()
+	if _kb_selected_ring_idx == -1:
+		if run_state.ring_slots[slot_idx] == null:
+			if audio != null:
+				audio.play_ui_click(0.75)
+			_quip_lbl.text = "Slot jari ini kosong."
+			return
+		_kb_selected_ring_idx = slot_idx
+		_sync_kb_selection_visuals()
+		_quip_lbl.text = "Pilih jari target, Sell Zone, atau [ESC] batal."
+		if audio != null:
+			audio.play_ui_click(1.15)
+	elif _kb_selected_ring_idx == slot_idx:
+		_clear_kb_selection("Pilihan dibatalkan.", true)
+	else:
+		var from_idx := _kb_selected_ring_idx
+		_on_ring_moved(from_idx, slot_idx)
+
+
+func _on_sell_zone_keyboard_activated() -> void:
+	if _is_shop_input_blocked():
+		return
+	if _kb_selected_ring_idx != -1:
+		_on_sell_ring_dropped({"slot_index": _kb_selected_ring_idx})
+		return
+	var audio := _get_audio()
+	if audio != null:
+		audio.play_ui_click(0.75)
+	_quip_lbl.text = "Pilih cincin di slot jari dulu untuk dijual."
+
+
+func _clear_kb_selection(msg: String = "", play_cancel_sfx: bool = false) -> void:
+	var had_selection := _kb_selected_ring_idx != -1
+	_kb_selected_ring_idx = -1
+	_sync_kb_selection_visuals()
+	if had_selection and msg != "":
+		_quip_lbl.text = msg
+	if had_selection and play_cancel_sfx:
+		var audio := _get_audio()
+		if audio != null:
+			audio.play_ui_click(0.9)
+
+
+func _sync_kb_selection_visuals() -> void:
+	if _kb_selected_ring_idx >= 0 and _kb_selected_ring_idx < run_state.ring_slots.size():
+		if run_state.ring_slots[_kb_selected_ring_idx] == null:
+			_kb_selected_ring_idx = -1
+	for i in range(mini(GameTypes.FINGER_COUNT, _ring_widgets.size())):
+		if _ring_widgets[i] != null:
+			_ring_widgets[i].set_kb_selected(i == _kb_selected_ring_idx)
+	if _sell_zone != null:
+		_sell_zone.set_keyboard_highlighted(_kb_selected_ring_idx != -1)
+
+
+func _on_leave_shop_pressed() -> void:
+	if _is_shop_input_blocked():
+		return
+	_begin_scene_exit()
 	run_state.advance_after_shop()
 	RunState.active_run = run_state
 	run_state.save_to_disk(false)
@@ -385,10 +510,9 @@ func _on_leave_shop_pressed() -> void:
 
 
 func _on_restart_pressed() -> void:
-	if _leaving:
+	if _is_leaving_or_transitioning():
 		return
-	_leaving = true
-	_pause_popup.visible = false
+	_begin_scene_exit()
 	RunState.active_run = null
 	RunState.pending_load_from_save = false
 	RunState.clear_save()
@@ -396,12 +520,95 @@ func _on_restart_pressed() -> void:
 
 
 func _on_menu_pressed() -> void:
-	if _leaving:
+	if _is_leaving_or_transitioning():
 		return
-	_leaving = true
+	_begin_scene_exit()
 	RunState.active_run = null
 	run_state.save_to_disk(true)
 	_goto_scene(START_MENU_SCENE_PATH)
+
+
+func _is_leaving_or_transitioning() -> bool:
+	if _leaving:
+		return true
+	var gs := get_node_or_null("/root/GameSettings")
+	return gs != null and gs.is_transitioning()
+
+
+func _is_shop_input_blocked() -> bool:
+	return _pause_popup.visible or _is_leaving_or_transitioning()
+
+
+func _open_pause_popup() -> void:
+	if _is_leaving_or_transitioning():
+		return
+	if is_inside_tree():
+		var vp := get_viewport()
+		var cur_focus := vp.gui_get_focus_owner() if vp != null else null
+		_pause_return_focus = cur_focus if (cur_focus != null and is_instance_valid(cur_focus)) else null
+	else:
+		_pause_return_focus = null
+	_clear_kb_selection()
+	_pause_popup.visible = true
+	_bell_btn.scale = Vector2.ONE
+	_sync_shop_interactivity()
+	if is_inside_tree():
+		_resume_btn.grab_focus()
+
+
+func _close_pause_popup() -> void:
+	_pause_popup.visible = false
+	_sync_shop_interactivity()
+	if not is_inside_tree():
+		_pause_return_focus = null
+		return
+	var target := _pause_return_focus
+	_pause_return_focus = null
+	if (
+		target != null
+		and is_instance_valid(target)
+		and target.is_visible_in_tree()
+		and target.focus_mode != Control.FOCUS_NONE
+	):
+		target.grab_focus()
+	else:
+		var vp := get_viewport()
+		if vp != null:
+			vp.gui_release_focus()
+
+
+func _sync_shop_interactivity() -> void:
+	if _is_shop_input_blocked() and is_inside_tree():
+		var vp := get_viewport()
+		if vp != null and vp.gui_is_dragging():
+			vp.gui_cancel_drag()
+	var modal_or_leaving := _pause_popup.visible or _leaving
+	for slot in _shop_slots:
+		if slot != null:
+			slot.set_interaction_locked(modal_or_leaving)
+	for rw in _ring_widgets:
+		if rw != null:
+			rw.set_interaction_locked(modal_or_leaving)
+	if _sell_zone != null:
+		_sell_zone.set_interaction_locked(modal_or_leaving)
+	if _bell_btn != null:
+		_bell_btn.focus_mode = Control.FOCUS_NONE if modal_or_leaving else Control.FOCUS_ALL
+	if _next_layer_btn != null:
+		_next_layer_btn.focus_mode = Control.FOCUS_NONE if modal_or_leaving else Control.FOCUS_ALL
+	_sync_shop_focus_navigation()
+
+
+func _begin_scene_exit() -> void:
+	_leaving = true
+	_pause_return_focus = null
+	_clear_kb_selection()
+	_pause_popup.visible = false
+	_bell_btn.scale = Vector2.ONE
+	_sync_shop_interactivity()
+	if is_inside_tree():
+		var vp := get_viewport()
+		if vp != null:
+			vp.gui_release_focus()
 
 
 func _goto_scene(path: String) -> void:
@@ -454,3 +661,71 @@ func _refresh_all() -> void:
 
 	for i in range(GameTypes.FINGER_COUNT):
 		_ring_widgets[i].refresh(run_state.ring_slots[i], false, false, true)
+	_sync_kb_selection_visuals()
+	_sync_shop_focus_navigation()
+
+
+func _wire_pause_focus_navigation() -> void:
+	var pause_ring: Array[Control] = [_resume_btn, _restart_btn, _menu_btn]
+	for i in range(pause_ring.size()):
+		var cur := pause_ring[i]
+		var prev := pause_ring[(i - 1 + pause_ring.size()) % pause_ring.size()]
+		var nxt := pause_ring[(i + 1) % pause_ring.size()]
+		cur.focus_neighbor_top = prev.get_path()
+		cur.focus_neighbor_bottom = nxt.get_path()
+		cur.focus_previous = prev.get_path()
+		cur.focus_next = nxt.get_path()
+
+
+func _collect_shop_focus_chain() -> Array[Control]:
+	var ordered: Array[Control] = []
+	for idx in [7, 8, 9, 10]:
+		if idx < _shop_slots.size() and _can_control_focus(_shop_slots[idx]):
+			ordered.append(_shop_slots[idx])
+	if _can_control_focus(_sell_zone):
+		ordered.append(_sell_zone)
+	for idx in [0, 1, 2, 3, 4, 5, 6]:
+		if idx < _shop_slots.size() and _can_control_focus(_shop_slots[idx]):
+			ordered.append(_shop_slots[idx])
+	for rw in _ring_widgets:
+		if _can_control_focus(rw):
+			ordered.append(rw)
+	if _can_control_focus(_next_layer_btn):
+		ordered.append(_next_layer_btn)
+	if _can_control_focus(_bell_btn):
+		ordered.append(_bell_btn)
+	return ordered
+
+
+func _can_control_focus(ctrl: Control) -> bool:
+	return ctrl != null and is_instance_valid(ctrl) and ctrl.visible and ctrl.focus_mode != Control.FOCUS_NONE
+
+
+func _sync_shop_focus_navigation() -> void:
+	var chain := _collect_shop_focus_chain()
+	var count := chain.size()
+	if count == 0:
+		return
+	for i in range(count):
+		var cur := chain[i]
+		var prev := chain[(i - 1 + count) % count]
+		var nxt := chain[(i + 1) % count]
+		cur.focus_previous = prev.get_path()
+		cur.focus_next = nxt.get_path()
+
+
+func _focus_fallback_after_slot_sold(sold_idx: int) -> void:
+	for k in range(sold_idx + 1, _shop_slots.size()):
+		if _can_control_focus(_shop_slots[k]):
+			_shop_slots[k].grab_focus()
+			return
+	for k in range(sold_idx - 1, -1, -1):
+		if _can_control_focus(_shop_slots[k]):
+			_shop_slots[k].grab_focus()
+			return
+	for rw in _ring_widgets:
+		if _can_control_focus(rw):
+			rw.grab_focus()
+			return
+	if _can_control_focus(_next_layer_btn):
+		_next_layer_btn.grab_focus()

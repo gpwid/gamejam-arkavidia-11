@@ -67,6 +67,12 @@ func _exit_tree() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if _transitioning:
+		if event is InputEventKey or event is InputEventMouseButton or event is InputEventAction:
+			var vp := get_viewport()
+			if vp != null:
+				vp.set_input_as_handled()
+		return
 	if DisplayServer.get_name() == "headless":
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
@@ -224,6 +230,9 @@ func transition_to_scene(scene_path: String, duration: float = 0.34) -> void:
 	_transition_mat.set_shader_parameter("progress", 0.0)
 	_transition_rect.mouse_filter = Control.MOUSE_FILTER_STOP
 	_transition_layer.visible = true
+	var vp := get_viewport()
+	if vp != null:
+		vp.gui_release_focus()
 
 	var tw_in := create_tween()
 	tw_in.tween_method(func(v: float) -> void:
@@ -235,6 +244,9 @@ func transition_to_scene(scene_path: String, duration: float = 0.34) -> void:
 	tree.change_scene_to_file(scene_path)
 	await tree.process_frame
 	await tree.process_frame
+	vp = get_viewport()
+	if vp != null:
+		vp.gui_release_focus()
 
 	if _transition_mat != null:
 		_transition_mat.set_shader_parameter("reverse", true)

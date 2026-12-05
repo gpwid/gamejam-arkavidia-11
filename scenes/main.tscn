@@ -303,34 +303,157 @@ mouse_filter = 2
 texture = ExtResource("9_arrow")
 
 [node name="IconTopPaper" type="TextureRect" parent="TabletopArea/LawDial/TriangleVisuals"]
+unique_name_in_owner = true
 layout_mode = 0
 offset_left = 125.0
 offset_top = 58.0
 offset_right = 149.0
 offset_bottom = 82.0
+pivot_offset = Vector2(12, 12)
 mouse_filter = 2
 texture = ExtResource("6_ico_p")
 stretch_mode = 5
 
+[node name="PaperLockMark" type="Control" parent="TabletopArea/LawDial/TriangleVisuals/IconTopPaper"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="BgA" type="Line2D" parent="TabletopArea/LawDial/TriangleVisuals/IconTopPaper/PaperLockMark"]
+points = PackedVector2Array(0, 0, 24, 24)
+width = 5.5
+default_color = Color(0, 0, 0, 1)
+begin_cap_mode = 2
+end_cap_mode = 2
+
+[node name="BgB" type="Line2D" parent="TabletopArea/LawDial/TriangleVisuals/IconTopPaper/PaperLockMark"]
+points = PackedVector2Array(24, 0, 0, 24)
+width = 5.5
+default_color = Color(0, 0, 0, 1)
+begin_cap_mode = 2
+end_cap_mode = 2
+
+[node name="FgA" type="Line2D" parent="TabletopArea/LawDial/TriangleVisuals/IconTopPaper/PaperLockMark"]
+points = PackedVector2Array(0, 0, 24, 24)
+width = 3.0
+default_color = Color(0.901961, 0.196078, 0.294118, 1)
+begin_cap_mode = 2
+end_cap_mode = 2
+
+[node name="FgB" type="Line2D" parent="TabletopArea/LawDial/TriangleVisuals/IconTopPaper/PaperLockMark"]
+points = PackedVector2Array(24, 0, 0, 24)
+width = 3.0
+default_color = Color(0.901961, 0.196078, 0.294118, 1)
+begin_cap_mode = 2
+end_cap_mode = 2
+
 [node name="IconRightRock" type="TextureRect" parent="TabletopArea/LawDial/TriangleVisuals"]
+unique_name_in_owner = true
 layout_mode = 0
 offset_left = 181.0
 offset_top = 154.0
 offset_right = 205.0
 offset_bottom = 178.0
+pivot_offset = Vector2(12, 12)
 mouse_filter = 2
 texture = ExtResource("7_ico_r")
 stretch_mode = 5
 
+[node name="RockLockMark" type="Control" parent="TabletopArea/LawDial/TriangleVisuals/IconRightRock"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="BgA" type="Line2D" parent="TabletopArea/LawDial/TriangleVisuals/IconRightRock/RockLockMark"]
+points = PackedVector2Array(0, 0, 24, 24)
+width = 5.5
+default_color = Color(0, 0, 0, 1)
+begin_cap_mode = 2
+end_cap_mode = 2
+
+[node name="BgB" type="Line2D" parent="TabletopArea/LawDial/TriangleVisuals/IconRightRock/RockLockMark"]
+points = PackedVector2Array(24, 0, 0, 24)
+width = 5.5
+default_color = Color(0, 0, 0, 1)
+begin_cap_mode = 2
+end_cap_mode = 2
+
+[node name="FgA" type="Line2D" parent="TabletopArea/LawDial/TriangleVisuals/IconRightRock/RockLockMark"]
+points = PackedVector2Array(0, 0, 24, 24)
+width = 3.0
+default_color = Color(0.901961, 0.196078, 0.294118, 1)
+begin_cap_mode = 2
+end_cap_mode = 2
+
+[node name="FgB" type="Line2D" parent="TabletopArea/LawDial/TriangleVisuals/IconRightRock/RockLockMark"]
+points = PackedVector2Array(24, 0, 0, 24)
+width = 3.0
+default_color = Color(0.901961, 0.196078, 0.294118, 1)
+begin_cap_mode = 2
+end_cap_mode = 2
+
 [node name="IconLeftScissors" type="TextureRect" parent="TabletopArea/LawDial/TriangleVisuals"]
+unique_name_in_owner = true
 layout_mode = 0
 offset_left = 66.0
 offset_top = 157.0
 offset_right = 90.0
 offset_bottom = 181.0
+pivot_offset = Vector2(12, 12)
 mouse_filter = 2
 texture = ExtResource("8_ico_s")
 stretch_mode = 5
+
+[node name="ScissorsLockMark" type="Control" parent="TabletopArea/LawDial/TriangleVisuals/IconLeftScissors"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="BgA" type="Line2D" parent="TabletopArea/LawDial/TriangleVisuals/IconLeftScissors/ScissorsLockMark"]
+points = PackedVector2Array(0, 0, 24, 24)
+width = 5.5
+default_color = Color(0, 0, 0, 1)
+begin_cap_mode = 2
+end_cap_mode = 2
+
+[node name="BgB" type="Line2D" parent="TabletopArea/LawDial/TriangleVisuals/IconLeftScissors/ScissorsLockMark"]
+points = PackedVector2Array(24, 0, 0, 24)
+width = 5.5
+default_color = Color(0, 0, 0, 1)
+begin_cap_mode = 2
+end_cap_mode = 2
+
+[node name="FgA" type="Line2D" parent="TabletopArea/LawDial/TriangleVisuals/IconLeftScissors/ScissorsLockMark"]
+points = PackedVector2Array(0, 0, 24, 24)
+width = 3.0
+default_color = Color(0.901961, 0.196078, 0.294118, 1)
+begin_cap_mode = 2
+end_cap_mode = 2
+
+[node name="FgB" type="Line2D" parent="TabletopArea/LawDial/TriangleVisuals/IconLeftScissors/ScissorsLockMark"]
+points = PackedVector2Array(24, 0, 0, 24)
+width = 3.0
+default_color = Color(0.901961, 0.196078, 0.294118, 1)
+begin_cap_mode = 2
+end_cap_mode = 2
 
 [node name="BrokenEdgeIcon" type="TextureRect" parent="TabletopArea/LawDial/TriangleVisuals"]
 unique_name_in_owner = true
