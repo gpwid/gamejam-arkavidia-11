@@ -2,7 +2,10 @@
 
 [ext_resource type="Script" uid="uid://b1r8imd4gfm1k" path="res://scripts/audio/gesture_audio_set.gd" id="1_script"]
 [ext_resource type="AudioStream" uid="uid://kknbvfdqigks" path="res://assets/audio/sfx/switch (2).wav" id="2_nwgsu"]
+[ext_resource type="AudioStream" uid="uid://mb7rne5ac6w0" path="res://assets/audio/sfx/699357__valenspire__paper_twist_12.wav" id="3_tou6g"]
 
 [resource]
 script = ExtResource("1_script")
 select_sfx = ExtResource("2_nwgsu")
+win_sfx = ExtResource("3_tou6g")
+win_volume_db = 6.0

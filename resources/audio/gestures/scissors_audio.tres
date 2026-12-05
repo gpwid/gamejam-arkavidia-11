@@ -2,7 +2,9 @@
 
 [ext_resource type="Script" uid="uid://b1r8imd4gfm1k" path="res://scripts/audio/gesture_audio_set.gd" id="1_script"]
 [ext_resource type="AudioStream" uid="uid://kknbvfdqigks" path="res://assets/audio/sfx/switch (2).wav" id="2_jq4if"]
+[ext_resource type="AudioStream" uid="uid://bxix5lhkbeejs" path="res://assets/audio/sfx/574821__wenpire__slash1.ogg" id="3_m1wsj"]
 
 [resource]
 script = ExtResource("1_script")
 select_sfx = ExtResource("2_jq4if")
+win_sfx = ExtResource("3_m1wsj")
