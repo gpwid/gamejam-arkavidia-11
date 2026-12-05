@@ -84,6 +84,72 @@ static var _enemies: Dictionary = {}
 static var _curses: Dictionary = {}
 static var _initialized: bool = false
 
+const DEFAULT_GLOVE_ID := "bare_hands"
+const PLAYER_HAND_TEXTURE_PATHS := {
+	"bare_hands": {
+		GameTypes.Gesture.ROCK: "res://assets/characters/hands/player/rock/rock_bare_hands.png",
+		GameTypes.Gesture.SCISSORS: "res://assets/characters/hands/player/scissors/scissors_bare_hands.png",
+		GameTypes.Gesture.PAPER: "res://assets/characters/hands/player/paper/paper_bare_hands.png",
+	},
+	"boxing": {
+		GameTypes.Gesture.ROCK: "res://assets/characters/hands/player/rock/rock_boxing.png",
+		GameTypes.Gesture.SCISSORS: "res://assets/characters/hands/player/scissors/scissors_boxing.png",
+		GameTypes.Gesture.PAPER: "res://assets/characters/hands/player/paper/paper_boxing.png",
+	},
+	"iron": {
+		GameTypes.Gesture.ROCK: "res://assets/characters/hands/player/rock/rock_iron.png",
+		GameTypes.Gesture.SCISSORS: "res://assets/characters/hands/player/scissors/scissors_iron.png",
+		GameTypes.Gesture.PAPER: "res://assets/characters/hands/player/paper/paper_iron.png",
+	},
+	"medic": {
+		GameTypes.Gesture.ROCK: "res://assets/characters/hands/player/rock/rock_medic.png",
+		GameTypes.Gesture.SCISSORS: "res://assets/characters/hands/player/scissors/scissors_medic.png",
+		GameTypes.Gesture.PAPER: "res://assets/characters/hands/player/paper/paper_medic.png",
+	},
+	"magician": {
+		GameTypes.Gesture.ROCK: "res://assets/characters/hands/player/rock/rock_magician.png",
+		GameTypes.Gesture.SCISSORS: "res://assets/characters/hands/player/scissors/scissors_magician.png",
+		GameTypes.Gesture.PAPER: "res://assets/characters/hands/player/paper/paper_magician.png",
+	},
+}
+const RING_COLORS := {
+	"coal": Color("47444f"),
+	"needle": Color("7ce8ff"),
+	"gold": Color("ffd23f"),
+	"ember": Color("ff6b2b"),
+	"mirror": Color("d8ecff"),
+	"nail": Color("e63956"),
+	"tense": Color("ff47a3"),
+	"chain": Color("5b8cff"),
+	"glass": Color("7af5ff"),
+	"spring": Color("4de878"),
+	"inverted_ring": Color("b85cff"),
+	"magnet": Color("ff4d6d"),
+}
+## Scissors thumb overlay does not exist (thumb is occluded behind fingers in Scissors pose).
+const PLAYER_RING_OVERLAY_PATHS := {
+	GameTypes.Gesture.ROCK: {
+		GameTypes.Finger.THUMB: "res://assets/characters/hands/player/rock/rings/rock_thumb.png",
+		GameTypes.Finger.INDEX: "res://assets/characters/hands/player/rock/rings/rock_index.png",
+		GameTypes.Finger.MIDDLE: "res://assets/characters/hands/player/rock/rings/rock_middle.png",
+		GameTypes.Finger.RING: "res://assets/characters/hands/player/rock/rings/rock_ring.png",
+		GameTypes.Finger.PINKY: "res://assets/characters/hands/player/rock/rings/rock_pinky.png",
+	},
+	GameTypes.Gesture.SCISSORS: {
+		GameTypes.Finger.INDEX: "res://assets/characters/hands/player/scissors/rings/scissors_index.png",
+		GameTypes.Finger.MIDDLE: "res://assets/characters/hands/player/scissors/rings/scissors_middle.png",
+		GameTypes.Finger.RING: "res://assets/characters/hands/player/scissors/rings/scissors_ring.png",
+		GameTypes.Finger.PINKY: "res://assets/characters/hands/player/scissors/rings/scissors_pinky.png",
+	},
+	GameTypes.Gesture.PAPER: {
+		GameTypes.Finger.THUMB: "res://assets/characters/hands/player/paper/rings/paper_thumb.png",
+		GameTypes.Finger.INDEX: "res://assets/characters/hands/player/paper/rings/paper_index.png",
+		GameTypes.Finger.MIDDLE: "res://assets/characters/hands/player/paper/rings/paper_middle.png",
+		GameTypes.Finger.RING: "res://assets/characters/hands/player/paper/rings/paper_ring.png",
+		GameTypes.Finger.PINKY: "res://assets/characters/hands/player/paper/rings/paper_pinky.png",
+	},
+}
+
 
 static func _ensure_init() -> void:
 	if _initialized:
@@ -245,3 +311,47 @@ static func enemy_base_attack(layer: int) -> int:
 	if layer <= 5:
 		return 30
 	return 30 + 5 * int((layer - 4) / 2)
+
+
+## Resolves the player hand texture path for a glove ID and gesture, falling back to bare_hands.
+static func get_player_hand_texture_path(glove_id: String, gesture: GameTypes.Gesture) -> String:
+	var glove_map: Dictionary = PLAYER_HAND_TEXTURE_PATHS.get(glove_id, PLAYER_HAND_TEXTURE_PATHS[DEFAULT_GLOVE_ID])
+	var path: String = str(glove_map.get(gesture, ""))
+	if path != "" and ResourceLoader.exists(path):
+		return path
+	var fallback_map: Dictionary = PLAYER_HAND_TEXTURE_PATHS[DEFAULT_GLOVE_ID]
+	return str(fallback_map.get(gesture, ""))
+
+
+## Loads the player hand texture for a glove ID and gesture, gracefully falling back to bare_hands.
+static func get_player_hand_texture(glove_id: String, gesture: GameTypes.Gesture) -> Texture2D:
+	var primary_map: Dictionary = PLAYER_HAND_TEXTURE_PATHS.get(glove_id, {})
+	var primary_path: String = str(primary_map.get(gesture, ""))
+	if primary_path != "" and ResourceLoader.exists(primary_path):
+		var tex := load(primary_path) as Texture2D
+		if tex != null:
+			return tex
+	var fallback_map: Dictionary = PLAYER_HAND_TEXTURE_PATHS[DEFAULT_GLOVE_ID]
+	var fallback_path: String = str(fallback_map.get(gesture, ""))
+	if fallback_path != "" and ResourceLoader.exists(fallback_path):
+		return load(fallback_path) as Texture2D
+	return null
+
+
+## Returns the authoritative display tint color for a ring ID.
+static func get_ring_color(ring_id: String) -> Color:
+	return RING_COLORS.get(ring_id, Color("ffd24a"))
+
+
+## Resolves the player hand ring overlay path for a gesture & finger ("" when intentionally omitted, e.g. Scissors + THUMB).
+static func get_player_hand_ring_path(gesture: GameTypes.Gesture, finger_index: int) -> String:
+	var gesture_map: Dictionary = PLAYER_RING_OVERLAY_PATHS.get(gesture, {})
+	return str(gesture_map.get(finger_index, ""))
+
+
+## Loads the player hand ring overlay texture for a gesture & finger, returning null safely if omitted or unavailable.
+static func get_player_hand_ring_texture(gesture: GameTypes.Gesture, finger_index: int) -> Texture2D:
+	var path := get_player_hand_ring_path(gesture, finger_index)
+	if path == "" or not ResourceLoader.exists(path):
+		return null
+	return load(path) as Texture2D

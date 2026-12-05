@@ -44,9 +44,25 @@ func _ready() -> void:
 	_sync_settings_ui()
 	_connect_sfx_signals()
 	_connect_signals()
+	var gs := _get_settings()
+	if gs != null and gs.has_signal("input_modality_changed"):
+		if not gs.input_modality_changed.is_connected(_on_input_modality_changed):
+			gs.input_modality_changed.connect(_on_input_modality_changed)
 	var audio := _get_audio()
 	if audio != null:
 		audio.play_menu_bgm()
+
+
+func _exit_tree() -> void:
+	var gs := _get_settings()
+	if gs != null and gs.has_signal("input_modality_changed"):
+		if gs.input_modality_changed.is_connected(_on_input_modality_changed):
+			gs.input_modality_changed.disconnect(_on_input_modality_changed)
+
+
+func _on_input_modality_changed(_keyboard_active: bool) -> void:
+	for btn: TextureButton in [_btn_continue, _btn_new_game, _btn_credit, _btn_quit, _btn_settings]:
+		_sync_menu_btn_focus_tint(btn)
 
 
 func _process(delta: float) -> void:
@@ -113,8 +129,8 @@ func _compute_button_art_rect(btn: TextureButton) -> Rect2:
 func _sync_menu_btn_focus_tint(btn: TextureButton) -> void:
 	if btn == null:
 		return
-	var focused := btn.is_inside_tree() and btn.has_focus() and not btn.disabled
-	btn.self_modulate = Color(1.06, 0.97, 0.75, 1.0) if focused else Color.WHITE
+	var focus_visual := UiTheme.is_focus_visual_active(btn) and not btn.disabled
+	btn.self_modulate = Color(1.06, 0.97, 0.75, 1.0) if focus_visual else Color.WHITE
 
 
 func _refresh_continue_state() -> void:
@@ -270,7 +286,7 @@ func _is_modal_open() -> bool:
 
 
 func _sync_menu_focus_modes() -> void:
-	var allow := not _is_modal_open() and not _is_leaving_or_transitioning()
+	var allow := not _is_modal_open() and not _leaving
 	_btn_continue.focus_mode = Control.FOCUS_ALL if (allow and not _btn_continue.disabled) else Control.FOCUS_NONE
 	for btn: TextureButton in [_btn_new_game, _btn_credit, _btn_quit, _btn_settings]:
 		btn.focus_mode = Control.FOCUS_ALL if allow else Control.FOCUS_NONE

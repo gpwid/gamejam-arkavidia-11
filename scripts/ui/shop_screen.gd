@@ -17,20 +17,7 @@ const SHOP_GLOVE_TEX := {
 	"magician": preload("res://assets/shop/shop_glove_magician.png"),
 	"iron": preload("res://assets/shop/shop_glove_iron.png"),
 }
-const RING_COLORS := {
-	"coal": Color("47444f"),
-	"needle": Color("7ce8ff"),
-	"gold": Color("ffd23f"),
-	"ember": Color("ff6b2b"),
-	"mirror": Color("d8ecff"),
-	"nail": Color("e63956"),
-	"tense": Color("ff47a3"),
-	"chain": Color("5b8cff"),
-	"glass": Color("7af5ff"),
-	"spring": Color("4de878"),
-	"inverted_ring": Color("b85cff"),
-	"magnet": Color("ff4d6d"),
-}
+const RING_COLORS := GameCatalog.RING_COLORS
 const PILL_COLORS := [
 	Color("ff4458"),
 	Color("38e5be"),

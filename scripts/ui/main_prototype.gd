@@ -5,11 +5,6 @@ extends Control
 const START_MENU_SCENE_PATH := "res://scenes/start_menu.tscn"
 const SHOP_SCENE_PATH := "res://scenes/shop.tscn"
 
-const TEX_PH_ROCK := preload("res://assets/characters/hands/player_legacy/player_hand_rock.png")
-const TEX_PH_SCISSORS := preload("res://assets/characters/hands/player_legacy/player_hand_scissors.png")
-const TEX_PH_PAPER := preload("res://assets/characters/hands/player_legacy/player_hand_paper.png")
-const TEX_PH_HURT := preload("res://assets/characters/hands/player_legacy/player_hand_hurt.png")
-
 const TEX_EH_ROCK := preload("res://assets/characters/hands/enemy/enemy_hand_rock.png")
 const TEX_EH_SCISSOR := preload("res://assets/characters/hands/enemy/enemy_hand_scissors.png")
 const TEX_EH_PAPER := preload("res://assets/characters/hands/enemy/enemy_hand_paper.png")
@@ -94,6 +89,7 @@ var _resolving_turn: bool = false
 var _leaving: bool = false
 var _clash_tween: Tween = null
 var _hand_intro_tween: Tween = null
+var _hand_hurt_tween: Tween = null
 var _impact_tween: Tween = null
 var _dial_fade_tween: Tween = null
 var _dial_shake_tween: Tween = null
@@ -108,6 +104,9 @@ var _dial_icon_fx_tweens: Dictionary = {}
 var _dial_icon_base_pos: Dictionary = {}
 var _dial_icon_targets: Dictionary = {}
 var _last_dial_icon_fx: Dictionary = {}
+var _hand_tex_cache_glove: String = ""
+var _hand_tex_cache: Dictionary = {}
+var _ring_tex_cache: Dictionary = {}
 
 @onready var _tabletop_area: Control = %TabletopArea
 @onready var _law_dial: Control = %LawDial
@@ -128,7 +127,12 @@ var _last_dial_icon_fx: Dictionary = {}
 @onready var _dial_sub_lbl: Label = %DialSubLabel
 @onready var _magician_btn: Button = %MagicianBtn
 @onready var _enemy_hand: TextureRect = %EnemyHand
-@onready var _player_hand: TextureRect = %PlayerHand
+@onready var _player_hand: Control = %PlayerHand
+@onready var _hand_visual: Control = %HandVisual
+@onready var _base_hand: TextureRect = %BaseHand
+@onready var _ring_overlays: Array[TextureRect] = [
+	%RingOverlay0, %RingOverlay1, %RingOverlay2, %RingOverlay3, %RingOverlay4
+]
 
 @onready var _btn_pause: TextureButton = %BtnPause
 @onready var _player_box: Control = %PlayerBox
@@ -600,13 +604,11 @@ func _apply_turn_impact(
 	impact_col: Color,
 	ring_cnt: int,
 	hurt_flash: bool,
-	keep_hurt_pose: bool
+	_keep_hurt_pose: bool
 ) -> void:
 	_apply_turn_visuals(rep, outcome, main_txt, sub_txt, impact_col, ring_cnt, hurt_flash)
 	_normalize_selected_gesture_post_clash()
 	_refresh_all()
-	if keep_hurt_pose and hurt_flash:
-		_player_hand.texture = TEX_PH_HURT
 
 
 func _complete_turn_resolution(rock_newly_locked: bool) -> void:
@@ -663,7 +665,7 @@ func _apply_turn_visuals(
 			_set_player_portrait_state("shock")
 			_enemy_fx_icon.texture = TEX_FX_EXCLAIM
 			_enemy_fx_icon.visible = true
-			_player_hand.texture = TEX_PH_HURT
+			_play_player_hand_hurt_feedback()
 			if audio != null and rep.has("enemy_gesture"):
 				audio.play_gesture_win(rep["enemy_gesture"] as GameTypes.Gesture)
 			_play_avatar_feedback(_enemy_portrait_frame, _enemy_portrait_btn, AVATAR_GREEN_FLASH, false)
@@ -741,12 +743,7 @@ func _play_dial_impact(main_text: String, sub_text: String, col: Color, ring_cou
 	# Hold then fade out number and restore triangle visuals.
 	var fade_tw := create_tween()
 	_dial_fade_tween = fade_tw
-	fade_tw.tween_interval(0.55)
-	fade_tw.tween_callback(func() -> void:
-		if my_seq == _impact_seq and hurt_flash and not battle_over_safe():
-			_sync_player_hand_pose()
-	)
-	fade_tw.tween_interval(0.25)
+	fade_tw.tween_interval(0.80)
 	fade_tw.set_parallel(true)
 	fade_tw.tween_property(_dial_result_lbl, "modulate:a", 0.0, 0.24)
 	fade_tw.tween_property(_dial_sub_lbl, "modulate:a", 0.0, 0.24)
@@ -763,13 +760,75 @@ func battle_over_safe() -> bool:
 
 
 func _sync_player_hand_pose() -> void:
-	match selected_gesture:
-		GameTypes.Gesture.ROCK:
-			_player_hand.texture = TEX_PH_ROCK
-		GameTypes.Gesture.SCISSORS:
-			_player_hand.texture = TEX_PH_SCISSORS
-		GameTypes.Gesture.PAPER:
-			_player_hand.texture = TEX_PH_PAPER
+	if _base_hand == null:
+		return
+	var g_id: String = run_state.glove_id if run_state != null else GameCatalog.DEFAULT_GLOVE_ID
+	if _hand_tex_cache_glove != g_id or _hand_tex_cache.is_empty():
+		_hand_tex_cache_glove = g_id
+		_hand_tex_cache.clear()
+		for g: GameTypes.Gesture in [GameTypes.Gesture.ROCK, GameTypes.Gesture.SCISSORS, GameTypes.Gesture.PAPER]:
+			_hand_tex_cache[g] = GameCatalog.get_player_hand_texture(g_id, g)
+	_base_hand.texture = _hand_tex_cache.get(selected_gesture, GameCatalog.get_player_hand_texture(g_id, selected_gesture))
+	_sync_player_hand_rings()
+
+
+func _sync_player_hand_rings() -> void:
+	for f in range(mini(GameTypes.FINGER_COUNT, _ring_overlays.size())):
+		var overlay: TextureRect = _ring_overlays[f]
+		if overlay == null:
+			continue
+		var slot_data = run_state.ring_slots[f] if (run_state != null and f < run_state.ring_slots.size()) else null
+		var locked: bool = combat != null and combat.is_finger_locked(f)
+		if slot_data == null or locked:
+			overlay.visible = false
+			overlay.texture = null
+			continue
+		var tex := _get_cached_ring_overlay_texture(selected_gesture, f)
+		if tex == null:
+			overlay.visible = false
+			overlay.texture = null
+			continue
+		overlay.texture = tex
+		overlay.modulate = GameCatalog.get_ring_color(str(slot_data.get("id", "")))
+		overlay.visible = true
+
+
+func _get_cached_ring_overlay_texture(gesture: GameTypes.Gesture, finger_index: int) -> Texture2D:
+	if gesture == GameTypes.Gesture.SCISSORS and finger_index == GameTypes.Finger.THUMB:
+		return null
+	var key := "%d:%d" % [int(gesture), finger_index]
+	if _ring_tex_cache.has(key):
+		return _ring_tex_cache[key] as Texture2D
+	var tex := GameCatalog.get_player_hand_ring_texture(gesture, finger_index)
+	_ring_tex_cache[key] = tex
+	return tex
+
+
+func _reset_player_hand_feedback() -> void:
+	if _hand_hurt_tween != null and _hand_hurt_tween.is_valid():
+		_hand_hurt_tween.kill()
+	_hand_hurt_tween = null
+	if _hand_visual != null:
+		_hand_visual.position = Vector2.ZERO
+		_hand_visual.scale = Vector2.ONE
+		_hand_visual.modulate = Color.WHITE
+
+
+func _play_player_hand_hurt_feedback() -> void:
+	_reset_player_hand_feedback()
+	if _hand_visual == null:
+		return
+	if DisplayServer.get_name() == "headless" or not _hand_visual.is_inside_tree():
+		return
+	_hand_visual.modulate = AVATAR_RED_FLASH
+	var tw := create_tween()
+	_hand_hurt_tween = tw
+	tw.tween_property(_hand_visual, "position", Vector2(-5.0, 12.0), 0.04)
+	tw.parallel().tween_property(_hand_visual, "modulate", Color.WHITE, 0.36).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_hand_visual, "position", Vector2(5.0, 9.0), 0.04)
+	tw.tween_property(_hand_visual, "position", Vector2(-3.0, 5.0), 0.04)
+	tw.tween_property(_hand_visual, "position", Vector2(2.0, 2.0), 0.04)
+	tw.tween_property(_hand_visual, "position", Vector2.ZERO, 0.05)
 
 
 func _handle_battle_victory() -> void:
@@ -996,16 +1055,18 @@ func _is_leaving_or_transitioning() -> bool:
 
 
 func _kill_battle_tweens() -> void:
-	for tw: Tween in [_clash_tween, _hand_intro_tween, _impact_tween, _dial_fade_tween, _dial_shake_tween]:
+	for tw: Tween in [_clash_tween, _hand_intro_tween, _hand_hurt_tween, _impact_tween, _dial_fade_tween, _dial_shake_tween]:
 		if tw != null and tw.is_valid():
 			tw.kill()
 	_clash_tween = null
 	_hand_intro_tween = null
+	_hand_hurt_tween = null
 	_impact_tween = null
 	_dial_fade_tween = null
 	_dial_shake_tween = null
 	if _tabletop_area != null:
 		_tabletop_area.position = Vector2.ZERO
+	_reset_player_hand_feedback()
 	if _law_dial != null:
 		_law_dial.scale = Vector2.ONE
 	if _dial_flash != null:
