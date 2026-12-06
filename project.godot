@@ -16,7 +16,8 @@ config/features=PackedStringArray("4.7", "GL Compatibility")
 boot_splash/bg_color=Color(0.025, 0.032, 0.062, 1)
 boot_splash/stretch_mode=0
 boot_splash/image="res://assets/ui/menu/logo_bare_hands.png"
-config/icon="res://icon.svg"
+config/icon="res://assets/icons/icon.png"
+config/windows_native_icon="res://assets/icons/icon.ico"
 
 [autoload]
 
