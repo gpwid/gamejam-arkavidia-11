@@ -51,6 +51,11 @@ const ENEMY_PORTRAITS := {
 		"smug": preload("res://assets/characters/portraits/judge_smug.png"),
 		"hurt": preload("res://assets/characters/portraits/judge_hurt.png"),
 	},
+	"magician": {
+		"neutral": preload("res://assets/characters/portraits/magician_neutral.png"),
+		"smug": preload("res://assets/characters/portraits/magician_smug.png"),
+		"hurt": preload("res://assets/characters/portraits/magician_hurt.png"),
+	},
 }
 
 const TEX_FX_EXCLAIM := preload("res://assets/ui/fx/fx_exclaim.png")
@@ -137,6 +142,9 @@ var _ring_tex_cache: Dictionary = {}
 var _last_displayed_coins: int = -1
 var _battle_tooltip: ShopTooltipUtil
 var _tooltip_owner: Control = null
+var _medic_exclude_badge: PanelContainer = null
+var _medic_exclude_lbl: Label = null
+var displayed_medic_excluded_gesture: int = -1
 
 @onready var _tabletop_area: Control = %TabletopArea
 @onready var _law_dial: Control = %LawDial
@@ -213,6 +221,7 @@ func _ready() -> void:
 		_dial_icon_base_pos[icon] = icon.position
 	UiTheme.apply_alpha_click_mask(_btn_pause)
 	UiTheme.apply_alpha_click_mask(_bell_btn)
+	_ensure_medic_exclude_badge()
 	_bell_btn.focus_mode = Control.FOCUS_NONE
 	_btn_pause.focus_mode = Control.FOCUS_NONE
 	_enemy_portrait_btn.focus_mode = Control.FOCUS_NONE
@@ -534,6 +543,8 @@ func _start_next_battle(from_char_transition: bool = false) -> void:
 
 func _pick_enemy_id(enc: GameTypes.EncounterType) -> String:
 	if enc == GameTypes.EncounterType.BOSS:
+		if run_state != null and not run_state.endless_mode and run_state.layer == 5:
+			return "magician"
 		return "judge"
 	var pool: Array = GameCatalog.regular_enemies()
 	var candidates: Array[String] = []
@@ -716,6 +727,8 @@ func _on_bell_pressed() -> void:
 				sub_parts.append("HEALTH GATE!")
 			else:
 				sub_parts.append("KALAH!")
+			if rep.get("iron_counter_stored", 0) > 0:
+				sub_parts.append("+%d Muatan!" % int(rep["iron_counter_stored"]))
 			if not rep["shattered_rings"].is_empty():
 				sub_parts.append("Kaca Pecah!")
 			if rep["locked_finger"] != -1:
@@ -725,6 +738,9 @@ func _on_bell_pressed() -> void:
 		sub_parts.append("Terbalik!")
 	elif rep["boss_event"] == "break_edge":
 		sub_parts.append("Jalur Putus!")
+	if rep.get("magician_phase2_triggered", false):
+		sub_parts.append("Grand Illusion!")
+		sub_parts.append("Final Act!")
 	if rep.get("bag_refilled", false):
 		sub_parts.append("Marah!")
 
@@ -818,6 +834,8 @@ func _complete_turn_resolution(rock_newly_locked: bool) -> void:
 		_card_turn.texture = TEX_TURN_PLAYER
 		if rock_newly_locked:
 			_play_dial_icon_feedback(GameTypes.Gesture.ROCK, true, false)
+		if DisplayServer.get_name() != "headless" and combat != null and combat.enemy_def.id == "magician" and combat.magician_phase_two and _enemy_portrait_btn.texture_normal == ENEMY_PORTRAITS["magician"]["hurt"]:
+			_set_enemy_portrait_state("smug")
 
 
 func _transition_after_battle_end() -> void:
@@ -956,7 +974,8 @@ func _apply_turn_visuals(
 				quip_text = _pick_quip("hurt", "")
 				quip_mood = "hurt"
 		GameTypes.Outcome.DRAW:
-			_set_enemy_portrait_state("neutral")
+			var draw_state := "smug" if (combat != null and combat.enemy_def.id == "magician" and combat.magician_phase_two) else "neutral"
+			_set_enemy_portrait_state(draw_state)
 			_set_player_portrait_state("neutral")
 			_enemy_fx_icon.visible = false
 			_play_player_hand_outcome_feedback(false)
@@ -989,6 +1008,9 @@ func _apply_turn_visuals(
 		if enrage_q != "":
 			quip_text = enrage_q
 			quip_mood = "enrage"
+	if rep.get("magician_phase2_triggered", false):
+		quip_text = _pick_quip("phase2", "Grand Illusion! Final Act dimulai!")
+		quip_mood = "smug"
 
 	if quip_text != "":
 		_speak_enemy_quip(quip_text, quip_mood)
@@ -1638,6 +1660,51 @@ func _set_arrow_mask(arrow: TextureRect, hide_arrow: bool, hide_flat: bool) -> v
 		mat.set_shader_parameter("hide_flat_leg", hide_flat)
 
 
+func _ensure_medic_exclude_badge() -> void:
+	if _medic_exclude_badge != null or _triangle_visuals == null:
+		return
+	var panel := PanelContainer.new()
+	panel.name = "MedicExcludeBadge"
+	panel.visible = false
+	panel.z_index = 4
+	panel.custom_minimum_size = Vector2(46.0, 16.0)
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.05, 0.20, 0.22, 0.96)
+	sb.border_color = Color("38e5be")
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(4)
+	sb.content_margin_left = 4.0
+	sb.content_margin_right = 4.0
+	sb.content_margin_top = 0.0
+	sb.content_margin_bottom = 0.0
+	panel.add_theme_stylebox_override("panel", sb)
+
+	var lbl := Label.new()
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lbl.add_theme_font_override("font", preload("res://assets/fonts/DaysOne-Regular.ttf"))
+	lbl.add_theme_font_size_override("font_size", 9)
+	lbl.add_theme_color_override("font_color", Color("9cf7e2"))
+	lbl.text = "BUKAN"
+	panel.add_child(lbl)
+	panel.mouse_entered.connect(func() -> void:
+		if combat != null and displayed_medic_excluded_gesture != -1:
+			_show_tooltip_for(panel, {
+				"category": "SARUNG MEDIS",
+				"title": "Gestur Terungkap",
+				"thumb": ShopTooltipUtil.glove_thumb("medic"),
+				"accent": Color("38e5be"),
+				"stats": [{"icon": "magic", "text": "Lawan PASTI TIDAK memakai %s giliran ini." % GameTypes.gesture_name(displayed_medic_excluded_gesture as GameTypes.Gesture)}],
+			}, panel.get_global_rect())
+	)
+	panel.mouse_exited.connect(func() -> void: _hide_tooltip_for(panel))
+	_triangle_visuals.add_child(panel)
+	_medic_exclude_badge = panel
+	_medic_exclude_lbl = lbl
+
+
 func _dial_gesture_slots() -> Array[Dictionary]:
 	return [
 		{"gesture": GameTypes.Gesture.ROCK, "icon": _icon_right_rock, "lock": _rock_lock_mark},
@@ -1648,6 +1715,9 @@ func _dial_gesture_slots() -> Array[Dictionary]:
 
 func _reset_dial_gesture_icons() -> void:
 	_last_dial_icon_fx.clear()
+	displayed_medic_excluded_gesture = -1
+	if _medic_exclude_badge != null:
+		_medic_exclude_badge.visible = false
 	for entry in _dial_gesture_slots():
 		var icon: TextureRect = entry["icon"]
 		var lock_mark: Control = entry["lock"]
@@ -1682,6 +1752,33 @@ func _sync_law_dial_gestures() -> void:
 
 		lock_mark.visible = is_locked
 		_apply_dial_icon_visual(icon, target_col, target_scale)
+
+	_sync_medic_exclude_badge()
+
+
+func _sync_medic_exclude_badge() -> void:
+	_ensure_medic_exclude_badge()
+	var excluded := combat.revealed_not_coming_gesture if (combat != null and not combat.battle_over and combat.glove_effects_enabled() and run_state.glove_id == "medic") else -1
+	displayed_medic_excluded_gesture = excluded
+	if _medic_exclude_badge == null:
+		return
+	if excluded == -1:
+		_medic_exclude_badge.visible = false
+		return
+	var target_icon: TextureRect = null
+	for entry in _dial_gesture_slots():
+		if int(entry["gesture"]) == excluded:
+			target_icon = entry["icon"]
+			break
+	if target_icon == null:
+		_medic_exclude_badge.visible = false
+		return
+	var base_p: Vector2 = _dial_icon_base_pos.get(target_icon, target_icon.position)
+	var offset := Vector2(-11.0, -18.0) if excluded == int(GameTypes.Gesture.PAPER) else Vector2(-11.0, 27.0)
+	_medic_exclude_badge.position = base_p + offset
+	_medic_exclude_lbl.text = "BUKAN"
+	_medic_exclude_badge.tooltip_text = ""
+	_medic_exclude_badge.visible = true
 
 
 func _apply_dial_icon_visual(icon: TextureRect, target_col: Color, target_scale: Vector2) -> void:
@@ -1855,6 +1952,8 @@ func _enemy_tint_color(enemy_id: String) -> Color:
 			return Color(0.95, 0.76, 0.35)
 		"judge":
 			return Color(0.88, 0.88, 0.95)
+		"magician":
+			return Color(0.84, 0.45, 1.0)
 	return Color.WHITE
 
 
@@ -1899,13 +1998,22 @@ func _show_enemy_tooltip(owner: Control = null) -> void:
 	var enc := run_state.current_encounter_type()
 	var cat := "BOSS" if enc == GameTypes.EncounterType.BOSS else ("ELITE" if enc == GameTypes.EncounterType.ELITE else "LAWAN")
 	var accent := UiTheme.COL_CRIMSON if enc == GameTypes.EncounterType.BOSS else (UiTheme.COL_PURPLE if enc == GameTypes.EncounterType.ELITE else UiTheme.COL_GOLD)
-	var atk_extra := " x%.1f" % combat.gambler_damage_mult if combat.gambler_damage_mult > 1.0 else ""
+	var mult := combat.gambler_damage_mult * (1.25 if (combat.enemy_def.id == "magician" and combat.magician_final_act_turns > 0) else 1.0)
+	var atk_extra := (" x%.2f" % mult).trim_suffix("0").trim_suffix(".") if mult > 1.0 else ""
 	var stats: Array = []
 	if combat.enrage_stacks > 0:
 		stats.append({"icon": "atk_up", "text": "Marah: x%d tumpukan." % combat.enrage_stacks, "color": Color("ff9e5e")})
+	if combat.enemy_def.id == "magician":
+		if combat.magician_phase_two:
+			stats.append({"icon": "magic", "text": "Phase 2: Grand Illusion (2 kartu ? tersamar).", "color": Color("e2a8ff")})
+		else:
+			stats.append({"icon": "magic", "text": "Phase 1: Sleight of Hand (1 kartu ? tersamar).", "color": Color("d8d0e8")})
+		if combat.magician_final_act_turns > 0:
+			stats.append({"icon": "atk_up", "text": "Final Act: +25%% ATK (%d serangan tersisa)." % combat.magician_final_act_turns, "color": Color("ff9e5e")})
 	stats.append({"icon": "magic", "text": combat.enemy_def.gimmick_desc})
 	stats.append({"icon": "def", "text": "Klik potret untuk menyentuh.", "color": UiTheme.COL_TEXT_MUTED})
-	var thumb: Texture2D = ENEMY_PORTRAITS.get(combat.enemy_def.id, {}).get("neutral", _enemy_portrait_btn.texture_normal)
+	var thumb_state := "smug" if (combat.enemy_def.id == "magician" and combat.magician_phase_two) else "neutral"
+	var thumb: Texture2D = ENEMY_PORTRAITS.get(combat.enemy_def.id, {}).get(thumb_state, _enemy_portrait_btn.texture_normal)
 	_show_tooltip_for(owner_ctrl, {
 		"category": cat,
 		"title": combat.enemy_def.display_name,
@@ -1921,6 +2029,9 @@ func _show_enemy_tooltip(owner: Control = null) -> void:
 func _show_player_tooltip() -> void:
 	var g_def := GameCatalog.get_glove(run_state.glove_id)
 	var stats := ShopTooltipUtil.glove_stats_rows(g_def)
+	var mastery := run_state.get_glove_mastery(g_def.id)
+	if mastery > 0:
+		stats.insert(0, {"icon": "atk_up", "text": "Endless Mastery Lv.%d (+%d%% efek sarung)" % [mastery, mastery * 10], "color": UiTheme.COL_GOLD})
 	stats.append({
 		"icon": "atk",
 		"text": "ATK Dasar: Batu %d, Gunting %d, Kertas %d" % [

@@ -26,6 +26,8 @@ var gambler_damage_mult: float = 1.0
 var iron_stored_damage: int = 0
 var paper_wins_count: int = 0
 var magician_flip_used: bool = false
+var magician_phase_two: bool = false
+var magician_final_act_turns: int = 0
 var forbidden_rock_turns: int = 0
 
 ## -1 = locked for entire battle; >0 = locked for N turns; 0 = unlocked.
@@ -172,7 +174,9 @@ func resolve_turn(player_g: GameTypes.Gesture) -> Dictionary:
 		"shattered_rings": [],
 		"locked_finger": -1,
 		"magnet_discarded": false,
+		"iron_counter_stored": 0,
 		"boss_event": "",
+		"magician_phase2_triggered": false,
 		"draw_multiplier": draw_multiplier,
 		"life_broken": false,
 		"poisoned": false,
@@ -232,75 +236,93 @@ func _handle_player_win(player_g: GameTypes.Gesture, report: Dictionary) -> void
 	var total_dmg_mult := 1.0
 
 	if glove_effects_enabled():
+		var mastery := run_state.get_glove_mastery_mult(run_state.glove_id)
 		match run_state.glove_id:
 			"bare_hands":
 				run_state.coins += 2
 				report["coins_gained"] += 2
 				if player_g == GameTypes.Gesture.ROCK:
-					base_dmg += 10.0
+					base_dmg += float(roundi(10.0 * mastery))
 			"boxing":
-				base_dmg += 5.0
+				base_dmg += float(roundi(5.0 * mastery))
 				if player_g == GameTypes.Gesture.ROCK:
-					total_dmg_mult *= 2.0
+					total_dmg_mult *= (1.0 + 1.5 * mastery)
 			"iron":
 				if iron_stored_damage > 0:
 					base_dmg += float(iron_stored_damage)
 					iron_stored_damage = 0
 			"medic":
 				if player_g == GameTypes.Gesture.ROCK:
-					report["healed"] += run_state.heal_active_life(10)
+					base_dmg += float(roundi(5.0 * mastery))
+					report["healed"] += run_state.heal_active_life(roundi(10.0 * mastery))
 				elif player_g == GameTypes.Gesture.PAPER:
 					paper_wins_count += 1
 					if paper_wins_count % 3 == 0:
-						report["healed"] += run_state.heal_active_life(20)
+						report["healed"] += run_state.heal_active_life(roundi(20.0 * mastery))
 			"magician":
 				if player_g == GameTypes.Gesture.ROCK and triangle_mode == GameTypes.TriangleMode.INVERTED:
-					total_dmg_mult *= 2.0
+					total_dmg_mult *= (1.0 + 1.0 * mastery)
 
 	var active_fingers := _unlocked_active_fingers(player_g)
-	var reps := GameTypes.finger_trigger_count(player_g)
+	var gesture_scale := GameTypes.ring_effectiveness_scale(player_g)
+	var gold_coins_awarded := false
+	var ember_grown_fingers: Dictionary = {}
 
 	for f in active_fingers:
+		var resolved := _resolve_ring_slot(f)
+		if resolved.is_empty():
+			continue
+		var ring_id: String = resolved["id"]
+		var ring_def := GameCatalog.get_ring(ring_id)
+		if ring_def == null:
+			continue
+		var source_slot: Dictionary = resolved["slot_ref"]
+		var source_finger: int = int(resolved["source_finger"])
+		var refine_mult := run_state.get_ring_refinement_mult(source_slot)
+		var scale := gesture_scale * refine_mult
+		var reps := GameTypes.ring_trigger_count(player_g, ring_def.category)
+
 		for _r in range(reps):
-			var resolved := _resolve_ring_slot(f)
-			if resolved.is_empty():
-				continue
-			var ring_id: String = resolved["id"]
-			var source_slot: Dictionary = resolved["slot_ref"]
 			report["ring_triggers"].append({"finger": f, "ring_id": ring_id})
 
 			match ring_id:
 				"coal":
-					flat_bonus += 15.0
+					flat_bonus += 15.0 * scale
 				"needle":
-					if f == GameTypes.Finger.INDEX or f == GameTypes.Finger.MIDDLE:
-						flat_bonus += 20.0
+					if source_finger == GameTypes.Finger.INDEX or source_finger == GameTypes.Finger.MIDDLE:
+						flat_bonus += 20.0 * scale
 				"gold":
-					run_state.coins += 3
-					report["coins_gained"] += 3
-					flat_bonus += float(run_state.coins * 2)
+					if not gold_coins_awarded:
+						gold_coins_awarded = true
+						run_state.coins += 3
+						report["coins_gained"] += 3
+					flat_bonus += float(run_state.coins) * 1.0 * scale
 				"ember":
-					source_slot["ember_bonus"] = int(source_slot.get("ember_bonus", 0)) + 5
-					flat_bonus += float(source_slot["ember_bonus"])
+					if not ember_grown_fingers.has(source_finger):
+						ember_grown_fingers[source_finger] = true
+						source_slot["ember_bonus"] = int(source_slot.get("ember_bonus", 0)) + 5
+					flat_bonus += float(source_slot["ember_bonus"]) * scale
 				"nail":
-					add_mult += 2.0
+					add_mult += 2.0 * scale
 				"tense":
 					if run_state.lives == 1:
-						add_mult += 5.0
+						add_mult += 5.0 * scale
 					elif run_state.current_life_hp <= 25:
-						add_mult += 3.0
+						add_mult += 3.0 * scale
 				"chain":
-					add_mult += float(_count_open_fingers_left_of(f, active_fingers))
+					add_mult += float(_count_open_fingers_left_of(f, active_fingers)) * scale
 				"glass":
-					mul_mult *= 2.0
+					mul_mult *= (1.0 + 0.5 * scale)
 				"spring":
 					if last_turn_was_draw:
-						mul_mult *= 2.5
+						mul_mult *= (1.0 + 1.0 * scale)
 				"inverted_ring":
 					if triangle_mode == GameTypes.TriangleMode.INVERTED:
-						mul_mult *= 2.0
+						mul_mult *= (1.0 + 1.0 * scale)
 
-	var total := (base_dmg + flat_bonus) * (1.0 + add_mult) * mul_mult * float(draw_multiplier) * total_dmg_mult
+	var raw_ring_mult := (1.0 + add_mult) * mul_mult
+	var capped_ring_mult := GameTypes.apply_ring_multiplier_soft_cap(raw_ring_mult, player_g)
+	var total := (base_dmg + flat_bonus) * capped_ring_mult * float(draw_multiplier) * total_dmg_mult
 
 	if enemy_def.id == "stamper" and total < 0.25 * float(enemy_max_hp):
 		total *= 0.5
@@ -318,6 +340,11 @@ func _handle_player_win(player_g: GameTypes.Gesture, report: Dictionary) -> void
 		battle_over = true
 		player_won_battle = true
 		report["battle_won"] = true
+	elif enemy_def.id == "magician" and not magician_phase_two and float(enemy_hp) < 0.4 * float(enemy_max_hp):
+		magician_phase_two = true
+		magician_final_act_turns = 2
+		report["magician_phase2_triggered"] = true
+		_apply_magician_concealment(2)
 
 
 func _handle_draw(report: Dictionary) -> void:
@@ -331,18 +358,26 @@ func _handle_draw(report: Dictionary) -> void:
 	report["draw_multiplier"] = draw_multiplier
 
 	if glove_effects_enabled() and run_state.glove_id == "iron":
-		iron_stored_damage += 20
+		var mastery := run_state.get_glove_mastery_mult("iron")
+		iron_stored_damage += roundi(25.0 * mastery)
 
 
 func _handle_player_lose(player_g: GameTypes.Gesture, enemy_g: GameTypes.Gesture, report: Dictionary) -> void:
-	var incoming := float(enemy_attack) * gambler_damage_mult
+	var magician_mult := 1.25 if (enemy_def.id == "magician" and magician_final_act_turns > 0) else 1.0
+	var incoming := float(enemy_attack) * gambler_damage_mult * magician_mult
 	if glove_effects_enabled() and run_state.glove_id == "iron" and player_g == GameTypes.Gesture.ROCK:
 		incoming *= 0.5
+		var mastery := run_state.get_glove_mastery_mult("iron")
+		var counter := roundi(10.0 * mastery)
+		iron_stored_damage += counter
+		report["iron_counter_stored"] = counter
 
 	var dmg_res := run_state.apply_damage(int(round(incoming)))
 	report["damage_to_player"] = dmg_res["damage_taken"]
 	report["life_broken"] = dmg_res["life_broken"]
 	report["game_over"] = dmg_res["game_over"]
+	if enemy_def.id == "magician" and magician_final_act_turns > 0:
+		magician_final_act_turns -= 1
 
 	# Reset draw state after a decisive clash.
 	draw_multiplier = 1
@@ -351,12 +386,15 @@ func _handle_player_lose(player_g: GameTypes.Gesture, enemy_g: GameTypes.Gesture
 
 	var active_fingers := _unlocked_active_fingers(player_g)
 
-	# Cincin Kaca shatters if player loses while its finger is open.
+	# Cincin Kaca (and Cincin Cermin copies acting as Glass) shatter if player loses while its finger slot is active.
+	var to_shatter: Array[int] = []
 	for f in active_fingers:
-		var slot_data = run_state.ring_slots[f]
-		if slot_data != null and slot_data["id"] == "glass":
-			run_state.destroy_ring(f)
-			report["shattered_rings"].append(f)
+		var resolved := _resolve_ring_slot(f)
+		if not resolved.is_empty() and resolved["id"] == "glass":
+			to_shatter.append(f)
+	for f in to_shatter:
+		run_state.destroy_ring(f)
+		report["shattered_rings"].append(f)
 
 	# Paper loss locks 1 random unlocked finger for 1 turn.
 	if player_g == GameTypes.Gesture.PAPER:
@@ -380,24 +418,27 @@ func _handle_player_lose(player_g: GameTypes.Gesture, enemy_g: GameTypes.Gesture
 
 
 func _process_magnet_rings(player_g: GameTypes.Gesture) -> bool:
-	var discarded := false
 	var active_fingers := _unlocked_active_fingers(player_g)
-	var reps := GameTypes.finger_trigger_count(player_g)
+	var gesture_scale := GameTypes.ring_effectiveness_scale(player_g)
 	for f in active_fingers:
 		var resolved := _resolve_ring_slot(f)
 		if resolved.is_empty() or resolved["id"] != "magnet":
 			continue
-		for _r in range(reps):
-			var avail := _available_bag_indices()
-			if avail.size() <= 1:
-				break
-			if rng.randf() < 0.30:
-				var idx: int = avail[rng.randi_range(0, avail.size() - 1)]
+		var avail := _available_bag_indices()
+		if avail.size() <= 1:
+			break
+		var chance := minf(0.95, 0.20 * gesture_scale * run_state.get_ring_refinement_mult(resolved["slot_ref"]))
+		if rng.randf() < chance:
+			var candidates: Array[int] = []
+			for idx in avail:
 				if idx != pending_enemy_slot:
-					bag[idx]["used"] = true
-					bag[idx]["hidden"] = false
-					discarded = true
-	return discarded
+					candidates.append(idx)
+			if not candidates.is_empty():
+				var chosen := candidates[rng.randi_range(0, candidates.size() - 1)]
+				bag[chosen]["used"] = true
+				bag[chosen]["hidden"] = false
+				return true
+	return false
 
 
 func _trigger_judge_gimmick() -> String:
@@ -433,7 +474,9 @@ func _fill_bag(is_refill: bool) -> void:
 		var rand_g := rng.randi_range(0, 2) as GameTypes.Gesture
 		bag.append({"gesture": rand_g, "used": false, "hidden": true})
 
-	if has_curse("fog"):
+	if enemy_def.id == "magician":
+		_apply_magician_concealment(2 if magician_phase_two else 1)
+	elif has_curse("fog"):
 		var half_count := int(floor(float(bag.size()) * 0.5))
 		var indices: Array[int] = []
 		for i in range(bag.size()):
@@ -442,6 +485,25 @@ func _fill_bag(is_refill: bool) -> void:
 		_shuffle_int_array(indices)
 		for i in range(mini(half_count, indices.size())):
 			bag[indices[i]]["hidden"] = true
+
+
+func _apply_magician_concealment(target_hidden: int) -> void:
+	var desired := clampi(target_hidden, 0, 2)
+	var unused_unhidden: Array[int] = []
+	var hidden_count := 0
+	for i in range(bag.size()):
+		if bag[i]["used"]:
+			continue
+		if bag[i]["hidden"]:
+			hidden_count += 1
+		else:
+			unused_unhidden.append(i)
+	var to_hide := maxi(0, desired - hidden_count)
+	if to_hide == 0 or unused_unhidden.is_empty():
+		return
+	_shuffle_int_array(unused_unhidden)
+	for i in range(mini(to_hide, unused_unhidden.size())):
+		bag[unused_unhidden[i]]["hidden"] = true
 
 
 func _choose_enemy_slot() -> int:
@@ -488,7 +550,7 @@ func _resolve_ring_slot(slot_index: int) -> Dictionary:
 		if slot_data == null:
 			return {}
 		if slot_data["id"] != "mirror":
-			return {"id": slot_data["id"], "slot_ref": slot_data}
+			return {"id": slot_data["id"], "slot_ref": slot_data, "source_finger": cur}
 		cur -= 1
 		hops += 1
 	return {}

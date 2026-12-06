@@ -119,8 +119,10 @@ func _apply_visual_state() -> void:
 			_ring_dot.visible = true
 			_ring_dot.modulate = GameCatalog.RING_COLORS.get(def.id, UiTheme.COL_GOLD)
 		var ember := int(_ring_data.get("ember_bonus", 0))
+		var refine := clampi(int(_ring_data.get("refinement", 0)), 0, 5)
 		var bonus_txt := " +%d" % ember if ember > 0 else ""
-		_title_lbl.text = "%s%s" % [def.display_name.replace("Cincin ", ""), bonus_txt]
+		var ref_txt := " Lv.%d" % refine if refine > 0 else ""
+		_title_lbl.text = "%s%s%s" % [def.display_name.replace("Cincin ", ""), ref_txt, bonus_txt]
 		if _drag_cue == "swap":
 			_sub_lbl.text = "<-> TUKAR"
 		elif kb_selected:
