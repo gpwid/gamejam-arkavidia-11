@@ -1011,6 +1011,10 @@ func _apply_turn_visuals(
 	if rep.get("magician_phase2_triggered", false):
 		quip_text = _pick_quip("phase2", "Grand Illusion! Final Act dimulai!")
 		quip_mood = "smug"
+		if audio != null and audio.config != null:
+			var final_act_entry := audio.config.get_character_entry("magician_final_act") as CharacterAudioEntry
+			if final_act_entry != null and final_act_entry.bgm != null:
+				audio.play_character_bgm("magician_final_act")
 
 	if quip_text != "":
 		_speak_enemy_quip(quip_text, quip_mood)

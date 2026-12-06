@@ -17,6 +17,7 @@
 [ext_resource type="Resource" uid="uid://gbtuoyjth5bv" path="res://resources/audio/characters/gambler_audio.tres" id="14_gambler"]
 [ext_resource type="Resource" uid="uid://ctb000pw5bx8c" path="res://resources/audio/characters/judge_audio.tres" id="15_judge"]
 [ext_resource type="Resource" path="res://resources/audio/characters/magician_audio.tres" id="16_magician"]
+[ext_resource type="Resource" path="res://resources/audio/characters/magician_final_act_audio.tres" id="17_magician_final_act"]
 
 [resource]
 script = ExtResource("1_config")
@@ -29,4 +30,4 @@ scissors_audio = ExtResource("7_scissors")
 paper_audio = ExtResource("8_paper")
 menu_bgm = ExtResource("5_bgm")
 fallback_battle_bgm = ExtResource("5_bgm")
-character_bgm_list = Array[ExtResource("9_char_script")]([ExtResource("10_bruiser"), ExtResource("11_tailor"), ExtResource("12_stamper"), ExtResource("13_mimic"), ExtResource("14_gambler"), ExtResource("15_judge"), ExtResource("16_magician")])
+character_bgm_list = Array[ExtResource("9_char_script")]([ExtResource("10_bruiser"), ExtResource("11_tailor"), ExtResource("12_stamper"), ExtResource("13_mimic"), ExtResource("14_gambler"), ExtResource("15_judge"), ExtResource("16_magician"), ExtResource("17_magician_final_act")])

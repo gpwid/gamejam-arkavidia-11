@@ -206,7 +206,7 @@ func _test_start_menu_and_save() -> void:
 	_check(am != null, "AudioManager autoload exists")
 	_check(am.config != null and am.config is AudioConfig, "AudioManager loads AudioConfig resource")
 	_check(am.config.rock_audio != null and am.config.scissors_audio != null and am.config.paper_audio != null, "AudioConfig holds separate GestureAudioSet resources")
-	_check(am.config.character_bgm_list.size() == 7 and am.config.get_character_entry("magician") != null and am.config.get_character_entry("magician").bgm != null, "AudioConfig defines entries for all 7 enemies including magician")
+	_check(am.config.character_bgm_list.size() == 8 and am.config.get_character_entry("magician") != null and am.config.get_character_entry("magician").bgm != null and am.config.get_character_entry("magician_final_act") != null, "AudioConfig defines entries for all 7 enemies plus magician_final_act template")
 
 	var m_idx := AudioServer.get_bus_index("Master")
 	var mu_idx := AudioServer.get_bus_index("Music")
@@ -558,6 +558,25 @@ func _test_start_menu_and_save() -> void:
 	_check(am.get_current_bgm_stream() == gen_bgm_bruiser and am.get_active_bgm_player() == active_before_shop and active_before_shop.playing, "Battle -> Shop keeps active BGM playing without restart when shop_bgm is null")
 	am.play_character_bgm("judge", 0.0)
 	_check(am.get_current_bgm_stream() == gen_bgm_judge and am.get_active_bgm_player().playing, "Switching character switches to Judge BGM")
+	var mag_final_entry: CharacterAudioEntry = am.config.get_character_entry("magician_final_act")
+	_check(mag_final_entry != null and mag_final_entry.enemy_id == "magician_final_act" and mag_final_entry.bgm == null, "magician_final_act BGM template starts empty for user assignment")
+	var mag_entry: CharacterAudioEntry = am.config.get_character_entry("magician")
+	var gen_bgm_mag_p1 := AudioStreamGenerator.new()
+	var gen_bgm_mag_p2 := AudioStreamGenerator.new()
+	var orig_mag_bgm: AudioStream = mag_entry.bgm
+	var orig_mag_final_bgm: AudioStream = mag_final_entry.bgm
+	mag_entry.bgm = gen_bgm_mag_p1
+	am.play_character_bgm("magician", 0.0)
+	_check(am.get_current_bgm_stream() == gen_bgm_mag_p1, "Magician Phase 1 plays magician BGM")
+	var mock_phase2_rep := {"damage_to_enemy": 25, "damage_to_player": 0, "boss_event": "", "poisoned": false, "magician_phase2_triggered": true}
+	s_main._apply_turn_visuals(mock_phase2_rep, GameTypes.Outcome.WIN, "-25", "Grand Illusion!", Color.PURPLE, 0, false)
+	_check(am.get_current_bgm_stream() == gen_bgm_mag_p1, "Magician Phase 2 keeps Phase 1 BGM when magician_final_act.bgm is unassigned")
+	mag_final_entry.bgm = gen_bgm_mag_p2
+	s_main._apply_turn_visuals(mock_phase2_rep, GameTypes.Outcome.WIN, "-25", "Grand Illusion!", Color.PURPLE, 0, false)
+	_check(am.get_current_bgm_stream() == gen_bgm_mag_p2, "Magician Phase 2 switches to magician_final_act BGM once assigned")
+	mag_entry.bgm = orig_mag_bgm
+	mag_final_entry.bgm = orig_mag_final_bgm
+
 	am.play_character_bgm("nonexistent_fallback_id", 0.0)
 	_check(am.get_current_bgm_stream() == am.config.fallback_battle_bgm and am.get_active_bgm_player().playing, "Character without dedicated BGM uses fallback_battle_bgm")
 

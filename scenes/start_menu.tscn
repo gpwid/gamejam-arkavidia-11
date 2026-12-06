@@ -14,16 +14,16 @@
 [ext_resource type="Texture2D" uid="uid://bfbkrp1k4e4k7" path="res://assets/ui/buttons/btn_opt_left_hover.png" id="12_quit_hov"]
 [ext_resource type="Texture2D" uid="uid://dpm32kg6gfs8t" path="res://assets/ui/buttons/btn_opt_right_normal.png" id="13_set_norm"]
 [ext_resource type="Texture2D" uid="uid://bgm5bd3286rbv" path="res://assets/ui/buttons/btn_opt_right_hover.png" id="14_set_hov"]
-[ext_resource type="Texture2D" path="res://assets/ui/buttons/btn_endless_normal.png" id="22_endless_norm"]
-[ext_resource type="Texture2D" path="res://assets/ui/buttons/btn_endless_hover.png" id="23_endless_hov"]
-[ext_resource type="Texture2D" path="res://assets/ui/buttons/btn_endless_disabled.png" id="24_endless_dis"]
 [ext_resource type="Texture2D" uid="uid://bm42ned2jewy2" path="res://assets/ui/menu/mainmenu_witheffect.png" id="15_char"]
 [ext_resource type="Texture2D" uid="uid://bfg06in1bfaxt" path="res://assets/ui/menu/logo_bare_hands.png" id="16_logo"]
 [ext_resource type="PackedScene" path="res://scenes/effects/crt_vhs_overlay.tscn" id="17_crt"]
 [ext_resource type="PackedScene" path="res://scenes/ui/dialog_button.tscn" id="18_dialog_btn"]
 [ext_resource type="FontFile" uid="uid://d36uh065vey2a" path="res://assets/fonts/DelaGothicOne-Regular.ttf" id="19_font_title"]
 [ext_resource type="FontFile" uid="uid://cnj0x0vy44ofd" path="res://assets/fonts/DaysOne-Regular.ttf" id="20_font_body"]
-[ext_resource type="Texture2D" path="res://assets/ui/buttons/btn_close.png" id="21_btn_close"]
+[ext_resource type="Texture2D" uid="uid://f1ck3ibf0si4" path="res://assets/ui/buttons/btn_close.png" id="21_btn_close"]
+[ext_resource type="Texture2D" uid="uid://bib6dbg0wf7i2" path="res://assets/ui/buttons/btn_endless_normal.png" id="22_endless_norm"]
+[ext_resource type="Texture2D" uid="uid://dqegr4cedgl2s" path="res://assets/ui/buttons/btn_endless_hover.png" id="23_endless_hov"]
+[ext_resource type="Texture2D" uid="uid://cajlrwjyuliyv" path="res://assets/ui/buttons/btn_endless_disabled.png" id="24_endless_dis"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_dialog_body"]
 bg_color = Color(0.878431, 0.878431, 0.878431, 1)
@@ -220,7 +220,7 @@ grow_horizontal = 2
 grow_vertical = 2
 color = Color(0.04, 0.01, 0.08, 1)
 
-[node name="BgCredits" type="TextureRect" parent="CreditPopup"]
+[node name="BgCredits" type="TextureRect" parent="CreditPopup" unique_id=2030887286]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -232,7 +232,7 @@ texture = ExtResource("2_bg")
 expand_mode = 1
 stretch_mode = 6
 
-[node name="CreditsTint" type="ColorRect" parent="CreditPopup"]
+[node name="CreditsTint" type="ColorRect" parent="CreditPopup" unique_id=798953967]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -242,7 +242,7 @@ grow_vertical = 2
 mouse_filter = 2
 color = Color(0.03, 0.01, 0.07, 0.42)
 
-[node name="CreditsScrollClip" type="Control" parent="CreditPopup"]
+[node name="CreditsScrollClip" type="Control" parent="CreditPopup" unique_id=1201823523]
 unique_name_in_owner = true
 clip_contents = true
 layout_mode = 1
@@ -257,7 +257,7 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="CreditsTrack" type="VBoxContainer" parent="CreditPopup/CreditsScrollClip"]
+[node name="CreditsTrack" type="VBoxContainer" parent="CreditPopup/CreditsScrollClip" unique_id=1318278029]
 unique_name_in_owner = true
 layout_mode = 1
 anchors_preset = 10
@@ -268,7 +268,7 @@ grow_horizontal = 2
 mouse_filter = 2
 theme_override_constants/separation = 26
 
-[node name="CreditLogo" type="TextureRect" parent="CreditPopup/CreditsScrollClip/CreditsTrack"]
+[node name="CreditLogo" type="TextureRect" parent="CreditPopup/CreditsScrollClip/CreditsTrack" unique_id=1857451288]
 custom_minimum_size = Vector2(260, 148)
 layout_mode = 2
 size_flags_horizontal = 4
@@ -277,9 +277,8 @@ texture = ExtResource("16_logo")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="StudioLabel" type="Label" parent="CreditPopup/CreditsScrollClip/CreditsTrack"]
+[node name="StudioLabel" type="Label" parent="CreditPopup/CreditsScrollClip/CreditsTrack" unique_id=26548352]
 layout_mode = 2
-mouse_filter = 2
 theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
 theme_override_constants/outline_size = 3
