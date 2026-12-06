@@ -600,6 +600,9 @@ func _on_back_to_menu() -> void:
 		return
 	_leaving = true
 	RunState.active_run = null
+	RunState.pending_load_from_save = false
+	RunState.pending_endless_start = false
+	RunState.endless_just_unlocked = false
 	RunState.end_enemy_name = ""
 	RunState.tutorial_prompt_pending = false
 	if _pause_popup != null:

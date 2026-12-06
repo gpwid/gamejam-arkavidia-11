@@ -245,11 +245,13 @@ func _ready() -> void:
 	if RunState.active_run != null:
 		run_state = RunState.active_run
 		RunState.active_run = null
+		RunState.pending_endless_start = false
 		_start_next_battle()
 		_maybe_start_battle_tutorial()
 		return
 	if RunState.pending_load_from_save:
 		RunState.pending_load_from_save = false
+		RunState.pending_endless_start = false
 		var loaded := run_state.load_from_disk()
 		if loaded["ok"]:
 			if loaded["in_shop"]:
@@ -257,7 +259,11 @@ func _ready() -> void:
 			else:
 				_start_next_battle()
 			return
-	_start_new_run()
+	if RunState.pending_endless_start:
+		RunState.pending_endless_start = false
+		_start_new_run(true)
+		return
+	_start_new_run(false)
 	_maybe_start_battle_tutorial()
 
 
@@ -285,8 +291,9 @@ func _connect_signals() -> void:
 	_restart_btn.pressed.connect(func() -> void:
 		if _is_leaving_or_transitioning():
 			return
+		var keep_endless := run_state.endless_mode
 		_close_pause_popup()
-		_start_new_run()
+		_start_new_run(keep_endless)
 	)
 	_menu_btn.pressed.connect(_on_menu_pressed)
 	_enemy_portrait_btn.pressed.connect(_on_poke_enemy)
@@ -442,8 +449,12 @@ func _maybe_start_battle_tutorial() -> void:
 	_sync_magician_btn()
 
 
-func _start_new_run() -> void:
-	run_state.reset_run()
+func _start_new_run(endless: bool = false) -> void:
+	RunState.pending_endless_start = false
+	if endless:
+		run_state.reset_endless_run()
+	else:
+		run_state.reset_run()
 	_last_enemy_id = ""
 	_last_displayed_coins = -1
 	_leaving = false
@@ -536,10 +547,29 @@ func _pick_enemy_id(enc: GameTypes.EncounterType) -> String:
 
 func _roll_curses(layer: int, enc: GameTypes.EncounterType) -> Array[String]:
 	var count := 0
-	if layer >= 6:
-		count = 2 if enc != GameTypes.EncounterType.NORMAL else 1
-	elif layer >= 2 and enc != GameTypes.EncounterType.NORMAL:
-		count = 1
+	if run_state != null and run_state.endless_mode:
+		var b := run_state.current_endless_battle()
+		if b <= 2:
+			count = 0
+		elif b <= 9:
+			count = 1 if enc != GameTypes.EncounterType.NORMAL else 0
+		elif b <= 15:
+			if enc == GameTypes.EncounterType.BOSS and b >= 12:
+				count = 2
+			else:
+				count = 1
+		else:
+			if enc == GameTypes.EncounterType.NORMAL:
+				count = 1
+			elif enc == GameTypes.EncounterType.BOSS and b >= 24:
+				count = 3
+			else:
+				count = 2
+	else:
+		if layer >= 6:
+			count = 2 if enc != GameTypes.EncounterType.NORMAL else 1
+		elif layer >= 2 and enc != GameTypes.EncounterType.NORMAL:
+			count = 1
 	if count == 0:
 		return []
 
@@ -1226,8 +1256,9 @@ func _handle_battle_victory(from_char_transition: bool = false) -> void:
 	run_state.battles_won += 1
 	_last_displayed_coins = UiTheme.update_coin_display(_coins_lbl, run_state.coins, _last_displayed_coins)
 
-	if run_state.layer == 5 and enc == GameTypes.EncounterType.BOSS:
+	if not run_state.endless_mode and run_state.layer == 5 and enc == GameTypes.EncounterType.BOSS:
 		run_state.endless_unlocked = true
+		RunState.unlock_endless()
 		_go_to_ending_cutscene()
 		return
 
@@ -1313,13 +1344,19 @@ func _on_menu_pressed() -> void:
 	_kill_battle_tweens()
 	_close_pause_popup()
 	RunState.active_run = null
+	RunState.pending_endless_start = false
 	run_state.save_to_disk(false)
 	_goto_scene(START_MENU_SCENE_PATH)
 
 
 func _refresh_all() -> void:
 	_last_displayed_coins = UiTheme.update_coin_display(_coins_lbl, run_state.coins, _last_displayed_coins)
-	_layer_title_lbl.text = LAYER_TITLES[clampi(run_state.layer - 1, 0, LAYER_TITLES.size() - 1)]
+	if run_state.endless_mode:
+		_layer_title_lbl.text = "Endless #%d" % run_state.current_endless_battle()
+		_layer_title_lbl.add_theme_color_override("font_color", Color("5e00a3"))
+	else:
+		_layer_title_lbl.text = LAYER_TITLES[clampi(run_state.layer - 1, 0, LAYER_TITLES.size() - 1)]
+		_layer_title_lbl.add_theme_color_override("font_color", Color.BLACK)
 
 	match run_state.encounter_index:
 		0:

@@ -54,6 +54,7 @@ const ASSET_CREDITS: Array[String] = []
 @onready var _logo: TextureRect = %LogoBareHands
 @onready var _btn_continue: TextureButton = %BtnContinue
 @onready var _btn_new_game: TextureButton = %BtnNewGame
+@onready var _btn_endless: TextureButton = %BtnEndless
 @onready var _btn_credit: TextureButton = %BtnCredit
 @onready var _btn_quit: TextureButton = %BtnQuit
 @onready var _btn_settings: TextureButton = %BtnSettings
@@ -85,6 +86,7 @@ var _modal_return_focus: Control = null
 
 
 func _ready() -> void:
+	RunState.endless_just_unlocked = false
 	_logo_base_y = _logo.position.y
 	if _char_portrait != null:
 		_char_base_pos = _char_portrait.position
@@ -98,6 +100,7 @@ func _ready() -> void:
 	_setup_focus_visuals()
 	_build_credits_content()
 	_refresh_continue_state()
+	_refresh_endless_state()
 	_setup_focus_navigation()
 	_sync_settings_ui()
 	_connect_sfx_signals()
@@ -119,8 +122,12 @@ func _exit_tree() -> void:
 
 
 func _on_input_modality_changed(_keyboard_active: bool) -> void:
-	for btn: TextureButton in [_btn_continue, _btn_new_game, _btn_credit, _btn_quit, _btn_settings]:
+	for btn: TextureButton in _menu_stack_buttons():
 		_sync_menu_btn_focus_tint(btn)
+
+
+func _menu_stack_buttons() -> Array[TextureButton]:
+	return [_btn_continue, _btn_new_game, _btn_endless, _btn_credit, _btn_quit, _btn_settings]
 
 
 func _process(delta: float) -> void:
@@ -177,12 +184,12 @@ func _mark_input_handled() -> void:
 
 
 func _setup_click_masks() -> void:
-	for btn: TextureButton in [_btn_continue, _btn_new_game, _btn_credit, _btn_quit, _btn_settings]:
+	for btn: TextureButton in _menu_stack_buttons():
 		UiTheme.apply_alpha_click_mask(btn)
 
 
 func _setup_focus_visuals() -> void:
-	for btn: TextureButton in [_btn_continue, _btn_new_game, _btn_credit, _btn_quit, _btn_settings]:
+	for btn: TextureButton in _menu_stack_buttons():
 		var art_rect := _compute_button_art_rect(btn)
 		UiTheme.attach_focus_ring(btn, 0.0, UiTheme.COL_GOLD, 3.0, art_rect)
 		btn.focus_entered.connect(_sync_menu_btn_focus_tint.bind(btn))
@@ -201,6 +208,11 @@ func _compute_button_art_rect(btn: TextureButton) -> Rect2:
 		return Rect2()
 	var used := Rect2(img.get_used_rect())
 	var tex_sz := btn.texture_normal.get_size()
+	if tex_sz.x <= 0.0 or tex_sz.y <= 0.0:
+		return Rect2()
+	if btn.stretch_mode == TextureButton.STRETCH_SCALE:
+		var scale_xy := Vector2(btn.size.x / tex_sz.x, btn.size.y / tex_sz.y)
+		return Rect2(used.position * scale_xy, used.size * scale_xy)
 	var offset := (btn.size - tex_sz) * 0.5
 	return Rect2(used.position + offset, used.size)
 
@@ -214,6 +226,22 @@ func _sync_menu_btn_focus_tint(btn: TextureButton) -> void:
 
 func _refresh_continue_state() -> void:
 	_btn_continue.disabled = not RunState.has_save()
+	_btn_continue.mouse_default_cursor_shape = Control.CURSOR_ARROW if _btn_continue.disabled else Control.CURSOR_POINTING_HAND
+	_sync_menu_focus_modes()
+
+
+func _refresh_endless_state() -> void:
+	if _btn_endless == null:
+		return
+	var unlocked := RunState.is_endless_unlocked()
+	_btn_endless.disabled = not unlocked
+	_btn_endless.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if unlocked else Control.CURSOR_ARROW
+	if unlocked:
+		var best_b := RunState.get_endless_best_battle()
+		_btn_endless.tooltip_text = "Lawan musuh tanpa batas! Rekor terbaik: Laga #%d" % best_b if best_b > 0 else "Lawan musuh yang terus menguat tanpa batas!"
+	else:
+		_btn_endless.tooltip_text = "Kalahkan Boss Lapisan 5 di Mode Normal untuk membuka Mode Endless."
+	_sync_menu_btn_focus_tint(_btn_endless)
 	_sync_menu_focus_modes()
 
 
@@ -247,6 +275,7 @@ func _connect_signals() -> void:
 	_btn_credit.pressed.connect(_on_open_credit)
 	_close_credit_btn.pressed.connect(func() -> void: _close_modal(_credit_popup))
 	_btn_settings.pressed.connect(_on_open_settings)
+	_btn_endless.pressed.connect(_on_endless_pressed)
 	_close_settings_btn.pressed.connect(_on_save_and_close_settings)
 	_btn_quit.pressed.connect(_on_open_quit_dialog)
 	_quit_yes_btn.pressed.connect(_on_quit_confirmed)
@@ -256,7 +285,7 @@ func _connect_signals() -> void:
 	_sfx_volume_slider.value_changed.connect(_on_volume_slider_changed.bind("sfx_volume", _sfx_vol_value))
 	_fullscreen_check.toggled.connect(_on_fullscreen_toggled)
 
-	for btn: TextureButton in [_btn_continue, _btn_new_game, _btn_credit, _btn_quit, _btn_settings]:
+	for btn: TextureButton in _menu_stack_buttons():
 		btn.mouse_entered.connect(_on_btn_hover.bind(btn, true))
 		btn.mouse_exited.connect(_on_btn_hover.bind(btn, false))
 	_close_credit_btn.mouse_entered.connect(_on_btn_hover.bind(_close_credit_btn, true))
@@ -279,6 +308,7 @@ func _menu_sfx_buttons() -> Array[BaseButton]:
 		_btn_credit,
 		_btn_quit,
 		_btn_settings,
+		_btn_endless,
 		_close_credit_btn,
 		_fullscreen_check,
 		_close_settings_btn,
@@ -309,6 +339,7 @@ func _on_continue_pressed() -> void:
 		return
 	_begin_scene_exit()
 	RunState.active_run = null
+	RunState.pending_endless_start = false
 	RunState.pending_load_from_save = true
 	RunState.tutorial_prompt_pending = false
 	var dest := SHOP_SCENE_PATH if RunState.peek_saved_in_shop() else MAIN_SCENE_PATH
@@ -324,6 +355,7 @@ func _on_new_game_pressed() -> void:
 		return
 	_begin_scene_exit()
 	RunState.active_run = null
+	RunState.pending_endless_start = false
 	RunState.pending_load_from_save = false
 	RunState.cutscene_mode = "intro"
 	RunState.end_screen_mode = "victory"
@@ -335,6 +367,25 @@ func _on_new_game_pressed() -> void:
 		gs.transition_to_scene(CUTSCENE_SCENE_PATH)
 	else:
 		get_tree().change_scene_to_file(CUTSCENE_SCENE_PATH)
+
+
+func _on_endless_pressed() -> void:
+	if _btn_endless == null or _btn_endless.disabled or not RunState.is_endless_unlocked() or _is_leaving_or_transitioning():
+		return
+	_begin_scene_exit()
+	RunState.active_run = null
+	RunState.pending_load_from_save = false
+	RunState.pending_endless_start = true
+	RunState.cutscene_mode = "intro"
+	RunState.end_screen_mode = "victory"
+	RunState.end_enemy_name = ""
+	RunState.tutorial_prompt_pending = false
+	RunState.clear_save()
+	var gs := _get_settings()
+	if gs != null and gs.has_method("transition_to_scene"):
+		gs.transition_to_scene(MAIN_SCENE_PATH)
+	else:
+		get_tree().change_scene_to_file(MAIN_SCENE_PATH)
 
 
 func _on_open_credit() -> void:
@@ -460,6 +511,7 @@ func _is_modal_open() -> bool:
 func _sync_menu_focus_modes() -> void:
 	var allow := not _is_modal_open() and not _leaving
 	_btn_continue.focus_mode = Control.FOCUS_ALL if (allow and not _btn_continue.disabled) else Control.FOCUS_NONE
+	_btn_endless.focus_mode = Control.FOCUS_ALL if (allow and not _btn_endless.disabled) else Control.FOCUS_NONE
 	for btn: TextureButton in [_btn_new_game, _btn_credit, _btn_quit, _btn_settings]:
 		btn.focus_mode = Control.FOCUS_ALL if allow else Control.FOCUS_NONE
 	_setup_menu_focus_neighbors()
@@ -492,20 +544,29 @@ func _setup_menu_focus_neighbors() -> void:
 	var settings_path := _btn_settings.get_path()
 	var top_path := top_btn.get_path()
 
+	var endless_enabled := _btn_endless != null and not _btn_endless.disabled
+	var endless_path := _btn_endless.get_path() if endless_enabled else NodePath()
+
 	_btn_continue.focus_neighbor_top = settings_path
 	_btn_continue.focus_neighbor_bottom = new_game_path
 	_btn_continue.focus_previous = settings_path
 	_btn_continue.focus_next = new_game_path
 
 	_btn_new_game.focus_neighbor_top = settings_path if _btn_continue.disabled else continue_path
-	_btn_new_game.focus_neighbor_bottom = credit_path
+	_btn_new_game.focus_neighbor_bottom = endless_path if endless_enabled else credit_path
 	_btn_new_game.focus_previous = settings_path if _btn_continue.disabled else continue_path
-	_btn_new_game.focus_next = credit_path
+	_btn_new_game.focus_next = endless_path if endless_enabled else credit_path
 
-	_btn_credit.focus_neighbor_top = new_game_path
+	if endless_enabled:
+		_btn_endless.focus_neighbor_top = new_game_path
+		_btn_endless.focus_neighbor_bottom = credit_path
+		_btn_endless.focus_previous = new_game_path
+		_btn_endless.focus_next = credit_path
+
+	_btn_credit.focus_neighbor_top = endless_path if endless_enabled else new_game_path
 	_btn_credit.focus_neighbor_bottom = quit_path
 	_btn_credit.focus_neighbor_right = settings_path
-	_btn_credit.focus_previous = new_game_path
+	_btn_credit.focus_previous = endless_path if endless_enabled else new_game_path
 	_btn_credit.focus_next = quit_path
 
 	_btn_quit.focus_neighbor_top = credit_path

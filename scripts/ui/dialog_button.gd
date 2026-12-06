@@ -64,11 +64,18 @@ func _setup_click_mask() -> void:
 
 
 func _set_hovered(hovered: bool) -> void:
-	_hovered = hovered
+	_hovered = hovered and not disabled
 	_sync_visual_state()
 
 
 func _sync_visual_state() -> void:
+	if disabled:
+		_hovered = false
+		texture_focused = null
+		if _label != null:
+			_label.add_theme_color_override("font_color", Color(0.32, 0.30, 0.36, 1.0))
+		self_modulate = Color(0.68, 0.65, 0.74, 0.9)
+		return
 	var focus_visual := UiTheme.is_focus_visual_active(self)
 	var lit := _hovered or focus_visual
 	texture_focused = texture_hover if focus_visual else null

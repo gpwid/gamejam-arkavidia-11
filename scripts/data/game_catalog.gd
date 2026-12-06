@@ -170,10 +170,10 @@ static func _ensure_init() -> void:
 		RingDef.new("needle", "Cincin Jarum", GameTypes.RingCategory.FLAT, 7, "+20 Damage jika dipasang di Telunjuk atau Tengah."),
 		RingDef.new("gold", "Cincin Emas", GameTypes.RingCategory.ECONOMY, 8, "+3 Koin. Tambah +2 Damage per Koin yang dimiliki."),
 		RingDef.new("ember", "Cincin Bara Api", GameTypes.RingCategory.SCALING, 8, "Dapat +5 Damage permanen tiap kali menang."),
-		RingDef.new("mirror", "Cincin Cermin", GameTypes.RingCategory.TRIGGER, 9, "Meniru efek cincin di sebelah kirinya."),
+		RingDef.new("mirror", "Cincin Cermin", GameTypes.RingCategory.TRIGGER, 9, "Meniru efek cincin di sebelah kanannya (arah Jempol)."),
 		RingDef.new("nail", "Cincin Paku", GameTypes.RingCategory.ADD_MULT, 7, "+2 Mult."),
 		RingDef.new("tense", "Cincin Tegang", GameTypes.RingCategory.ADD_MULT, 8, "+3 Mult jika HP nyawa aktif <= 25, atau +5 Mult di Nyawa terakhir."),
-		RingDef.new("chain", "Cincin Rantai", GameTypes.RingCategory.ADD_MULT, 8, "+1 Mult untuk tiap jari terbuka di sebelah kirinya."),
+		RingDef.new("chain", "Cincin Rantai", GameTypes.RingCategory.ADD_MULT, 8, "+1 Mult untuk tiap jari terbuka di sebelah kanannya (arah Jempol)."),
 		RingDef.new("glass", "Cincin Kaca", GameTypes.RingCategory.MUL_MULT, 9, "x2 Total Mult, hancur jika kalah saat jari ini terbuka."),
 		RingDef.new("spring", "Cincin Pegas", GameTypes.RingCategory.MUL_MULT, 9, "x2.5 Total Mult jika menang tepat setelah hasil Seri."),
 		RingDef.new("inverted_ring", "Cincin Terbalik", GameTypes.RingCategory.MUL_MULT, 10, "x2 Total Mult selama Segitiga Hukum Terbalik."),
@@ -311,6 +311,33 @@ static func enemy_base_attack(layer: int) -> int:
 	if layer <= 5:
 		return 30
 	return 30 + 5 * int((layer - 4) / 2)
+
+
+## Controlled Endless-only HP scaling: fair early battles, smooth multi-cycle escalation, bounded growth in deep endless.
+static func endless_enemy_max_hp(battle_num: int, encounter: GameTypes.EncounterType) -> int:
+	var b := maxi(battle_num, 1)
+	var raw_base: float
+	if b <= 15:
+		raw_base = 60.0 * pow(1.205, float(b - 1))
+	else:
+		var pivot := 60.0 * pow(1.205, 14.0)
+		raw_base = pivot * pow(1.11, float(b - 15))
+	var mult := 1.0
+	match encounter:
+		GameTypes.EncounterType.ELITE:
+			mult = 1.5
+		GameTypes.EncounterType.BOSS:
+			mult = 2.2
+	return mini(int(round(raw_base * mult)), 999999999)
+
+
+## Controlled Endless-only ATK scaling: fair opener (25), then gradual steps (+5 every 6 battles) capped cleanly at 75.
+static func endless_enemy_base_attack(battle_num: int) -> int:
+	var b := maxi(battle_num, 1)
+	if b <= 6:
+		return 25
+	var tier := int((b - 1) / 6)
+	return mini(25 + 5 * tier, 75)
 
 
 ## Resolves the player hand texture path for a glove ID and gesture, falling back to bare_hands.
