@@ -886,18 +886,9 @@ func _show_bell_tooltip() -> void:
 		return
 	var affordable := run_state.coins >= 3
 	_shop_tooltip.show_item({
-		"category": "TOKO",
-		"title": "Bell Reroll [R]",
-		"thumb": TEX_BELL_IDLE,
-		"thumb_tint": Color.WHITE,
-		"accent": UiTheme.COL_CRIMSON if not affordable else UiTheme.COL_GOLD,
-		"badge": "$ 3",
-		"badge_col": UiTheme.COL_GOLD if affordable else Color("ff6b7a"),
-		"badge_bg": Color(0.20, 0.05, 0.08, 1.0) if not affordable else Color(0.18, 0.12, 0.04, 1.0),
-		"stats": [
-			{"icon": "magic", "text": "Kocok ulang Cincin & Pil di rak."},
-			{"icon": "coin", "text": "Biaya $3 per tarikan bel."},
-		],
+		"compact": true,
+		"title": "Reroll Stok $3 [R]",
+		"accent": UiTheme.COL_GOLD if affordable else UiTheme.COL_CRIMSON,
 	}, _bell_btn.get_global_rect())
 
 

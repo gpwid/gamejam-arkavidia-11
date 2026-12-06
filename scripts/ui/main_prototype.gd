@@ -1944,14 +1944,9 @@ func _show_player_tooltip() -> void:
 
 func _show_bell_tooltip() -> void:
 	_show_tooltip_for(_bell_btn, {
-		"category": "AKSI MEJA",
-		"title": "Gebrak Bel! [SPASI]",
-		"thumb": TEX_BELL_IDLE,
+		"compact": true,
+		"title": "Gebrak Bel [SPASI]",
 		"accent": UiTheme.COL_GOLD,
-		"stats": [
-			{"icon": "atk", "text": "Adu gestur pilihanmu melawan tangan musuh."},
-			{"icon": "magic", "text": "Pintasan keyboard: tombol [SPASI].", "color": UiTheme.COL_TEXT_MUTED},
-		],
 	}, _bell_btn.get_global_rect())
 
 

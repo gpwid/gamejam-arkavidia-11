@@ -216,6 +216,36 @@ func _test_start_menu_and_save() -> void:
 	_check(am.get_active_bgm_player().bus == &"Music", "AudioManager BGM routes to Music bus")
 	_check(am._sfx_pool.size() >= 4 and am._sfx_pool[0].bus == &"SFX", "AudioManager SFX pool routes to SFX bus")
 
+	_check(String(ProjectSettings.get_setting("application/run/main_scene", "")) == "res://scenes/splash_screen.tscn", "Main scene starts on studio SplashScreen")
+	_check(String(ProjectSettings.get_setting("application/boot_splash/image", "")) == "res://assets/ui/menu/logo_bare_hands.png", "Godot boot splash uses BARE HANDS game logo")
+	var boot_bg: Color = ProjectSettings.get_setting("application/boot_splash/bg_color", Color.BLACK)
+	var clear_col: Color = ProjectSettings.get_setting("rendering/environment/defaults/default_clear_color", Color.GRAY)
+	_check(boot_bg.is_equal_approx(clear_col), "Default viewport clear color matches boot_splash bg_color for seamless transition")
+	change_scene_to_file("res://scenes/splash_screen.tscn")
+	await process_frame
+	await process_frame
+	var s_splash := current_scene
+	_check(s_splash != null and s_splash.name == "SplashScreen", "SplashScreen loads cleanly as entry scene")
+	var splash_mat := s_splash._logo_rect.material as ShaderMaterial
+	_check(splash_mat != null and is_equal_approx(float(splash_mat.get_shader_parameter("color_shift")), 0.0), "SplashScreen logo starts in original blue state")
+	var any_key := InputEventKey.new()
+	any_key.pressed = true
+	any_key.keycode = KEY_K
+	root.push_input(any_key)
+	await process_frame
+	await process_frame
+	_check(current_scene != null and current_scene.name == "StartMenu", "Any keyboard key skips SplashScreen straight to StartMenu")
+	change_scene_to_file("res://scenes/splash_screen.tscn")
+	await process_frame
+	await process_frame
+	var any_click := InputEventMouseButton.new()
+	any_click.pressed = true
+	any_click.button_index = MOUSE_BUTTON_RIGHT
+	root.push_input(any_click)
+	await process_frame
+	await process_frame
+	_check(current_scene != null and current_scene.name == "StartMenu", "Any mouse click skips SplashScreen straight to StartMenu")
+
 	var packed := load("res://scenes/start_menu.tscn") as PackedScene
 	_check(packed != null, "start_menu.tscn loads as PackedScene")
 	var menu = packed.instantiate()
@@ -360,11 +390,18 @@ func _test_start_menu_and_save() -> void:
 	await process_frame
 	_check(s1._credit_popup.visible and s1._close_credit_btn is TextureButton and s1._credits_track.position.y < credit_y_start, "CreditPopup opens full-screen, auto-scrolls upward, and uses TextureButton btn_close")
 	var has_sound_credit := false
+	var has_asset_credit := false
+	var has_ai_claim := false
 	for child in s1._credits_track.get_children():
+		if child is Label and child.text.to_lower().contains("generative ai"):
+			has_ai_claim = true
 		for sub in child.get_children():
-			if sub is Label and sub.text.find("Zhidan Iannov Saaba") != -1 and sub.text.find("Sound Design & Music") != -1:
-				has_sound_credit = true
-	_check(has_sound_credit, "Credits list includes Sound Design & Music by Zhidan Iannov Saaba")
+			if sub is Label:
+				if sub.text.find("Zhidan Iannov Saaba") != -1 and sub.text.find("Sound Design & Music") != -1:
+					has_sound_credit = true
+				if sub.text.find("PixyMoon") != -1:
+					has_asset_credit = true
+	_check(has_sound_credit and has_asset_credit and not has_ai_claim, "Credits list includes Sound Design & Asset Credits without Generative AI claim")
 	s1._close_credit_btn.pressed.emit()
 	await process_frame
 	_check(not s1._credit_popup.visible, "CloseCreditBtn closes CreditPopup cleanly")
@@ -687,19 +724,43 @@ func _test_start_menu_and_save() -> void:
 		end_safety += 1
 	await process_frame
 	_check(gs._last_transition_color.is_equal_approx(expected_pink), "Ending Cutscene uses solid pink checkerboard transition into EndScreen")
-	_check(current_scene != null and current_scene.name == "EndScreen" and current_scene.get_mode() == "victory" and current_scene._bg_rect.color.is_equal_approx(expected_pink) and current_scene._title_lbl.text == "KAMU MENANG!" and not current_scene._subtitle_lbl.visible and current_scene._magician_box.visible and not current_scene._magician_lbl.text.to_lower().contains("sayang sekali") and current_scene._stats_grid.get_child_count() == 4 and current_scene.find_child("EndlessBtn", true, false) == null, "Ending Cutscene opens standalone solid-pink Victory EndScreen with clean single-stat cards and distinct Magician trivia")
+	_check(current_scene != null and current_scene.name == "EndScreen" and current_scene.get_mode() == "victory" and current_scene._bg_rect.color.is_equal_approx(expected_pink) and current_scene._title_lbl.text == "KAMU MENANG!" and not current_scene._subtitle_lbl.visible and current_scene._magician_box.visible and not current_scene._magician_lbl.text.to_lower().contains("sayang sekali") and current_scene._stats_grid.get_child_count() == 4 and current_scene._endless_btn != null and current_scene._endless_btn.visible and not current_scene._endless_btn.disabled, "Ending Cutscene opens standalone solid-pink Victory EndScreen with clickable Mode Endless button and distinct Magician trivia")
 	current_scene._menu_btn.pressed.emit()
 	await process_frame
 	await process_frame
 	_check(current_scene != null and current_scene.name == "StartMenu", "Returned to StartMenu via Victory MenuBtn")
+	_check(not current_scene._btn_endless.disabled and RunState.is_endless_unlocked(), "StartMenu BtnEndless lights up and is clickable after normal Victory")
+	if FileAccess.file_exists(RunState.HIGH_SCORE_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(RunState.HIGH_SCORE_PATH))
+	RunState.endless_just_unlocked = false
 	gs.debug_preview_victory()
 	await process_frame
 	await process_frame
-	_check(current_scene != null and current_scene.name == "IntroCutscene" and current_scene.get_mode() == "ending", "Debug Preview Victory launches win cutscene")
+	var dbg_cut := current_scene
+	_check(dbg_cut != null and dbg_cut.name == "IntroCutscene" and dbg_cut.get_mode() == "ending" and RunState.is_endless_unlocked(), "Debug Preview Victory launches win cutscene and unlocks Endless")
+	var dbg_safety := 0
+	while current_scene == dbg_cut and dbg_safety < 20:
+		dbg_cut.advance()
+		await process_frame
+		dbg_safety += 1
+	await process_frame
+	_check(current_scene != null and current_scene.name == "EndScreen" and current_scene.get_mode() == "victory" and current_scene._unlock_banner.visible and current_scene._endless_btn.visible, "Debug Preview Victory shows Endless unlock banner and Mode Endless button on Victory EndScreen")
+	current_scene._endless_btn.pressed.emit()
+	await process_frame
+	await process_frame
+	_check(current_scene != null and current_scene.name == "MainPrototype" and current_scene.run_state.endless_mode and current_scene.run_state.current_endless_battle() == 1, "Clicking Victory EndScreen EndlessBtn launches Endless Mode Battle #1")
+	current_scene._menu_btn.pressed.emit()
+	await process_frame
+	await process_frame
+	_check(current_scene != null and current_scene.name == "StartMenu" and not current_scene._btn_endless.disabled, "StartMenu BtnEndless stays enabled and clickable after Debug Preview Victory")
+	current_scene._btn_endless.pressed.emit()
+	await process_frame
+	await process_frame
+	_check(current_scene != null and current_scene.name == "MainPrototype" and current_scene.run_state.endless_mode and current_scene.run_state.current_endless_battle() == 1, "Clicking StartMenu BtnEndless launches Endless Mode Battle #1")
 	gs.debug_preview_game_over()
 	await process_frame
 	await process_frame
-	_check(current_scene != null and current_scene.name == "EndScreen" and current_scene.get_mode() == "gameover" and current_scene._bg_rect.color.is_equal_approx(Color("07050a")) and current_scene._title_lbl.text == "GAME OVER" and not current_scene._subtitle_lbl.visible and current_scene._magician_box.visible and current_scene._magician_lbl.text.to_lower().contains("sayang sekali") and current_scene._stats_grid.get_child_count() == 4 and current_scene.find_child("EndlessBtn", true, false) == null, "Debug Preview Game Over opens standalone solid-black EndScreen with clean cards and Game Over Magician trivia")
+	_check(current_scene != null and current_scene.name == "EndScreen" and current_scene.get_mode() == "gameover" and current_scene._bg_rect.color.is_equal_approx(Color("07050a")) and current_scene._title_lbl.text == "GAME OVER" and not current_scene._subtitle_lbl.visible and current_scene._magician_box.visible and current_scene._magician_lbl.text.to_lower().contains("sayang sekali") and current_scene._stats_grid.get_child_count() == 4 and not current_scene._endless_btn.visible, "Debug Preview Game Over opens standalone solid-black EndScreen with clean cards, hidden EndlessBtn, and Game Over Magician trivia")
 	current_scene._menu_btn.pressed.emit()
 	await process_frame
 	await process_frame
@@ -708,6 +769,10 @@ func _test_start_menu_and_save() -> void:
 	await process_frame
 	await process_frame
 	_check(current_scene != null and current_scene.name == "ShopScreen" and current_scene.run_state.coins == 30, "Debug Go to Shop from StartMenu opens ShopScreen with $30 test coins")
+	_check(current_scene._ring_widgets[0]._header_lbl.text == "JEMPOL" and current_scene._ring_widgets[4]._header_lbl.text == "KELINGKING", "Shop finger slot headers show finger names without numeric prefixes")
+	current_scene._show_bell_tooltip()
+	_check(current_scene._shop_tooltip.visible and not current_scene._shop_tooltip._thumb_bg.visible and not current_scene._shop_tooltip._rows_vbox.visible, "Shop Bell tooltip uses compact card layout")
+	current_scene._hide_tooltip()
 	RunState.active_run = null
 	if current_scene != null:
 		current_scene.queue_free()

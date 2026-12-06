@@ -96,7 +96,7 @@ static func _make_comic_slot(bg: Color, border: Color = Color.BLACK, border_w: i
 
 
 func _apply_visual_state() -> void:
-	var finger_title := "%d. %s" % [slot_index + 1, GameTypes.finger_name(slot_index).to_upper()]
+	var finger_title := GameTypes.finger_name(slot_index).to_upper()
 	_header_lbl.text = finger_title
 	_header_lbl.modulate = Color.WHITE
 

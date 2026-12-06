@@ -442,7 +442,8 @@ func _snapshot_debug_run_state(as_victory: bool) -> RunState:
 		rs.equip_ring(0, "gold")
 		rs.equip_ring(1, "nail")
 	if as_victory:
-		rs.endless_unlocked = RunState.is_endless_unlocked()
+		RunState.unlock_endless()
+		rs.endless_unlocked = true
 		rs.lives = maxi(rs.lives, 2)
 		rs.current_life_hp = maxi(rs.current_life_hp, 45)
 	else:

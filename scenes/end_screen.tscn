@@ -155,18 +155,25 @@ mouse_filter = 2
 [node name="BtnRow" type="HBoxContainer" parent="ContentVBox"]
 layout_mode = 2
 size_flags_horizontal = 4
-theme_override_constants/separation = 34
+theme_override_constants/separation = 26
 alignment = 1
 
 [node name="RetryBtn" parent="ContentVBox/BtnRow" instance=ExtResource("6_dialog_btn")]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(280, 44)
+custom_minimum_size = Vector2(267, 44)
 layout_mode = 2
 label_text = "Main Lagi"
 
+[node name="EndlessBtn" parent="ContentVBox/BtnRow" instance=ExtResource("6_dialog_btn")]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(267, 44)
+layout_mode = 2
+label_text = "Mode Endless"
+
 [node name="MenuBtn" parent="ContentVBox/BtnRow" instance=ExtResource("6_dialog_btn")]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(280, 44)
+custom_minimum_size = Vector2(267, 44)
 layout_mode = 2
 label_text = "Menu Utama"
 
@@ -263,6 +270,6 @@ theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 5
 theme_override_fonts/font = ExtResource("4_font_title")
 theme_override_font_sizes/font_size = 18
-text = "MODE ENDLESS TERBUKA! Cek Menu Utama."
+text = "MODE ENDLESS TERBUKA! Mainkan di sini atau Menu Utama."
 horizontal_alignment = 1
 vertical_alignment = 1

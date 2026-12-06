@@ -21,6 +21,7 @@ const COL_BG_GAMEOVER := Color("07050a")
 @onready var _subtitle_lbl: Label = %EndSubtitleLabel
 @onready var _stats_grid: GridContainer = %EndStatsGrid
 @onready var _retry_btn: DialogButton = %RetryBtn
+@onready var _endless_btn: DialogButton = %EndlessBtn
 @onready var _menu_btn: DialogButton = %MenuBtn
 @onready var _magician_box: Control = %MagicianBox
 @onready var _magician_lbl: Label = %MagicianText
@@ -45,9 +46,10 @@ func _ready() -> void:
 	add_child(_voice_player)
 
 	_retry_btn.pressed.connect(_on_retry_pressed)
+	_endless_btn.pressed.connect(_on_endless_pressed)
 	_menu_btn.pressed.connect(_on_menu_pressed)
-	_setup_focus_navigation()
 	_render_screen()
+	_setup_focus_navigation()
 
 
 func _process(delta: float) -> void:
@@ -69,8 +71,12 @@ func _render_screen() -> void:
 	_magician_box.visible = true
 
 	if is_win:
+		if not RunState.is_endless_unlocked():
+			RunState.unlock_endless()
 		var first_unlock := RunState.consume_endless_just_unlocked()
 		run_state.endless_unlocked = RunState.is_endless_unlocked()
+		_endless_btn.visible = true
+		_endless_btn.disabled = false
 		_title_lbl.text = "KAMU MENANG!"
 		_title_lbl.add_theme_color_override("font_color", Color.WHITE)
 		_retry_btn.label_text = "Main Lagi"
@@ -86,6 +92,7 @@ func _render_screen() -> void:
 				btw.tween_property(_unlock_banner, "scale", Vector2.ONE, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 				btw.tween_property(_unlock_banner, "modulate:a", 1.0, 0.22).set_trans(Tween.TRANS_QUAD)
 	else:
+		_endless_btn.visible = false
 		if _unlock_banner != null:
 			_unlock_banner.visible = false
 		if run_state.endless_mode:
@@ -233,14 +240,21 @@ func _make_comic_stat_card(item: Dictionary) -> PanelContainer:
 
 
 func _setup_focus_navigation() -> void:
-	_retry_btn.focus_neighbor_right = _menu_btn.get_path()
-	_retry_btn.focus_neighbor_left = _menu_btn.get_path()
-	_retry_btn.focus_next = _menu_btn.get_path()
-	_retry_btn.focus_previous = _menu_btn.get_path()
-	_menu_btn.focus_neighbor_left = _retry_btn.get_path()
-	_menu_btn.focus_neighbor_right = _retry_btn.get_path()
-	_menu_btn.focus_next = _retry_btn.get_path()
-	_menu_btn.focus_previous = _retry_btn.get_path()
+	var row_btns: Array[Control] = [_retry_btn]
+	if _endless_btn != null and _endless_btn.visible:
+		_endless_btn.focus_mode = Control.FOCUS_ALL
+		row_btns.append(_endless_btn)
+	elif _endless_btn != null:
+		_endless_btn.focus_mode = Control.FOCUS_NONE
+	row_btns.append(_menu_btn)
+	for i in range(row_btns.size()):
+		var cur := row_btns[i]
+		var prev := row_btns[(i - 1 + row_btns.size()) % row_btns.size()]
+		var nxt := row_btns[(i + 1) % row_btns.size()]
+		cur.focus_neighbor_left = prev.get_path()
+		cur.focus_neighbor_right = nxt.get_path()
+		cur.focus_previous = prev.get_path()
+		cur.focus_next = nxt.get_path()
 
 
 func get_mode() -> String:
@@ -254,6 +268,18 @@ func _on_retry_pressed() -> void:
 	RunState.active_run = null
 	RunState.pending_load_from_save = false
 	RunState.pending_endless_start = run_state.endless_mode and _mode != "victory"
+	RunState.clear_save()
+	_goto_scene(MAIN_SCENE_PATH)
+
+
+func _on_endless_pressed() -> void:
+	if _leaving or _mode != "victory":
+		return
+	_leaving = true
+	RunState.active_run = null
+	RunState.pending_load_from_save = false
+	RunState.pending_endless_start = true
+	RunState.tutorial_prompt_pending = false
 	RunState.clear_save()
 	_goto_scene(MAIN_SCENE_PATH)
 

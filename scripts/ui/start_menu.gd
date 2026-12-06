@@ -46,8 +46,12 @@ const CREDIT_SECTIONS := [
 		],
 	},
 ]
-## Tempat menambahkan daftar kredit aset eksternal (musik, SFX, font, dll.) di sini nanti.
-const ASSET_CREDITS: Array[String] = []
+const ASSET_CREDITS: Array[String] = [
+	"Audio (BGM) — Abstraction / Tallbeard Studios (Ben Burnes)",
+	"Audio (SFX) — Kenney, EdgardEdition, qubodup, newagesoup, Wenpire, Valenspire",
+	"Visual (UI Icons) — PixyMoon",
+	"Visual (Fonts) — Dela Gothic One, Days One",
+]
 
 @onready var _spiral_ring: TextureRect = %SpiralRing
 @onready var _char_portrait: TextureRect = %CharPortrait
@@ -404,21 +408,6 @@ func _build_credits_content() -> void:
 		_add_credit_section(String(sec["title"]), sec["entries"])
 	if not ASSET_CREDITS.is_empty():
 		_add_credit_section("ASSET CREDITS", ASSET_CREDITS)
-	var footer_spacer := Control.new()
-	footer_spacer.custom_minimum_size = Vector2(0.0, 14.0)
-	footer_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_credits_track.add_child(footer_spacer)
-	var jam_lbl := Label.new()
-	jam_lbl.text = "BARE HANDS — Gamevidia Arkavidia 11.0\nTema: BACK to BASICS\n\n100% Bebas Generative AI.\nSeluruh aset visual, UI, audio, dan kode dibuat oleh tim."
-	jam_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	jam_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	jam_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	jam_lbl.add_theme_font_override("font", FONT_BODY)
-	jam_lbl.add_theme_font_size_override("font_size", 15)
-	jam_lbl.add_theme_color_override("font_color", Color(0.90, 0.85, 0.96))
-	jam_lbl.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.85))
-	jam_lbl.add_theme_constant_override("outline_size", 2)
-	_credits_track.add_child(jam_lbl)
 
 
 func _add_credit_section(heading: String, entries: Array) -> void:

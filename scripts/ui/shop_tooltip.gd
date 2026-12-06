@@ -55,10 +55,12 @@ static func glove_stats_rows(g_def: GameCatalog.GloveDef) -> Array:
 
 var _thumb_bg: PanelContainer
 var _thumb_tex: TextureRect
+var _top_meta: HBoxContainer
 var _cat_lbl: Label
 var _title_lbl: Label
 var _price_badge: PanelContainer
 var _price_lbl: Label
+var _sep: ColorRect
 var _rows_vbox: VBoxContainer
 var _anim_tw: Tween = null
 
@@ -155,26 +157,26 @@ func _build_ui() -> void:
 	title_box.add_theme_constant_override("separation", 1)
 	hdr.add_child(title_box)
 
-	var top_meta := HBoxContainer.new()
-	top_meta.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top_meta.add_theme_constant_override("separation", 6)
-	title_box.add_child(top_meta)
+	_top_meta = HBoxContainer.new()
+	_top_meta.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_top_meta.add_theme_constant_override("separation", 6)
+	title_box.add_child(_top_meta)
 
 	_cat_lbl = Label.new()
 	_cat_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_cat_lbl.add_theme_font_override("font", FONT_BODY)
 	_cat_lbl.add_theme_font_size_override("font_size", 10)
 	_cat_lbl.add_theme_color_override("font_color", Color("d896ff"))
-	top_meta.add_child(_cat_lbl)
+	_top_meta.add_child(_cat_lbl)
 
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top_meta.add_child(spacer)
+	_top_meta.add_child(spacer)
 
 	_price_badge = PanelContainer.new()
 	_price_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top_meta.add_child(_price_badge)
+	_top_meta.add_child(_price_badge)
 	_price_lbl = Label.new()
 	_price_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_price_lbl.add_theme_font_override("font", FONT_TITLE)
@@ -188,11 +190,11 @@ func _build_ui() -> void:
 	_title_lbl.add_theme_color_override("font_color", Color.WHITE)
 	title_box.add_child(_title_lbl)
 
-	var sep := ColorRect.new()
-	sep.custom_minimum_size = Vector2(0.0, 2.0)
-	sep.color = Color(0.55, 0.22, 0.78, 0.5)
-	sep.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(sep)
+	_sep = ColorRect.new()
+	_sep.custom_minimum_size = Vector2(0.0, 2.0)
+	_sep.color = Color(0.55, 0.22, 0.78, 0.5)
+	_sep.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_sep)
 
 	_rows_vbox = VBoxContainer.new()
 	_rows_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -204,6 +206,15 @@ func show_item(data: Dictionary, anchor_rect: Rect2) -> void:
 	for ch in _rows_vbox.get_children():
 		ch.queue_free()
 
+	var compact := bool(data.get("compact", false))
+	var stats: Array = data.get("stats", [])
+	custom_minimum_size = Vector2.ZERO if compact else Vector2(276.0, 0.0)
+	_thumb_bg.visible = not compact
+	_top_meta.visible = not compact
+	_sep.visible = not compact and not stats.is_empty()
+	_rows_vbox.visible = not compact and not stats.is_empty()
+	_title_lbl.add_theme_font_size_override("font_size", 13 if compact else 14)
+
 	_thumb_tex.texture = data.get("thumb", null)
 	_thumb_tex.modulate = data.get("thumb_tint", Color.WHITE)
 	_cat_lbl.text = String(data.get("category", "ITEM")).to_upper()
@@ -211,7 +222,7 @@ func show_item(data: Dictionary, anchor_rect: Rect2) -> void:
 	_title_lbl.text = String(data.get("title", ""))
 
 	var badge_text := String(data.get("badge", ""))
-	_price_badge.visible = not badge_text.is_empty()
+	_price_badge.visible = (not compact) and not badge_text.is_empty()
 	if _price_badge.visible:
 		_price_lbl.text = badge_text
 		_price_lbl.add_theme_color_override("font_color", data.get("badge_col", UiTheme.COL_GOLD))
@@ -229,9 +240,10 @@ func show_item(data: Dictionary, anchor_rect: Rect2) -> void:
 	var panel_sb := get_theme_stylebox("panel") as StyleBoxFlat
 	if panel_sb != null:
 		panel_sb.border_color = data.get("accent", Color(0.76, 0.24, 1.0))
+		panel_sb.content_margin_top = 5.0 if compact else 8.0
+		panel_sb.content_margin_bottom = 6.0 if compact else 9.0
 
-	var stats: Array = data.get("stats", [])
-	for st in stats:
+	for st in ([] if compact else stats):
 		var row := HBoxContainer.new()
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_theme_constant_override("separation", 7)

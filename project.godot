@@ -11,8 +11,12 @@ config_version=5
 [application]
 
 config/name="BARE HANDS"
-run/main_scene="res://scenes/start_menu.tscn"
+run/main_scene="res://scenes/splash_screen.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
+boot_splash/bg_color=Color(0.025, 0.032, 0.062, 1)
+boot_splash/show_image=true
+boot_splash/image="res://assets/ui/menu/logo_bare_hands.png"
+boot_splash/fullsize=false
 config/icon="res://icon.svg"
 
 [autoload]
@@ -40,3 +44,4 @@ theme/custom="res://assets/ui/game_theme.tres"
 rendering_device/driver.windows="d3d12"
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
+environment/defaults/default_clear_color=Color(0.025, 0.032, 0.062, 1)
