@@ -7,6 +7,8 @@ const CUTSCENE_SCENE_PATH := "res://scenes/intro_cutscene.tscn"
 const SHOP_SCENE_PATH := "res://scenes/shop.tscn"
 const END_SCREEN_SCENE_PATH := "res://scenes/end_screen.tscn"
 const CharacterVoiceUtil := preload("res://scripts/audio/character_voice.gd")
+const ShopTooltipUtil := preload("res://scripts/ui/shop_tooltip.gd")
+const TutorialOverlayType := preload("res://scripts/ui/tutorial_overlay.gd")
 
 const TEX_EH_ROCK := preload("res://assets/characters/hands/enemy/enemy_hand_rock.png")
 const TEX_EH_SCISSOR := preload("res://assets/characters/hands/enemy/enemy_hand_scissors.png")
@@ -98,8 +100,11 @@ var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var selected_gesture: GameTypes.Gesture = GameTypes.Gesture.ROCK
 var _last_enemy_id: String = ""
 var _resolving_turn: bool = false
+var _char_transitioning: bool = false
+var _skip_transition_hold: bool = false
 var _leaving: bool = false
 var _clash_tween: Tween = null
+var _char_transition_tween: Tween = null
 var _hand_intro_tween: Tween = null
 var _hand_pose_tween: Tween = null
 var _hand_hurt_tween: Tween = null
@@ -108,7 +113,10 @@ var _dial_fade_tween: Tween = null
 var _dial_shake_tween: Tween = null
 var _impact_seq: int = 0
 var _turn_seq: int = 0
+var _char_transition_seq: int = 0
 var _bell_ring_seq: int = 0
+var _enemy_box_home_pos: Vector2 = Vector2.ZERO
+var _speech_bubble_home_pos: Vector2 = Vector2.ZERO
 var _portrait_base_pos: Dictionary = {}
 var _portrait_tweens: Dictionary = {}
 var _last_avatar_fx: Dictionary = {}
@@ -126,6 +134,9 @@ var _quip_state: Dictionary = {}
 var _hand_tex_cache_glove: String = ""
 var _hand_tex_cache: Dictionary = {}
 var _ring_tex_cache: Dictionary = {}
+var _last_displayed_coins: int = -1
+var _battle_tooltip: ShopTooltipUtil
+var _tooltip_owner: Control = null
 
 @onready var _tabletop_area: Control = %TabletopArea
 @onready var _law_dial: Control = %LawDial
@@ -172,6 +183,8 @@ var _ring_tex_cache: Dictionary = {}
 @onready var _enemy_hp_lbl: Label = %EnemyHpLabel
 @onready var _bag_container: HBoxContainer = %BagContainer
 @onready var _enemy_curse_row: HBoxContainer = %EnemyCurseRow
+@onready var _card_enemy_box: Control = %CardEnemyBox
+@onready var _speech_bubble: Control = %SpeechBubble
 @onready var _card_stage_box: TextureRect = %CardStageBox
 @onready var _layer_title_lbl: Label = %LayerTitleLabel
 @onready var _card_turn: TextureRect = %CardTurn
@@ -179,6 +192,7 @@ var _ring_tex_cache: Dictionary = {}
 @onready var _bell_btn: TextureButton = %BellBtn
 @onready var _bell_hint_lbl: Label = %BellHintLabel
 
+@onready var _tutorial_overlay: TutorialOverlayType = %TutorialOverlay
 @onready var _pause_popup: ColorRect = %PausePopup
 @onready var _resume_btn: DialogButton = %ResumeBtn
 @onready var _restart_btn: DialogButton = %RestartBtn
@@ -189,6 +203,11 @@ func _ready() -> void:
 	rng.randomize()
 	_portrait_base_pos[_player_portrait_frame] = _player_portrait_frame.position
 	_portrait_base_pos[_enemy_portrait_frame] = _enemy_portrait_frame.position
+	_enemy_box_home_pos = _card_enemy_box.position
+	_speech_bubble_home_pos = _speech_bubble.position
+	_card_enemy_box.pivot_offset = _card_enemy_box.size * 0.5
+	_speech_bubble.pivot_offset = _speech_bubble.size * 0.5
+	_card_stage_box.pivot_offset = _card_stage_box.size * 0.5
 	for entry in _dial_gesture_slots():
 		var icon: TextureRect = entry["icon"]
 		_dial_icon_base_pos[icon] = icon.position
@@ -216,12 +235,18 @@ func _ready() -> void:
 	_law_sfx_chime.name = "LawCueChime"
 	_law_sfx_chime.bus = &"SFX"
 	add_child(_law_sfx_chime)
+	_battle_tooltip = ShopTooltipUtil.new()
+	_battle_tooltip.name = "BattleTooltip"
+	add_child(_battle_tooltip)
+	_player_portrait_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_enemy_name_lbl.mouse_filter = Control.MOUSE_FILTER_PASS
 	_connect_signals()
 
 	if RunState.active_run != null:
 		run_state = RunState.active_run
 		RunState.active_run = null
 		_start_next_battle()
+		_maybe_start_battle_tutorial()
 		return
 	if RunState.pending_load_from_save:
 		RunState.pending_load_from_save = false
@@ -233,6 +258,7 @@ func _ready() -> void:
 				_start_next_battle()
 			return
 	_start_new_run()
+	_maybe_start_battle_tutorial()
 
 
 func _process(delta: float) -> void:
@@ -242,11 +268,12 @@ func _process(delta: float) -> void:
 	CharacterVoiceUtil.tick_bubble(delta, _quip_state, _enemy_quip_lbl, _voice_player, voice_id)
 
 
-func _speak_enemy_quip(text: String) -> void:
-	CharacterVoiceUtil.start_bubble(_quip_state, _enemy_quip_lbl, text)
+func _speak_enemy_quip(text: String, mood: String = "neutral") -> void:
+	var voice_id := combat.enemy_def.id if combat != null and combat.enemy_def != null else "bruiser"
+	CharacterVoiceUtil.start_bubble(_quip_state, _enemy_quip_lbl, text, mood, voice_id)
 func _connect_signals() -> void:
 	_btn_pause.pressed.connect(func() -> void:
-		if _resolving_turn or _is_leaving_or_transitioning():
+		if _is_turn_busy() or _is_leaving_or_transitioning():
 			return
 		_open_pause_popup()
 	)
@@ -263,9 +290,21 @@ func _connect_signals() -> void:
 	)
 	_menu_btn.pressed.connect(_on_menu_pressed)
 	_enemy_portrait_btn.pressed.connect(_on_poke_enemy)
+	_enemy_portrait_btn.mouse_entered.connect(func() -> void: _show_enemy_tooltip(_enemy_portrait_btn))
+	_enemy_portrait_btn.mouse_exited.connect(func() -> void: _hide_tooltip_for(_enemy_portrait_btn))
+	_enemy_name_lbl.mouse_entered.connect(func() -> void: _show_enemy_tooltip(_enemy_name_lbl))
+	_enemy_name_lbl.mouse_exited.connect(func() -> void: _hide_tooltip_for(_enemy_name_lbl))
+	_player_box.mouse_entered.connect(_show_player_tooltip)
+	_player_box.mouse_exited.connect(func() -> void: _hide_tooltip_for(_player_box))
 	_bell_btn.pressed.connect(_on_bell_pressed)
-	_bell_btn.mouse_entered.connect(func() -> void: _bell_btn.scale = Vector2(1.05, 1.05))
-	_bell_btn.mouse_exited.connect(func() -> void: _bell_btn.scale = Vector2.ONE)
+	_bell_btn.mouse_entered.connect(func() -> void:
+		_bell_btn.scale = Vector2(1.05, 1.05)
+		_show_bell_tooltip()
+	)
+	_bell_btn.mouse_exited.connect(func() -> void:
+		_bell_btn.scale = Vector2.ONE
+		_hide_tooltip_for(_bell_btn)
+	)
 	_magician_btn.pressed.connect(_on_magician_flip_pressed)
 	_hp_bar.value_changed.connect(func(_v: float) -> void: _sync_hp_bar_shader(_hp_bar, _player_hp_graphic))
 	_enemy_hp_bar.value_changed.connect(func(_v: float) -> void: _sync_hp_bar_shader(_enemy_hp_bar, _enemy_hp_graphic))
@@ -275,7 +314,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _is_leaving_or_transitioning():
 		return
 	if event is InputEventKey and event.pressed and not event.echo and not _has_shortcut_modifier(event) and event.keycode == KEY_ESCAPE:
-		if not _resolving_turn:
+		if not _resolving_turn and not _char_transitioning:
 			if _pause_popup.visible:
 				_close_pause_popup()
 			else:
@@ -283,7 +322,18 @@ func _unhandled_input(event: InputEvent) -> void:
 			_mark_input_handled()
 		return
 
-	if _pause_popup.visible or _resolving_turn:
+	if _char_transitioning and not _pause_popup.visible:
+		var is_skip_key: bool = (event is InputEventKey and event.pressed and not event.echo and not _has_shortcut_modifier(event) and event.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER])
+		var is_skip_click: bool = (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT)
+		if is_skip_key or is_skip_click:
+			if bool(_quip_state.get("active", false)):
+				CharacterVoiceUtil.finish_bubble(_quip_state, _enemy_quip_lbl)
+			else:
+				_skip_transition_hold = true
+			_mark_input_handled()
+		return
+
+	if _pause_popup.visible or _is_turn_busy():
 		return
 
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -332,21 +382,89 @@ func _get_audio() -> Node:
 	return get_node_or_null("/root/AudioManager")
 
 
+func _is_turn_busy() -> bool:
+	return _resolving_turn or _char_transitioning or (_tutorial_overlay != null and _tutorial_overlay.is_open())
+
+
+func _maybe_start_battle_tutorial() -> void:
+	if not RunState.tutorial_prompt_pending or _tutorial_overlay == null:
+		return
+	_hide_tooltip()
+	RunState.tutorial_prompt_pending = false
+	var steps: Array[Dictionary] = [
+		{
+			"nodes": [_law_dial],
+			"pad": 12.0,
+			"anchor": "top_left",
+			"mood": "mystery",
+			"text": "Lihat [color=#7C00C8]roda di tengah[/color] ini. Kertas bungkus Batu, Batu pecahin Gunting, Gunting potong Kertas. Pilih gesturmu pakai [color=#7C00C8]angka 1 sampai 3[/color], [color=#7C00C8]tombol panah[/color], atau [color=#7C00C8]scroll wheel mouse-mu[/color].",
+		},
+		{
+			"nodes": [_card_enemy_box],
+			"pad": 10.0,
+			"anchor": "bottom_mid",
+			"mood": "mystery",
+			"text": "Di kanan atas ada [color=#7C00C8]HP lawan[/color] sama [color=#7C00C8]isi kantongnya[/color]. Hitung dulu apa yang tersisa di kantong itu sebelum kamu nebak langkah.",
+		},
+		{
+			"nodes": [_card_enemy_box, _card_stage_box],
+			"pad": 10.0,
+			"anchor": "top_center",
+			"mood": "mystery",
+			"text": "Di tiap laga berikutnya, kamu bakal ketemu [color=#7C00C8]lawan baru[/color] dengan trik beda. Amati [color=#7C00C8]pola langkahnya[/color], dan arahkan kursor ke potret lawan buat cek [color=#7C00C8]aturan khusus[/color] mereka.",
+		},
+		{
+			"nodes": [_player_box],
+			"pad": 10.0,
+			"anchor": "top_center",
+			"mood": "mystery",
+			"text": "Kiri bawah ini [color=#7C00C8]HP[/color] sama [color=#7C00C8]tiga nyawamu[/color]. Kalau HP habis, satu hati pecah tapi HP balik penuh lagi. Oh iya, [color=#7C00C8]sarung tanganmu[/color] itu punya efek khusus juga, tapi santai aja, nanti aku jelasin pas udah sampai di toko.",
+		},
+		{
+			"nodes": [_coins_lbl, _bell_btn],
+			"pad": 14.0,
+			"anchor": "bottom_left",
+			"mood": "smug",
+			"text": "Kalau sudah siap, tekan [color=#7C00C8]bel[/color] di kanan bawah atau pencet [color=#7C00C8]Spasi[/color]. Menang adu tangan ngasih kamu [color=#7C00C8]koin[/color] buat belanja nanti.",
+		},
+	]
+	_tutorial_overlay.start_prompt_and_steps(
+		steps,
+		func() -> void:
+			run_state.tutorial_active = true
+			run_state.save_to_disk(false)
+			_sync_magician_btn(),
+		func() -> void:
+			run_state.tutorial_active = false
+			run_state.tutorial_shop_done = true
+			run_state.save_to_disk(false)
+	)
+	_sync_magician_btn()
+
+
 func _start_new_run() -> void:
 	run_state.reset_run()
 	_last_enemy_id = ""
+	_last_displayed_coins = -1
 	_leaving = false
+	if _tutorial_overlay != null:
+		_tutorial_overlay.close_immediate()
 	_close_pause_popup()
 	_start_next_battle()
 
 
-func _start_next_battle() -> void:
+func _start_next_battle(from_char_transition: bool = false) -> void:
+	var preserved_seq := _char_transition_seq
 	_kill_battle_tweens()
+	if from_char_transition:
+		_char_transition_seq = preserved_seq
+		_char_transitioning = true
 	_resolving_turn = false
 	_leaving = false
 	_bell_hint_lbl.text = "[SPASI]"
 	_bell_btn.modulate = Color.WHITE
-	_bell_btn.tooltip_text = UiTheme.wrap_tooltip("Gebrak Bel!\nMengadu gestur pilihanmu melawan tangan musuh. Pintasan: [SPASI]")
+	_bell_btn.tooltip_text = ""
+	_hide_tooltip()
 
 	var enc := run_state.current_encounter_type()
 	var enemy_id := _pick_enemy_id(enc)
@@ -365,9 +483,17 @@ func _start_next_battle() -> void:
 	_triangle_visuals.modulate.a = 1.0
 	_last_boss_law_fx = ""
 	_law_dial.rotation = 0.0
+	_law_dial.scale = Vector2.ONE
+	_broken_edge_icon.pivot_offset = Vector2(9.0, 64.0)
+	_broken_edge_icon.scale = Vector2.ONE
 	_reset_dial_gesture_icons()
 	_card_turn.texture = TEX_TURN_PLAYER
-	_speak_enemy_quip(_pick_quip("intro", "..."))
+	var intro_quip := _pick_quip("intro", "...")
+	if not from_char_transition:
+		_speak_enemy_quip(intro_quip, "intro")
+	else:
+		_enemy_quip_lbl.text = ""
+		CharacterVoiceUtil.finish_bubble(_quip_state, _enemy_quip_lbl)
 	_reset_avatar_feedback(_player_portrait_frame, _player_portrait)
 	_reset_avatar_feedback(_enemy_portrait_frame, _enemy_portrait_btn)
 	_set_enemy_portrait_state("neutral")
@@ -391,6 +517,8 @@ func _start_next_battle() -> void:
 		audio.play_character_bgm(combat.enemy_def.id)
 	run_state.save_to_disk(false)
 	_refresh_all()
+	if from_char_transition and DisplayServer.get_name() != "headless":
+		_play_character_enter_transition(preserved_seq, intro_quip)
 
 
 func _pick_enemy_id(enc: GameTypes.EncounterType) -> String:
@@ -464,7 +592,7 @@ func _cycle_gesture(dir: int, silent: bool = false) -> void:
 
 
 func _on_poke_enemy() -> void:
-	if combat == null or _resolving_turn or _pause_popup.visible or _is_leaving_or_transitioning():
+	if combat == null or _is_turn_busy() or _pause_popup.visible or _is_leaving_or_transitioning():
 		return
 	var audio := _get_audio()
 	if audio != null:
@@ -472,7 +600,7 @@ func _on_poke_enemy() -> void:
 	_set_enemy_portrait_state("hurt")
 	_enemy_fx_icon.texture = TEX_FX_EXCLAIM
 	_enemy_fx_icon.visible = true
-	_speak_enemy_quip(_pick_quip("poke", "Jangan sentuh!"))
+	_speak_enemy_quip(_pick_quip("poke", "Jangan sentuh!"), "poke")
 
 
 func _ring_bell_visual() -> void:
@@ -493,7 +621,7 @@ func _ring_bell_visual() -> void:
 
 
 func _on_magician_flip_pressed() -> void:
-	if _resolving_turn or _pause_popup.visible or _is_leaving_or_transitioning():
+	if _is_turn_busy() or _pause_popup.visible or _is_leaving_or_transitioning():
 		return
 	if combat != null and combat.try_magician_flip():
 		var audio := _get_audio()
@@ -504,7 +632,7 @@ func _on_magician_flip_pressed() -> void:
 
 
 func _on_bell_pressed() -> void:
-	if combat == null or combat.battle_over or _resolving_turn or _pause_popup.visible or _is_leaving_or_transitioning():
+	if combat == null or combat.battle_over or _is_turn_busy() or _pause_popup.visible or _is_leaving_or_transitioning():
 		return
 	if not combat.can_player_pick_gesture(selected_gesture):
 		_cycle_gesture(1)
@@ -649,14 +777,118 @@ func _apply_turn_impact(
 
 func _complete_turn_resolution(rock_newly_locked: bool) -> void:
 	if combat.battle_over:
-		if combat.player_won_battle:
-			_handle_battle_victory()
+		if DisplayServer.get_name() == "headless":
+			if combat.player_won_battle:
+				_handle_battle_victory()
+			else:
+				_go_to_game_over()
 		else:
-			_go_to_game_over()
+			_transition_after_battle_end()
 	else:
 		_card_turn.texture = TEX_TURN_PLAYER
 		if rock_newly_locked:
 			_play_dial_icon_feedback(GameTypes.Gesture.ROCK, true, false)
+
+
+func _transition_after_battle_end() -> void:
+	if _char_transitioning or combat == null:
+		return
+	_char_transitioning = true
+	_skip_transition_hold = false
+	_char_transition_seq += 1
+	var my_seq := _char_transition_seq
+	_sync_magician_btn()
+
+	while combat != null and bool(_quip_state.get("active", false)) and is_inside_tree() and my_seq == _char_transition_seq and not _leaving:
+		await get_tree().process_frame
+
+	var hold_elapsed := 0.0
+	while hold_elapsed < 0.42 and not _skip_transition_hold and is_inside_tree() and my_seq == _char_transition_seq and not _leaving:
+		await get_tree().process_frame
+		hold_elapsed += get_process_delta_time()
+
+	if my_seq != _char_transition_seq or _leaving or combat == null:
+		return
+
+	await _play_character_exit_transition(my_seq)
+	if my_seq != _char_transition_seq or _leaving or combat == null:
+		return
+
+	if not combat.player_won_battle:
+		_char_transitioning = false
+		_go_to_game_over()
+	else:
+		_handle_battle_victory(true)
+
+
+func _play_character_exit_transition(my_seq: int) -> void:
+	if _card_enemy_box == null or _speech_bubble == null or not is_inside_tree():
+		return
+	if _char_transition_tween != null and _char_transition_tween.is_valid():
+		_char_transition_tween.kill()
+	if _law_sfx_player != null:
+		_law_sfx_player.stream = SFX_LAW_FLIP
+		_law_sfx_player.volume_db = -5.0
+		_law_sfx_player.pitch_scale = 0.85
+		_law_sfx_player.play()
+	_card_enemy_box.pivot_offset = _card_enemy_box.size * 0.5
+	_speech_bubble.pivot_offset = _speech_bubble.size * 0.5
+	_card_stage_box.pivot_offset = _card_stage_box.size * 0.5
+
+	var tw := create_tween().set_parallel(true)
+	_char_transition_tween = tw
+	tw.tween_property(_speech_bubble, "scale", Vector2(0.55, 0.55), 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	tw.tween_property(_speech_bubble, "modulate:a", 0.0, 0.16).set_trans(Tween.TRANS_QUAD)
+	tw.tween_property(_card_enemy_box, "position:x", _enemy_box_home_pos.x + 330.0, 0.26).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	tw.tween_property(_card_enemy_box, "rotation", deg_to_rad(8.0), 0.26).set_trans(Tween.TRANS_QUAD)
+	tw.tween_property(_card_enemy_box, "modulate:a", 0.0, 0.24).set_trans(Tween.TRANS_QUAD)
+	tw.tween_property(_card_stage_box, "scale", Vector2(0.88, 0.88), 0.20).set_trans(Tween.TRANS_QUAD)
+	await tw.finished
+	if my_seq != _char_transition_seq:
+		return
+
+
+func _play_character_enter_transition(my_seq: int, intro_quip: String) -> void:
+	if _card_enemy_box == null or _speech_bubble == null or not is_inside_tree():
+		_char_transitioning = false
+		_sync_magician_btn()
+		_speak_enemy_quip(intro_quip, "intro")
+		return
+	if _char_transition_tween != null and _char_transition_tween.is_valid():
+		_char_transition_tween.kill()
+	if _law_sfx_player != null:
+		_law_sfx_player.stream = SFX_LAW_FLIP
+		_law_sfx_player.volume_db = -4.5
+		_law_sfx_player.pitch_scale = 1.22
+		_law_sfx_player.play()
+	_card_enemy_box.pivot_offset = _card_enemy_box.size * 0.5
+	_speech_bubble.pivot_offset = _speech_bubble.size * 0.5
+	_card_stage_box.pivot_offset = _card_stage_box.size * 0.5
+
+	_card_enemy_box.position = Vector2(_enemy_box_home_pos.x + 330.0, _enemy_box_home_pos.y)
+	_card_enemy_box.rotation = deg_to_rad(-7.0)
+	_card_enemy_box.scale = Vector2(1.06, 0.94)
+	_card_enemy_box.modulate.a = 0.0
+	_speech_bubble.scale = Vector2(0.45, 0.45)
+	_speech_bubble.modulate.a = 0.0
+	_card_stage_box.scale = Vector2(1.16, 0.88)
+
+	var tw := create_tween().set_parallel(true)
+	_char_transition_tween = tw
+	tw.tween_property(_card_enemy_box, "position", _enemy_box_home_pos, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_card_enemy_box, "rotation", 0.0, 0.30).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_card_enemy_box, "scale", Vector2.ONE, 0.30).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_card_enemy_box, "modulate:a", 1.0, 0.20).set_trans(Tween.TRANS_QUAD)
+	tw.tween_property(_card_stage_box, "scale", Vector2.ONE, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_speech_bubble, "scale", Vector2.ONE, 0.22).set_delay(0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_speech_bubble, "modulate:a", 1.0, 0.16).set_delay(0.16).set_trans(Tween.TRANS_QUAD)
+	tw.finished.connect(func() -> void:
+		if my_seq != _char_transition_seq:
+			return
+		_char_transitioning = false
+		_sync_magician_btn()
+		_speak_enemy_quip(intro_quip, "intro")
+	)
 
 
 func _apply_turn_visuals(
@@ -669,6 +901,7 @@ func _apply_turn_visuals(
 	hurt_flash: bool
 ) -> void:
 	var quip_text := ""
+	var quip_mood := "neutral"
 	var audio := _get_audio()
 	match outcome:
 		GameTypes.Outcome.WIN:
@@ -688,14 +921,17 @@ func _apply_turn_visuals(
 				_play_avatar_feedback(_player_portrait_frame, _player_portrait, AVATAR_GREEN_FLASH, false)
 			if dmg_e > 0 and dmg_e <= 12 and combat.enemy_def.quips.has("small_hit"):
 				quip_text = _pick_quip("small_hit", "")
+				quip_mood = "small_hit"
 			else:
 				quip_text = _pick_quip("hurt", "")
+				quip_mood = "hurt"
 		GameTypes.Outcome.DRAW:
 			_set_enemy_portrait_state("neutral")
 			_set_player_portrait_state("neutral")
 			_enemy_fx_icon.visible = false
 			_play_player_hand_outcome_feedback(false)
 			quip_text = _pick_quip("draw", "")
+			quip_mood = "draw"
 			if rep.get("poisoned", false):
 				_play_avatar_feedback(_player_portrait_frame, _player_portrait, AVATAR_RED_FLASH, true)
 		GameTypes.Outcome.LOSE:
@@ -710,18 +946,22 @@ func _apply_turn_visuals(
 			if int(rep.get("damage_to_player", 0)) > 0 or rep.get("poisoned", false):
 				_play_avatar_feedback(_player_portrait_frame, _player_portrait, AVATAR_RED_FLASH, true)
 			quip_text = _pick_quip("win", "")
+			quip_mood = "win"
 
 	if rep["boss_event"] == "invert":
 		quip_text = _pick_quip("invert", "Aturan berubah.")
+		quip_mood = "invert"
 	elif rep["boss_event"] == "break_edge":
 		quip_text = _pick_quip("break_edge", "Satu jalur putus!")
+		quip_mood = "break_edge"
 	elif rep.get("bag_refilled", false):
 		var enrage_q := _pick_quip("enrage", "")
 		if enrage_q != "":
 			quip_text = enrage_q
+			quip_mood = "enrage"
 
 	if quip_text != "":
-		_speak_enemy_quip(quip_text)
+		_speak_enemy_quip(quip_text, quip_mood)
 
 	var boss_ev := str(rep.get("boss_event", ""))
 	var has_law_fx := (boss_ev == "invert" or boss_ev == "break_edge")
@@ -771,8 +1011,8 @@ func _play_boss_law_effect(boss_ev: String) -> void:
 		_law_dial.scale = Vector2(1.22, 1.22)
 		_law_tween.tween_property(_law_dial, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 		if _broken_edge_icon != null:
-			_broken_edge_icon.pivot_offset = _broken_edge_icon.size * 0.5
-			_broken_edge_icon.scale = Vector2(2.3, 2.3)
+			_broken_edge_icon.pivot_offset = Vector2(9.0, 64.0)
+			_broken_edge_icon.scale = Vector2(2.0, 2.0)
 			_law_tween.tween_property(_broken_edge_icon, "scale", Vector2.ONE, 0.36).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 	if _dial_shake_tween != null and _dial_shake_tween.is_valid():
@@ -979,11 +1219,12 @@ func _play_player_hand_hurt_feedback() -> void:
 	shake_tw.tween_property(_hand_visual, "position", Vector2.ZERO, 0.05)
 
 
-func _handle_battle_victory() -> void:
+func _handle_battle_victory(from_char_transition: bool = false) -> void:
 	var enc := run_state.current_encounter_type()
 	var clear_coins := 4 if enc == GameTypes.EncounterType.NORMAL else (6 if enc == GameTypes.EncounterType.ELITE else 10)
 	run_state.coins += clear_coins
 	run_state.battles_won += 1
+	_last_displayed_coins = UiTheme.update_coin_display(_coins_lbl, run_state.coins, _last_displayed_coins)
 
 	if run_state.layer == 5 and enc == GameTypes.EncounterType.BOSS:
 		run_state.endless_unlocked = true
@@ -994,7 +1235,7 @@ func _handle_battle_victory() -> void:
 	if go_shop:
 		_go_to_shop()
 	else:
-		_start_next_battle()
+		_start_next_battle(from_char_transition)
 
 
 func debug_skip_battle() -> void:
@@ -1017,6 +1258,8 @@ func _go_to_shop() -> void:
 	_turn_seq += 1
 	_impact_seq += 1
 	_kill_battle_tweens()
+	if _tutorial_overlay != null:
+		_tutorial_overlay.close_immediate()
 	_close_pause_popup()
 	RunState.active_run = run_state
 	run_state.save_to_disk(true)
@@ -1075,7 +1318,7 @@ func _on_menu_pressed() -> void:
 
 
 func _refresh_all() -> void:
-	_coins_lbl.text = "$ %d" % run_state.coins
+	_last_displayed_coins = UiTheme.update_coin_display(_coins_lbl, run_state.coins, _last_displayed_coins)
 	_layer_title_lbl.text = LAYER_TITLES[clampi(run_state.layer - 1, 0, LAYER_TITLES.size() - 1)]
 
 	match run_state.encounter_index:
@@ -1093,15 +1336,10 @@ func _refresh_all() -> void:
 
 
 func _refresh_battle() -> void:
+	_hide_tooltip()
 	_enemy_name_lbl.text = combat.enemy_def.display_name
-	var atk_extra := " (x%.1f!)" % combat.gambler_damage_mult if combat.gambler_damage_mult > 1.0 else ""
-	var enrage_extra := " | Marah x%d" % combat.enrage_stacks if combat.enrage_stacks > 0 else ""
-	var enemy_tip := UiTheme.wrap_tooltip("%s  |  ATK: %d%s%s\nEfek: %s\n(Klik avatar untuk menyentuh)" % [
-		combat.enemy_def.display_name, combat.enemy_attack, atk_extra, enrage_extra, combat.enemy_def.gimmick_desc
-	])
-	_enemy_portrait_btn.tooltip_text = enemy_tip
-	_enemy_name_lbl.mouse_filter = Control.MOUSE_FILTER_PASS
-	_enemy_name_lbl.tooltip_text = enemy_tip
+	_enemy_portrait_btn.tooltip_text = ""
+	_enemy_name_lbl.tooltip_text = ""
 	_enemy_hp_bar.max_value = combat.enemy_max_hp
 	_sync_hp_bar_shader(_enemy_hp_bar, _enemy_hp_graphic)
 	var e_hp_tw := create_tween()
@@ -1118,10 +1356,22 @@ func _refresh_battle() -> void:
 			continue
 		var pill := Label.new()
 		pill.text = "[%s]" % cdef.display_name
-		pill.tooltip_text = UiTheme.wrap_tooltip(cdef.desc)
+		pill.tooltip_text = ""
 		pill.mouse_filter = Control.MOUSE_FILTER_STOP
 		pill.add_theme_color_override("font_color", Color("7a00b8"))
 		pill.add_theme_font_size_override("font_size", 11)
+		var curse_title := cdef.display_name
+		var curse_desc := cdef.desc
+		pill.mouse_entered.connect(func() -> void:
+			_show_tooltip_for(pill, {
+				"category": "KUTUKAN",
+				"title": curse_title,
+				"thumb": ShopTooltipUtil.stat_icon("magic"),
+				"accent": Color("b65cff"),
+				"stats": [{"icon": "magic", "text": curse_desc}],
+			}, pill.get_global_rect())
+		)
+		pill.mouse_exited.connect(func() -> void: _hide_tooltip_for(pill))
 		_enemy_curse_row.add_child(pill)
 
 	# Enemy bag counts (Rock, Scissors, Paper, Hidden ?)
@@ -1137,9 +1387,9 @@ func _refresh_battle() -> void:
 		else:
 			counts[item["gesture"]] = int(counts[item["gesture"]]) + 1
 
-	_add_bag_counter(TEX_ICO_PAPER, counts[GameTypes.Gesture.PAPER], "Stok Kertas terlihat")
-	_add_bag_counter(TEX_ICO_SCISSOR, counts[GameTypes.Gesture.SCISSORS], "Stok Gunting terlihat")
-	_add_bag_counter(TEX_ICO_ROCK, counts[GameTypes.Gesture.ROCK], "Stok Batu terlihat")
+	_add_bag_counter(TEX_ICO_PAPER, counts[GameTypes.Gesture.PAPER], "Stok Kertas", "paper")
+	_add_bag_counter(TEX_ICO_SCISSOR, counts[GameTypes.Gesture.SCISSORS], "Stok Gunting", "scissors")
+	_add_bag_counter(TEX_ICO_ROCK, counts[GameTypes.Gesture.ROCK], "Stok Batu", "rock")
 	if hidden_count > 0:
 		_add_mystery_bag_counter(hidden_count)
 
@@ -1156,7 +1406,7 @@ func _refresh_battle() -> void:
 
 func _sync_magician_btn() -> void:
 	_magician_btn.visible = combat != null and run_state.glove_id == "magician" and combat.glove_effects_enabled()
-	_magician_btn.disabled = combat == null or combat.magician_flip_used or _resolving_turn or combat.battle_over
+	_magician_btn.disabled = combat == null or combat.magician_flip_used or _is_turn_busy() or combat.battle_over
 
 
 func _setup_modal_focus_navigation() -> void:
@@ -1172,6 +1422,7 @@ func _setup_modal_focus_navigation() -> void:
 
 
 func _open_pause_popup() -> void:
+	_hide_tooltip()
 	_pause_popup.visible = true
 	if is_inside_tree():
 		_resume_btn.grab_focus()
@@ -1193,16 +1444,31 @@ func _is_leaving_or_transitioning() -> bool:
 
 
 func _kill_battle_tweens() -> void:
-	for tw: Tween in [_clash_tween, _hand_intro_tween, _hand_pose_tween, _hand_hurt_tween, _impact_tween, _dial_fade_tween, _dial_shake_tween]:
+	_char_transition_seq += 1
+	_char_transitioning = false
+	for tw: Tween in [_clash_tween, _char_transition_tween, _hand_intro_tween, _hand_pose_tween, _hand_hurt_tween, _impact_tween, _dial_fade_tween, _dial_shake_tween]:
 		if tw != null and tw.is_valid():
 			tw.kill()
 	_clash_tween = null
+	_char_transition_tween = null
 	_hand_intro_tween = null
 	_hand_pose_tween = null
 	_hand_hurt_tween = null
 	_impact_tween = null
 	_dial_fade_tween = null
 	_dial_shake_tween = null
+	if _card_enemy_box != null:
+		_card_enemy_box.position = _enemy_box_home_pos
+		_card_enemy_box.rotation = 0.0
+		_card_enemy_box.scale = Vector2.ONE
+		_card_enemy_box.modulate = Color.WHITE
+	if _speech_bubble != null:
+		_speech_bubble.position = _speech_bubble_home_pos
+		_speech_bubble.rotation = 0.0
+		_speech_bubble.scale = Vector2.ONE
+		_speech_bubble.modulate = Color.WHITE
+	if _card_stage_box != null:
+		_card_stage_box.scale = Vector2.ONE
 	if _tabletop_area != null:
 		_tabletop_area.position = Vector2.ZERO
 	_reset_player_hand_feedback()
@@ -1216,12 +1482,25 @@ func _kill_battle_tweens() -> void:
 		_dial_flash.color.a = 0.0
 
 
-func _add_bag_counter(tex: Texture2D, count: int, tip: String = "") -> void:
+func _add_bag_counter(tex: Texture2D, count: int, tip: String = "", icon_key: String = "magic") -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 2)
 	if tip != "":
-		row.tooltip_text = "%s: %dx" % [tip, count]
-		row.mouse_filter = Control.MOUSE_FILTER_PASS
+		row.tooltip_text = ""
+		row.mouse_filter = Control.MOUSE_FILTER_STOP
+		row.mouse_entered.connect(func() -> void:
+			_show_tooltip_for(row, {
+				"category": "ISI KANTONG",
+				"title": tip,
+				"thumb": tex,
+				"accent": Color("d896ff"),
+				"badge": "%dx" % count,
+				"badge_col": Color("f3d8ff"),
+				"badge_bg": Color(0.18, 0.08, 0.28, 1.0),
+				"stats": [{"icon": icon_key, "text": "Tersisa %d di kantong lawan saat ini." % count}],
+			}, row.get_global_rect())
+		)
+		row.mouse_exited.connect(func() -> void: _hide_tooltip_for(row))
 	var ico := TextureRect.new()
 	ico.custom_minimum_size = Vector2(22, 22)
 	ico.texture = tex
@@ -1250,7 +1529,20 @@ func _add_mystery_bag_counter(count: int) -> void:
 	pill.name = "MysteryBagPill"
 	pill.mouse_filter = Control.MOUSE_FILTER_STOP
 	pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	pill.tooltip_text = UiTheme.wrap_tooltip("Stok Acak Tertutup (?): %d gestur tersembunyi (bisa Batu, Gunting, atau Kertas)" % count)
+	pill.tooltip_text = ""
+	pill.mouse_entered.connect(func() -> void:
+		_show_tooltip_for(pill, {
+			"category": "ISI KANTONG",
+			"title": "Stok Tertutup (?)",
+			"thumb": ShopTooltipUtil.stat_icon("magic"),
+			"accent": Color("b65cff"),
+			"badge": "%dx" % count,
+			"badge_col": Color("f3d8ff"),
+			"badge_bg": Color(0.24, 0.06, 0.36, 1.0),
+			"stats": [{"icon": "magic", "text": "%d gestur acak tersembunyi (bisa Batu, Gunting, atau Kertas)." % count}],
+		}, pill.get_global_rect())
+	)
+	pill.mouse_exited.connect(func() -> void: _hide_tooltip_for(pill))
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color("7a00b8")
 	sb.border_color = Color.BLACK
@@ -1537,10 +1829,93 @@ func _refresh_player_bar() -> void:
 	for i in range(GameTypes.MAX_LIVES):
 		_heart_icons[i].texture = TEX_HEART_FULL if i < run_state.lives else TEX_HEART_BROKEN
 
+	_player_box.tooltip_text = ""
+	_player_portrait_frame.tooltip_text = ""
+
+
+func _is_battle_tooltip_blocked() -> bool:
+	return _leaving or _pause_popup.visible or (_tutorial_overlay != null and _tutorial_overlay.is_open())
+
+
+func _show_tooltip_for(owner: Control, payload: Dictionary, anchor_rect: Rect2) -> void:
+	if _battle_tooltip == null or _is_battle_tooltip_blocked():
+		return
+	_tooltip_owner = owner
+	_battle_tooltip.show_item(payload, anchor_rect)
+
+
+func _hide_tooltip_for(owner: Control) -> void:
+	if _tooltip_owner == owner:
+		_hide_tooltip()
+
+
+func _hide_tooltip() -> void:
+	_tooltip_owner = null
+	if _battle_tooltip != null:
+		_battle_tooltip.hide_tooltip()
+
+
+func _show_enemy_tooltip(owner: Control = null) -> void:
+	if combat == null or combat.enemy_def == null:
+		return
+	var owner_ctrl := owner if owner != null else _enemy_portrait_btn
+	var enc := run_state.current_encounter_type()
+	var cat := "BOSS" if enc == GameTypes.EncounterType.BOSS else ("ELITE" if enc == GameTypes.EncounterType.ELITE else "LAWAN")
+	var accent := UiTheme.COL_CRIMSON if enc == GameTypes.EncounterType.BOSS else (UiTheme.COL_PURPLE if enc == GameTypes.EncounterType.ELITE else UiTheme.COL_GOLD)
+	var atk_extra := " x%.1f" % combat.gambler_damage_mult if combat.gambler_damage_mult > 1.0 else ""
+	var stats: Array = []
+	if combat.enrage_stacks > 0:
+		stats.append({"icon": "atk_up", "text": "Marah: x%d tumpukan." % combat.enrage_stacks, "color": Color("ff9e5e")})
+	stats.append({"icon": "magic", "text": combat.enemy_def.gimmick_desc})
+	stats.append({"icon": "def", "text": "Klik potret untuk menyentuh.", "color": UiTheme.COL_TEXT_MUTED})
+	var thumb: Texture2D = ENEMY_PORTRAITS.get(combat.enemy_def.id, {}).get("neutral", _enemy_portrait_btn.texture_normal)
+	_show_tooltip_for(owner_ctrl, {
+		"category": cat,
+		"title": combat.enemy_def.display_name,
+		"thumb": thumb,
+		"accent": accent,
+		"badge": "ATK %d%s" % [combat.enemy_attack, atk_extra],
+		"badge_col": Color("ff8a98"),
+		"badge_bg": Color(0.22, 0.05, 0.08, 1.0),
+		"stats": stats,
+	}, _card_enemy_box.get_global_rect())
+
+
+func _show_player_tooltip() -> void:
 	var g_def := GameCatalog.get_glove(run_state.glove_id)
-	var glove_tip := UiTheme.wrap_tooltip("%s\nUmum: %s\nBatu: %s" % [g_def.display_name, g_def.general_desc, g_def.rock_desc])
-	_player_box.tooltip_text = glove_tip
-	_player_portrait_frame.tooltip_text = glove_tip
+	var stats := ShopTooltipUtil.glove_stats_rows(g_def)
+	stats.append({
+		"icon": "atk",
+		"text": "ATK Dasar: Batu %d, Gunting %d, Kertas %d" % [
+			int(run_state.gesture_base_damage.get(GameTypes.Gesture.ROCK, GameTypes.BASE_GESTURE_DAMAGE)),
+			int(run_state.gesture_base_damage.get(GameTypes.Gesture.SCISSORS, GameTypes.BASE_GESTURE_DAMAGE)),
+			int(run_state.gesture_base_damage.get(GameTypes.Gesture.PAPER, GameTypes.BASE_GESTURE_DAMAGE)),
+		],
+		"color": Color("d8d0e8"),
+	})
+	_show_tooltip_for(_player_box, {
+		"category": "SARUNG AKTIF",
+		"title": g_def.display_name,
+		"thumb": ShopTooltipUtil.glove_thumb(g_def.id),
+		"accent": UiTheme.COL_GOLD,
+		"badge": "%d/%d HP" % [run_state.current_life_hp, GameTypes.LIFE_MAX_HP],
+		"badge_col": UiTheme.COL_GREEN if run_state.current_life_hp > 20 else Color("ff8a98"),
+		"badge_bg": Color(0.08, 0.24, 0.14, 1.0) if run_state.current_life_hp > 20 else Color(0.22, 0.05, 0.08, 1.0),
+		"stats": stats,
+	}, _player_box.get_global_rect())
+
+
+func _show_bell_tooltip() -> void:
+	_show_tooltip_for(_bell_btn, {
+		"category": "AKSI MEJA",
+		"title": "Gebrak Bel! [SPASI]",
+		"thumb": TEX_BELL_IDLE,
+		"accent": UiTheme.COL_GOLD,
+		"stats": [
+			{"icon": "atk", "text": "Adu gestur pilihanmu melawan tangan musuh."},
+			{"icon": "magic", "text": "Pintasan keyboard: tombol [SPASI].", "color": UiTheme.COL_TEXT_MUTED},
+		],
+	}, _bell_btn.get_global_rect())
 
 
 func _sync_hp_bar_shader(bar: ProgressBar, graphic: ColorRect) -> void:

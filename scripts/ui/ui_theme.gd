@@ -13,6 +13,9 @@ const COL_SURFACE := Color("1c1922")
 const COL_SURFACE_ALT := Color("25212d")
 const COL_TEXT_MUTED := Color("9e98ab")
 
+const TEX_COIN_BOX_NORMAL := preload("res://assets/ui/cards/card_coin_box.png")
+const TEX_COIN_BOX_PURPLE := preload("res://assets/ui/cards/card_coin_box_purple.png")
+
 
 static func accent(inverted: bool) -> Color:
 	return COL_BLUE if inverted else COL_CRIMSON
@@ -222,3 +225,52 @@ static func wrap_tooltip(raw: String, max_cols: int = 38) -> String:
 		if cur != "":
 			out_lines.append(cur)
 	return "\n".join(out_lines)
+
+
+static func update_coin_display(coins_lbl: Label, new_coins: int, prev_coins: int) -> int:
+	if coins_lbl == null:
+		return new_coins
+	coins_lbl.text = "$ %d" % new_coins
+	var card := coins_lbl.get_parent() as TextureRect
+	if card == null:
+		return new_coins
+	if prev_coins < 0:
+		_kill_coin_tween(card)
+		card.texture = TEX_COIN_BOX_NORMAL
+		card.scale = Vector2.ONE
+		card.rotation = 0.0
+		coins_lbl.add_theme_color_override("font_color", Color.BLACK)
+		return new_coins
+	if new_coins > prev_coins:
+		_kill_coin_tween(card)
+		card.texture = TEX_COIN_BOX_PURPLE
+		card.pivot_offset = card.size * 0.5
+		card.scale = Vector2(1.16, 1.16)
+		card.rotation = deg_to_rad(-3.5)
+		coins_lbl.add_theme_color_override("font_color", Color.WHITE)
+		if card.is_inside_tree():
+			var tw := card.create_tween()
+			card.set_meta(&"_coin_tw", tw)
+			tw.set_parallel(true)
+			tw.tween_property(card, "scale", Vector2.ONE, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			tw.tween_property(card, "rotation", 0.0, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			tw.set_parallel(false)
+			tw.tween_interval(0.24)
+			tw.tween_callback(func() -> void:
+				if is_instance_valid(card):
+					card.texture = TEX_COIN_BOX_NORMAL
+					card.scale = Vector2.ONE
+					card.rotation = 0.0
+				if is_instance_valid(coins_lbl):
+					coins_lbl.add_theme_color_override("font_color", Color.BLACK)
+			)
+	return new_coins
+
+
+static func _kill_coin_tween(card: Control) -> void:
+	if card == null or not card.has_meta(&"_coin_tw"):
+		return
+	var tw = card.get_meta(&"_coin_tw")
+	if tw is Tween and tw.is_valid():
+		tw.kill()
+	card.remove_meta(&"_coin_tw")

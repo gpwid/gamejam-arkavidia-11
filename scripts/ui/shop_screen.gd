@@ -7,6 +7,7 @@ const START_MENU_SCENE_PATH := "res://scenes/start_menu.tscn"
 
 const CharacterVoiceUtil := preload("res://scripts/audio/character_voice.gd")
 const ShopTooltipUtil := preload("res://scripts/ui/shop_tooltip.gd")
+const TutorialOverlayType := preload("res://scripts/ui/tutorial_overlay.gd")
 const TEX_BELL_IDLE := preload("res://assets/ui/icons/icon_bell_idle.png")
 const TEX_BELL_RANG := preload("res://assets/ui/icons/icon_bell_rang.png")
 const TEX_SHOP_RING := preload("res://assets/shop/shop_ring_base.png")
@@ -15,12 +16,7 @@ const TEX_HEART_FULL := preload("res://assets/ui/icons/icon_heart_full.png")
 const TEX_HEART_BROKEN := preload("res://assets/ui/icons/icon_heart_broken.png")
 
 const SHOP_GLOVE_IDS := ["boxing", "medic", "magician", "iron"]
-const SHOP_GLOVE_TEX := {
-	"boxing": preload("res://assets/shop/shop_glove_boxing.png"),
-	"medic": preload("res://assets/shop/shop_glove_medic.png"),
-	"magician": preload("res://assets/shop/shop_glove_magician.png"),
-	"iron": preload("res://assets/shop/shop_glove_iron.png"),
-}
+const SHOP_GLOVE_TEX := ShopTooltipUtil.GLOVE_TEX
 const RING_COLORS := GameCatalog.RING_COLORS
 const PILL_COLORS := [
 	Color("ff4458"),
@@ -45,6 +41,7 @@ var _kb_selected_ring_idx: int = -1
 var _pause_return_focus: Control = null
 var _voice_player: AudioStreamPlayer
 var _quip_state: Dictionary = {}
+var _last_displayed_coins: int = -1
 
 @onready var _btn_pause: TextureButton = %BtnPause
 @onready var _rings_row: HBoxContainer = %RingsRow
@@ -66,10 +63,12 @@ var _quip_state: Dictionary = {}
 @onready var _next_layer_btn: DialogButton = %NextLayerBtn
 @onready var _quip_lbl: Label = %ShopkeeperQuipLabel
 @onready var _shopkeeper_btn: TextureButton = %ShopkeeperPortraitBtn
+@onready var _player_stats_dock: PanelContainer = %PlayerStatsDock
 @onready var _coins_lbl: Label = %CoinsLabel
 @onready var _bell_btn: TextureButton = %BellBtn
 @onready var _bell_hint_lbl: Label = %BellHintLabel
 
+@onready var _tutorial_overlay: TutorialOverlayType = %TutorialOverlay
 @onready var _pause_popup: ColorRect = %PausePopup
 @onready var _resume_btn: DialogButton = %ResumeBtn
 @onready var _restart_btn: DialogButton = %RestartBtn
@@ -107,6 +106,7 @@ func _ready() -> void:
 	_roll_shop_offers()
 	run_state.save_to_disk(true)
 	_refresh_all()
+	_maybe_start_shop_tutorial()
 
 
 func _load_run_state() -> void:
@@ -154,6 +154,8 @@ func _connect_signals() -> void:
 	_next_layer_btn.pressed.connect(_on_leave_shop_pressed)
 	_sell_zone.payload_dropped.connect(_on_sell_ring_dropped)
 	_sell_zone.zone_activated.connect(_on_sell_zone_keyboard_activated)
+	if _tutorial_overlay != null:
+		_tutorial_overlay.finished.connect(func(_ok: bool) -> void: _sync_shop_interactivity())
 
 	for rw in _ring_widgets:
 		rw.ring_moved.connect(_on_ring_moved)
@@ -335,8 +337,8 @@ func _process(delta: float) -> void:
 	CharacterVoiceUtil.tick_bubble(delta, _quip_state, _quip_lbl, _voice_player, "shopkeeper")
 
 
-func _say_shopkeeper(text: String) -> void:
-	CharacterVoiceUtil.start_bubble(_quip_state, _quip_lbl, text)
+func _say_shopkeeper(text: String, mood: String = "neutral") -> void:
+	CharacterVoiceUtil.start_bubble(_quip_state, _quip_lbl, text, mood, "shopkeeper")
 
 
 func _on_poke_shopkeeper() -> void:
@@ -439,7 +441,7 @@ func _buy_shop_offer(shop_idx: int, target_slot: int) -> void:
 	if audio != null:
 		audio.play_shop_confirm(1.0)
 	run_state.save_to_disk(true)
-	_say_shopkeeper("Deal, %s!" % offer["title"])
+	_say_shopkeeper("Deal, %s!" % offer["title"], "smug")
 	_refresh_all()
 
 
@@ -467,7 +469,7 @@ func _on_sell_ring_dropped(data: Dictionary) -> void:
 		if audio != null:
 			audio.play_shop_confirm(0.85)
 		run_state.save_to_disk(true)
-		_say_shopkeeper("Terjual +$%d." % refund)
+		_say_shopkeeper("Terjual +$%d." % refund, "smug")
 		_refresh_all()
 
 
@@ -564,8 +566,90 @@ func _is_leaving_or_transitioning() -> bool:
 	return gs != null and gs.is_transitioning()
 
 
+func _maybe_start_shop_tutorial() -> void:
+	if not run_state.tutorial_active or run_state.tutorial_shop_done or _tutorial_overlay == null:
+		return
+	run_state.tutorial_shop_done = true
+	run_state.save_to_disk(true)
+	var steps: Array[Dictionary] = [
+		{
+			"rect": Rect2(94.0, 124.0, 410.0, 426.0),
+			"pad": 6.0,
+			"anchor": "mid_right",
+			"mood": "mystery",
+			"text": "Nah, ini dia [color=#7C00C8]sarung tangan[/color] yang tadi kubilang. Tiap sarung punya [color=#7C00C8]aturan sama efek pasifnya[/color] sendiri di meja, tapi kamu cuma bisa pakai [color=#7C00C8]satu pasang[/color].",
+		},
+		{
+			"rect": Rect2(548.0, 296.0, 300.0, 134.0),
+			"pad": 8.0,
+			"anchor": "bottom_left",
+			"mood": "mystery",
+			"text": "Di rak tengah ini ada [color=#7C00C8]cincin[/color]. Cincin ngasih bonus damage, pengali skor, atau trik khusus selama kepasang di jari. [color=#7C00C8]Seret ke slot bawah[/color] atau klik buat beli.",
+		},
+		{
+			"nodes": [_rings_row],
+			"pad": 10.0,
+			"anchor": "top_left",
+			"mood": "mystery",
+			"text": "Sebelum naruh cincin, ingat aturan jarinya. Cincin cuma nyala kalau jarinya [color=#7C00C8]terbuka[/color]. Pas main [color=#7C00C8]Batu[/color], semua jari mengepal, jadi cincinmu diam dan efek datang dari [color=#7C00C8]sarung tangan[/color].",
+		},
+		{
+			"nodes": [_ring_widgets[1], _ring_widgets[2]],
+			"pad": 10.0,
+			"anchor": "top_left",
+			"mood": "mystery",
+			"text": "Kalau pilih [color=#7C00C8]Gunting[/color], cuma jari [color=#7C00C8]Telunjuk dan Tengah[/color] yang terbuka. Cincin yang kepasang di dua jari itu bakal ke-picu [color=#7C00C8]dua kali lipat[/color].",
+		},
+		{
+			"nodes": [_rings_row],
+			"pad": 10.0,
+			"anchor": "top_left",
+			"mood": "mystery",
+			"text": "Pas ngeluarin [color=#7C00C8]Kertas[/color], [color=#7C00C8]kelima jari[/color] terbuka dari Jempol sampai Kelingking. Semua cincinmu nyala barengan, dan kamu bisa [color=#7C00C8]geser urutan cincin[/color] di sini buat ngatur efeknya.",
+		},
+		{
+			"rect": Rect2(548.0, 440.0, 300.0, 142.0),
+			"pad": 8.0,
+			"anchor": "top_left",
+			"mood": "mystery",
+			"text": "Yang di bawahnya ini [color=#7C00C8]pil[/color]. Fungsinya buat naikin [color=#7C00C8]damage permanen[/color] gestur, mulihin [color=#7C00C8]HP[/color], atau nambah [color=#7C00C8]nyawa cadangan[/color] kalau hampir habis.",
+		},
+		{
+			"nodes": [_sell_zone],
+			"pad": 10.0,
+			"anchor": "bottom_left",
+			"mood": "mystery",
+			"text": "Kalau slot jarimu udah penuh semua, seret cincin lama ke [color=#7C00C8]kotak jual[/color] ini. Lumayan buat balikin [color=#7C00C8]setengah harganya[/color] jadi koin.",
+		},
+		{
+			"nodes": [_player_stats_dock],
+			"pad": 10.0,
+			"anchor": "top_left",
+			"mood": "mystery",
+			"text": "Di pojok kiri bawah ini statusmu: [color=#7C00C8]HP, nyawa, sarung aktif[/color], sama [color=#7C00C8]damage dasar[/color] Batu, Gunting, Kertas.",
+		},
+		{
+			"nodes": [_bell_btn],
+			"pad": 10.0,
+			"anchor": "bottom_mid",
+			"mood": "mystery",
+			"text": "Kurang cocok sama isi raknya? Bunyiin aja [color=#7C00C8]bel[/color] di kanan bawah ini buat ngacak stok baru seharga [color=#7C00C8]$3[/color].",
+		},
+		{
+			"nodes": [_next_layer_btn],
+			"pad": 10.0,
+			"anchor": "top_left",
+			"mood": "smug",
+			"text": "Kalau udah selesai belanja, tekan [color=#7C00C8]Lanjut Laga[/color] buat lanjut ketemu lawan berikutnya.",
+		},
+	]
+	_tutorial_overlay.start_steps_only(steps)
+	_sync_shop_interactivity()
+
+
 func _is_shop_input_blocked() -> bool:
-	return _pause_popup.visible or _is_leaving_or_transitioning()
+	var tut_open := _tutorial_overlay != null and _tutorial_overlay.is_open()
+	return tut_open or _pause_popup.visible or _is_leaving_or_transitioning()
 
 
 func _open_pause_popup() -> void:
@@ -612,7 +696,7 @@ func _sync_shop_interactivity() -> void:
 		var vp := get_viewport()
 		if vp != null and vp.gui_is_dragging():
 			vp.gui_cancel_drag()
-	var modal_or_leaving := _pause_popup.visible or _leaving
+	var modal_or_leaving := _is_shop_input_blocked()
 	for slot in _shop_slots:
 		if slot != null:
 			slot.set_interaction_locked(modal_or_leaving)
@@ -633,6 +717,8 @@ func _begin_scene_exit() -> void:
 	_pause_return_focus = null
 	_clear_kb_selection()
 	_hide_tooltip()
+	if _tutorial_overlay != null:
+		_tutorial_overlay.close_immediate()
 	_pause_popup.visible = false
 	_bell_btn.scale = Vector2.ONE
 	_sync_shop_interactivity()
@@ -656,7 +742,7 @@ func _notification(what: int) -> void:
 
 
 func _refresh_all() -> void:
-	_coins_lbl.text = "$ %d" % run_state.coins
+	_last_displayed_coins = UiTheme.update_coin_display(_coins_lbl, run_state.coins, _last_displayed_coins)
 	_bell_btn.modulate = Color.WHITE if run_state.coins >= 3 else Color(0.68, 0.65, 0.70)
 
 	var hp_ratio := clampf(float(run_state.current_life_hp) / float(GameTypes.LIFE_MAX_HP), 0.0, 1.0)
@@ -764,7 +850,7 @@ func _show_equipped_glove_tooltip() -> void:
 		"badge": "DIPAKAI",
 		"badge_col": UiTheme.COL_GREEN,
 		"badge_bg": Color(0.08, 0.24, 0.14, 1.0),
-		"stats": _glove_stats_rows(g_def),
+		"stats": ShopTooltipUtil.glove_stats_rows(g_def),
 	}, _glove_badge_btn.get_global_rect())
 
 
@@ -808,7 +894,7 @@ func _build_offer_tooltip(shop_idx: int) -> Dictionary:
 				"badge": "DIPAKAI" if equipped else "$ %d" % cost,
 				"badge_col": UiTheme.COL_GREEN if equipped else price_col,
 				"badge_bg": Color(0.08, 0.24, 0.14, 1.0) if equipped else price_bg,
-				"stats": _glove_stats_rows(g_def),
+				"stats": ShopTooltipUtil.glove_stats_rows(g_def),
 			}
 		"ring":
 			var r_def := GameCatalog.get_ring(str(offer.get("id", "")))
@@ -873,26 +959,6 @@ func _build_offer_tooltip(shop_idx: int) -> Dictionary:
 				],
 			}
 	return {}
-
-
-func _glove_stats_rows(g_def: GameCatalog.GloveDef) -> Array:
-	var gen_icon := "atk_up"
-	var rock_icon := "rock"
-	match g_def.id:
-		"bare_hands":
-			gen_icon = "coin"
-		"iron":
-			gen_icon = "atk"
-			rock_icon = "def"
-		"medic":
-			gen_icon = "magic"
-			rock_icon = "hp"
-		"magician":
-			gen_icon = "magic"
-	return [
-		{"icon": gen_icon, "text": g_def.general_desc},
-		{"icon": rock_icon, "text": "Batu: %s" % g_def.rock_desc},
-	]
 
 
 func _ring_stats_rows(r_def: GameCatalog.RingDef) -> Array:

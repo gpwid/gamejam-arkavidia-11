@@ -2,7 +2,7 @@
 class_name DialogButton
 extends TextureButton
 
-## Reusable slanted dialog button with alpha click mask and black/white hover text flip.
+## Reusable slanted dialog button with alpha click mask and black/white hover/focus flip.
 
 @export var label_text: String = "Button":
 	set(value):
@@ -12,7 +12,6 @@ extends TextureButton
 
 @onready var _label: Label = %ButtonLabel
 var _hovered: bool = false
-var _focus_overlay: Control = null
 
 
 func _ready() -> void:
@@ -21,7 +20,6 @@ func _ready() -> void:
 	if Engine.is_editor_hint():
 		return
 	_setup_click_mask()
-	_focus_overlay = UiTheme.attach_focus_ring(self, 2.0, UiTheme.COL_GOLD, 2.5)
 	mouse_entered.connect(_set_hovered.bind(true))
 	mouse_exited.connect(_set_hovered.bind(false))
 	focus_entered.connect(_sync_visual_state)
@@ -72,11 +70,11 @@ func _set_hovered(hovered: bool) -> void:
 
 func _sync_visual_state() -> void:
 	var focus_visual := UiTheme.is_focus_visual_active(self)
+	var lit := _hovered or focus_visual
+	texture_focused = texture_hover if focus_visual else null
 	if _label != null:
-		_label.add_theme_color_override("font_color", Color.WHITE if _hovered else Color.BLACK)
-	self_modulate = Color(1.0, 0.96, 0.78, 1.0) if (focus_visual and not _hovered) else Color.WHITE
-	if _focus_overlay != null and _focus_overlay.has_method("sync"):
-		_focus_overlay.sync()
+		_label.add_theme_color_override("font_color", Color.WHITE if lit else Color.BLACK)
+	self_modulate = Color.WHITE
 
 
 func _on_visibility_changed() -> void:

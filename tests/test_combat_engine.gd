@@ -353,6 +353,22 @@ func _test_start_menu_and_save() -> void:
 	am.config.ui_click_sfx = orig_click_stream
 	await process_frame
 
+	# Verify full-screen Credit Scrolling modal with btn_close and Sound Design credit
+	s1._btn_credit.pressed.emit()
+	await process_frame
+	var credit_y_start: float = s1._credits_track.position.y
+	await process_frame
+	_check(s1._credit_popup.visible and s1._close_credit_btn is TextureButton and s1._credits_track.position.y < credit_y_start, "CreditPopup opens full-screen, auto-scrolls upward, and uses TextureButton btn_close")
+	var has_sound_credit := false
+	for child in s1._credits_track.get_children():
+		for sub in child.get_children():
+			if sub is Label and sub.text.find("Zhidan Iannov Saaba") != -1 and sub.text.find("Sound Design & Music") != -1:
+				has_sound_credit = true
+	_check(has_sound_credit, "Credits list includes Sound Design & Music by Zhidan Iannov Saaba")
+	s1._close_credit_btn.pressed.emit()
+	await process_frame
+	_check(not s1._credit_popup.visible, "CloseCreditBtn closes CreditPopup cleanly")
+
 	s1._btn_new_game.pressed.emit()
 	await process_frame
 	await process_frame
@@ -381,7 +397,27 @@ func _test_start_menu_and_save() -> void:
 	await process_frame
 	var s_main := current_scene
 	_check(s_main != null and s_main.name == "MainPrototype" and safety < 80, "Completing Intro Scenes 1-6 transitions cleanly to MainPrototype")
-	_check(s_main.find_child("BgmPlayer", true, false) == null and s_main.find_child("BattleBgmPlayer", true, false) == null, "No per-scene BgmPlayer created in gameplay scene")
+	_check(s_main._tutorial_overlay.is_open() and s_main._tutorial_overlay._phase == "prompt" and s_main._tutorial_overlay._choice_row.visible, "Pesulap prompts tutorial choice after intro cutscene")
+	s_main._tutorial_overlay._decline_btn.pressed.emit()
+	_check(not s_main.run_state.tutorial_active and s_main._tutorial_overlay._phase == "decline_quip" and s_main._tutorial_overlay._dialogue_lbl.text != "", "Declining tutorial plays single Magician dismissal line")
+	s_main._tutorial_overlay._handle_advance_input()
+	_check(not s_main._tutorial_overlay.is_open(), "Dismissal line closes tutorial overlay cleanly")
+	RunState.tutorial_prompt_pending = true
+	s_main._maybe_start_battle_tutorial()
+	s_main._tutorial_overlay._accept_btn.pressed.emit()
+	_check(s_main.run_state.tutorial_active and s_main._tutorial_overlay.is_open() and s_main._tutorial_overlay._phase == "steps", "Accepting tutorial enters Battle tutorial steps")
+	for step_i in range(5):
+		var box_r: Rect2 = s_main._tutorial_overlay.get_box_rect()
+		var hole_r: Rect2 = s_main._tutorial_overlay.get_hole_rect()
+		_check(hole_r.size.x > 40.0 and hole_r.size.y > 40.0 and not box_r.intersects(hole_r), "Battle tutorial step %d spotlight has zero overlap with dialog box" % (step_i + 1))
+		_check(not s_main._tutorial_overlay._dialogue_lbl.get_parsed_text().contains("[color="), "Battle tutorial step %d BBCode highlights parse cleanly" % (step_i + 1))
+		s_main._tutorial_overlay._handle_advance_input()
+	_check(not s_main._tutorial_overlay.is_open() and s_main.run_state.tutorial_active, "Battle tutorial finishes cleanly while keeping Shop tutorial armed")
+	_check(s_main.find_child("BgmPlayer", true, false) == null and s_main.find_child("BattleBgmPlayer", true, false) == null, "No per-scene audio players created in gameplay scene")
+	s_main._show_enemy_tooltip(s_main._enemy_portrait_btn)
+	_check(s_main._battle_tooltip.visible and s_main._battle_tooltip._title_lbl.text == s_main.combat.enemy_def.display_name and s_main._battle_tooltip._rows_vbox.get_child_count() >= 2, "MainPrototype uses ShopTooltip style panel with iconified rows on enemy hover")
+	s_main._hide_tooltip()
+	_check(not s_main._battle_tooltip.visible, "MainPrototype BattleTooltip hides cleanly")
 	_check(absf(AudioServer.get_bus_volume_db(mu_idx) - linear_to_db(0.5)) < 0.05, "Audio Bus settings persist across scene change")
 
 	# --- Validate Bell, Gesture Selection, Gesture Winning, and Character BGM ---
@@ -533,23 +569,35 @@ func _test_start_menu_and_save() -> void:
 			var qv = edef.quips.get(qk, [])
 			_check(qv is Array and qv.size() >= 3, "Enemy %s has 3+ quips for %s" % [eid, qk])
 		_check(cv.get_syllable_stream(eid) is AudioStreamWAV, "CharacterVoice generates WAV syllable for %s" % eid)
+		_check(float(cv.get_profile(eid)["vol_db"]) >= -4.0, "CharacterVoice volume boosted for %s" % eid)
+	_check(float(cv.get_profile("nora")["vol_db"]) >= -3.0 and float(cv.get_profile("magician")["vol_db"]) >= -3.0 and float(cv.get_profile("shopkeeper")["vol_db"]) >= -4.0, "Cutscene and shopkeeper voices boosted above BGM")
+	_check(cv.resolve_mood("bruiser", "poke", "Apaan!") == "angry", "Poke resolves to angry mood")
+	_check(cv.get_char_delay("bruiser", "angry", "a") > cv.get_char_delay("bruiser", "smug", "a"), "Angry/kesal typing is slower than smug typing")
+	_check(cv.get_char_delay("judge", "solemn", "a") > cv.get_char_delay("gambler", "neutral", "a"), "Judge solemn pacing is slower than Gambler fast delivery")
 	_check(cv.get_profile("nora")["hz"] > cv.get_profile("magician")["hz"], "Nora voice pitch is higher than Magician voice pitch")
 	_check(cv.get_profile("tailor")["hz"] > cv.get_profile("bruiser")["hz"], "Tailor voice pitch is higher than Bruiser voice pitch")
 	_check(cv.intonation_pitch("Kenapa?", 0.95) > cv.intonation_pitch("Kenapa?", 0.1), "Question intonation rises toward end of sentence")
 	_check(cv.intonation_pitch("Capek...", 0.95) < cv.intonation_pitch("Capek...", 0.1), "Trailing intonation drops toward end of sentence")
+	_check(cv.get_profile("judge")["hz"] >= 130.0 and float(cv.get_profile("judge")["vol_db"]) >= 0.0 and cv.get_profile("judge")["shape"] == "judge", "Judge voice uses audible 138Hz resonant harmonics at 0dB")
+	cv.finish_bubble(s_main._quip_state, s_main._enemy_quip_lbl)
+	_check(not bool(s_main._quip_state.get("active", false)) and s_main._enemy_quip_lbl.visible_characters == -1, "finish_bubble immediately completes active enemy dialog")
 	cv.clear_cache()
 	_check(s_main._pick_quip("hurt", "") != "", "_pick_quip returns non-empty hurt quip")
 	s_main._apply_turn_visuals({"damage_to_enemy": 0, "damage_to_player": 0, "boss_event": "invert", "poisoned": false}, GameTypes.Outcome.DRAW, "2x", "SERI!", Color.BLUE, 0, false)
 	_check(s_main._last_boss_law_fx == "invert" and s_main._law_sfx_player.stream == s_main.SFX_LAW_FLIP and s_main._law_sfx_chime.stream == s_main.SFX_LAW_BONG, "Judge invert plays audio cue and triggers law flip FX")
 	s_main._apply_turn_visuals({"damage_to_enemy": 0, "damage_to_player": 0, "boss_event": "break_edge", "poisoned": false}, GameTypes.Outcome.DRAW, "2x", "SERI!", Color.BLUE, 0, false)
-	_check(s_main._last_boss_law_fx == "break_edge" and s_main._law_sfx_player.stream == s_main.SFX_LAW_BREAK, "Judge break_edge plays slash audio cue and triggers FX")
+	s_main._update_law_triangle(false, [GameTypes.Gesture.PAPER, GameTypes.Gesture.SCISSORS])
+	_check(s_main._last_boss_law_fx == "break_edge" and s_main._law_sfx_player.stream == s_main.SFX_LAW_BREAK and s_main._broken_edge_icon.visible and s_main._broken_edge_icon.pivot_offset == Vector2(9.0, 64.0) and is_equal_approx(s_main._broken_edge_icon.rotation, 4.18879), "Judge break_edge keeps dial-center pivot_offset and aligns BrokenEdgeIcon to broken edge")
 	_check(gs._cursor_point != null and gs._cursor_pinch != null and gs._cursor_grab != null, "GameSettings loaded all 3 hand cursor textures")
 	_check(gs._cursor_point.get_size() == Vector2(48, 48) and gs._cursor_pinch.get_size() == Vector2(48, 48) and gs._cursor_grab.get_size() == Vector2(48, 48), "Cursor textures resized to 48x48")
 	_check(s_main._bell_btn is TextureButton and s_main._bell_btn.texture_normal == s_main.TEX_BELL_IDLE, "BellBtn renders bell.png TextureButton")
 	_check(s_main._bell_btn.texture_click_mask != null and s_main._bell_btn.texture_click_mask.get_bitv(Vector2i(640, 640)) and not s_main._bell_btn.texture_click_mask.get_bitv(Vector2i(10, 10)), "BellBtn alpha click mask hits bell body and ignores empty corner")
 	s_main._ring_bell_visual()
 	_check(s_main._bell_btn.texture_normal == s_main.TEX_BELL_RANG, "BellBtn swaps to bell_rang.png when rung")
-	_check(s_main._enemy_portrait_btn.tooltip_text.find("Efek:") != -1, "Enemy portrait displays enemy gimmick tooltip")
+	s_main._enemy_portrait_btn.mouse_entered.emit()
+	_check(s_main._battle_tooltip.visible and s_main._battle_tooltip._title_lbl.text == s_main.combat.enemy_def.display_name and s_main._battle_tooltip._rows_vbox.get_child_count() >= 2, "Enemy portrait displays ShopTooltip enemy gimmick card on hover")
+	s_main._enemy_portrait_btn.mouse_exited.emit()
+	_check(not s_main._battle_tooltip.visible, "Enemy portrait hides ShopTooltip on hover exit")
 	_check(s_main.find_child("MetaStatsLabel", true, false) == null, "MetaStatsLabel removed from sidebar footer")
 	var game_theme := load("res://assets/ui/game_theme.tres") as Theme
 	_check(game_theme != null and game_theme.has_stylebox("panel", "TooltipPanel"), "Custom comic tooltip theme loads cleanly")
@@ -559,6 +607,13 @@ func _test_start_menu_and_save() -> void:
 	s_main._add_mystery_bag_counter(2)
 	var m_pill: Node = s_main._bag_container.find_child("MysteryBagPill", false, false)
 	_check(m_pill != null and (m_pill.get_child(0) as Label).text == "? 2x", "MysteryBagPill groups ? and count inside unified purple badge")
+	gs.set_keyboard_focus_visible(false)
+	s_main._open_pause_popup()
+	_check(s_main._resume_btn.find_child("FocusOverlay", false, false) == null and s_main._resume_btn.self_modulate == Color.WHITE and s_main._resume_btn.texture_focused == null, "Pause DialogButton has no rectangular FocusOverlay or yellow tint by default")
+	gs.set_keyboard_focus_visible(true)
+	_check(s_main._resume_btn.texture_focused == s_main._resume_btn.texture_hover and s_main._resume_btn._label.get_theme_color("font_color") == Color.WHITE, "Keyboard-focused DialogButton uses slanted purple hover texture and white text")
+	gs.set_keyboard_focus_visible(false)
+	s_main._close_pause_popup()
 	s_main._menu_btn.pressed.emit()
 	await process_frame
 	await process_frame
@@ -567,16 +622,33 @@ func _test_start_menu_and_save() -> void:
 	_check(am.get_active_bgm_player().playing == true, "BGM plays after returning to StartMenu")
 	_check(is_equal_approx(s2._music_volume_slider.value, 50.0), "StartMenu sliders retain saved settings after returning from gameplay")
 
+	rs.tutorial_active = true
+	rs.tutorial_shop_done = false
 	RunState.active_run = rs
 	gs.transition_to_scene("res://scenes/shop.tscn")
 	await process_frame
 	await process_frame
 	_check(current_scene != null and current_scene.name == "ShopScreen", "Transition switches to standalone ShopScreen")
+	_check(current_scene._tutorial_overlay.is_open() and current_scene._tutorial_overlay._phase == "steps", "First Shop entry triggers Shop tutorial when enabled")
+	for s_i in range(10):
+		var s_box: Rect2 = current_scene._tutorial_overlay.get_box_rect()
+		var s_hole: Rect2 = current_scene._tutorial_overlay.get_hole_rect()
+		_check(s_hole.size.x > 40.0 and s_hole.size.y > 40.0 and not s_box.intersects(s_hole), "Shop tutorial step %d spotlight has zero overlap with dialog box" % (s_i + 1))
+		_check(not current_scene._tutorial_overlay._dialogue_lbl.get_parsed_text().contains("[color="), "Shop tutorial step %d BBCode highlights parse cleanly" % (s_i + 1))
+		current_scene._tutorial_overlay._handle_advance_input()
+	_check(not current_scene._tutorial_overlay.is_open() and current_scene.run_state.tutorial_shop_done, "Shop tutorial completes and marks tutorial_shop_done")
 	_check(current_scene.find_child("ShopStatusLabel", true, false) == null and current_scene.find_child("PlayerStatsDock", true, false) != null, "ShopScreen uses icon PlayerStatsDock instead of top status text bar")
 	current_scene._on_shop_slot_hover_changed(0, true)
 	_check(current_scene._shop_tooltip.visible and current_scene._shop_tooltip._rows_vbox.get_child_count() > 0, "ShopTooltip shows immediately with iconified stat rows on hover")
 	current_scene._on_shop_slot_hover_changed(0, false)
 	_check(current_scene.find_child("BgmPlayer", true, false) == null and current_scene.find_child("SfxPlayer", true, false) == null, "No per-scene audio players created in ShopScreen")
+	var shop_coin_box: TextureRect = current_scene._coins_lbl.get_parent() as TextureRect
+	_check(shop_coin_box.texture == UiTheme.TEX_COIN_BOX_NORMAL, "ShopScreen CardCoinBox starts with normal white card")
+	current_scene.run_state.coins += 5
+	current_scene._refresh_all()
+	_check(shop_coin_box.texture == UiTheme.TEX_COIN_BOX_PURPLE and current_scene._coins_lbl.get_theme_color("font_color") == Color.WHITE, "ShopScreen CardCoinBox turns purple with white text on coin gain")
+	await create_timer(0.60).timeout
+	_check(shop_coin_box.texture == UiTheme.TEX_COIN_BOX_NORMAL and current_scene._coins_lbl.get_theme_color("font_color") == Color.BLACK, "ShopScreen CardCoinBox animates back to normal after coin gain flash")
 	current_scene.run_state.advance_after_shop()
 	RunState.active_run = current_scene.run_state
 	gs.transition_to_scene("res://scenes/main.tscn")
@@ -585,8 +657,10 @@ func _test_start_menu_and_save() -> void:
 	_check(current_scene != null and current_scene.name == "MainPrototype" and current_scene.run_state.layer == 4, "Transition returns to MainPrototype on next layer")
 	# Debug features: Skip Battle through encounters to Shop, and direct Debug jump from StartMenu to Shop
 	var dbg_coins_before: int = current_scene.run_state.coins
+	var battle_coin_box: TextureRect = current_scene._coins_lbl.get_parent() as TextureRect
+	_check(battle_coin_box.texture == UiTheme.TEX_COIN_BOX_NORMAL, "MainPrototype CardCoinBox starts with normal white card")
 	gs.debug_skip_battle() # Normal -> Elite (+4 coins)
-	_check(current_scene.run_state.encounter_index == 1 and current_scene.run_state.coins == dbg_coins_before + 4, "Debug skip battle wins encounter, awards coins, and advances encounter")
+	_check(current_scene.run_state.encounter_index == 1 and current_scene.run_state.coins == dbg_coins_before + 4 and battle_coin_box.texture == UiTheme.TEX_COIN_BOX_PURPLE, "Debug skip battle awards coins and triggers purple CardCoinBox animation")
 	gs.debug_skip_battle() # Elite -> Boss (+6 coins)
 	gs.debug_skip_battle() # Boss -> Shop (+10 coins)
 	await process_frame
@@ -613,7 +687,7 @@ func _test_start_menu_and_save() -> void:
 		end_safety += 1
 	await process_frame
 	_check(gs._last_transition_color.is_equal_approx(expected_pink), "Ending Cutscene uses solid pink checkerboard transition into EndScreen")
-	_check(current_scene != null and current_scene.name == "EndScreen" and current_scene.get_mode() == "victory" and current_scene._bg_rect.color.is_equal_approx(expected_pink) and current_scene._title_lbl.text == "KAMU MENANG!" and current_scene._stats_grid.get_child_count() == 4 and current_scene.find_child("EndlessBtn", true, false) == null, "Ending Cutscene opens standalone solid-pink Victory EndScreen with 4 cards and no EndlessBtn")
+	_check(current_scene != null and current_scene.name == "EndScreen" and current_scene.get_mode() == "victory" and current_scene._bg_rect.color.is_equal_approx(expected_pink) and current_scene._title_lbl.text == "KAMU MENANG!" and not current_scene._subtitle_lbl.visible and current_scene._magician_box.visible and not current_scene._magician_lbl.text.to_lower().contains("sayang sekali") and current_scene._stats_grid.get_child_count() == 4 and current_scene.find_child("EndlessBtn", true, false) == null, "Ending Cutscene opens standalone solid-pink Victory EndScreen with clean single-stat cards and distinct Magician trivia")
 	current_scene._menu_btn.pressed.emit()
 	await process_frame
 	await process_frame
@@ -625,7 +699,7 @@ func _test_start_menu_and_save() -> void:
 	gs.debug_preview_game_over()
 	await process_frame
 	await process_frame
-	_check(current_scene != null and current_scene.name == "EndScreen" and current_scene.get_mode() == "gameover" and current_scene._bg_rect.color.is_equal_approx(Color("07050a")) and current_scene._title_lbl.text == "GAME OVER" and current_scene._magician_box.visible and current_scene._stats_grid.get_child_count() == 4 and current_scene.find_child("EndlessBtn", true, false) == null, "Debug Preview Game Over opens standalone solid-black EndScreen with stats and Magician dialog")
+	_check(current_scene != null and current_scene.name == "EndScreen" and current_scene.get_mode() == "gameover" and current_scene._bg_rect.color.is_equal_approx(Color("07050a")) and current_scene._title_lbl.text == "GAME OVER" and not current_scene._subtitle_lbl.visible and current_scene._magician_box.visible and current_scene._magician_lbl.text.to_lower().contains("sayang sekali") and current_scene._stats_grid.get_child_count() == 4 and current_scene.find_child("EndlessBtn", true, false) == null, "Debug Preview Game Over opens standalone solid-black EndScreen with clean cards and Game Over Magician trivia")
 	current_scene._menu_btn.pressed.emit()
 	await process_frame
 	await process_frame

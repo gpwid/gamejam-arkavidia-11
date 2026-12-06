@@ -20,6 +20,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/dialog_button.tscn" id="18_dialog_btn"]
 [ext_resource type="FontFile" uid="uid://d36uh065vey2a" path="res://assets/fonts/DelaGothicOne-Regular.ttf" id="19_font_title"]
 [ext_resource type="FontFile" uid="uid://cnj0x0vy44ofd" path="res://assets/fonts/DaysOne-Regular.ttf" id="20_font_body"]
+[ext_resource type="Texture2D" path="res://assets/ui/buttons/btn_close.png" id="21_btn_close"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_dialog_body"]
 bg_color = Color(0.878431, 0.878431, 0.878431, 1)
@@ -189,74 +190,95 @@ texture = ExtResource("16_logo")
 [node name="CreditPopup" type="ColorRect" parent="." unique_id=1984796740]
 unique_name_in_owner = true
 visible = false
+z_index = 12
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0, 0, 0, 0.72)
+color = Color(0.04, 0.01, 0.08, 1)
 
-[node name="Center" type="CenterContainer" parent="CreditPopup" unique_id=199748392]
+[node name="BgCredits" type="TextureRect" parent="CreditPopup"]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("2_bg")
+expand_mode = 1
+stretch_mode = 6
 
-[node name="Card" type="PanelContainer" parent="CreditPopup/Center" unique_id=1347951232]
-custom_minimum_size = Vector2(490, 270)
-layout_mode = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_dialog_body")
+[node name="CreditsTint" type="ColorRect" parent="CreditPopup"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.03, 0.01, 0.07, 0.42)
 
-[node name="VBox" type="VBoxContainer" parent="CreditPopup/Center/Card" unique_id=228979511]
-layout_mode = 2
-theme_override_constants/separation = 0
-
-[node name="HeaderBar" type="PanelContainer" parent="CreditPopup/Center/Card/VBox" unique_id=1505452665]
-custom_minimum_size = Vector2(0, 42)
-layout_mode = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_dialog_header")
-
-[node name="Title" type="Label" parent="CreditPopup/Center/Card/VBox/HeaderBar" unique_id=2035916121]
-layout_mode = 2
-theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_fonts/font = ExtResource("19_font_title")
-theme_override_font_sizes/font_size = 18
-text = "Credits"
-vertical_alignment = 1
-
-[node name="BodyMargin" type="MarginContainer" parent="CreditPopup/Center/Card/VBox" unique_id=1600643591]
-layout_mode = 2
-size_flags_vertical = 3
-theme_override_constants/margin_left = 24
-theme_override_constants/margin_top = 18
-theme_override_constants/margin_right = 24
-theme_override_constants/margin_bottom = 20
-
-[node name="BodyVBox" type="VBoxContainer" parent="CreditPopup/Center/Card/VBox/BodyMargin" unique_id=1692287271]
-layout_mode = 2
-theme_override_constants/separation = 16
-alignment = 1
-
-[node name="Body" type="Label" parent="CreditPopup/Center/Card/VBox/BodyMargin/BodyVBox" unique_id=191685768]
-layout_mode = 2
-theme_override_colors/font_color = Color(0, 0, 0, 1)
-theme_override_fonts/font = ExtResource("20_font_body")
-theme_override_font_sizes/font_size = 14
-text = "BARE HANDS â€” Gamevidia Arkavidia 11.0
-Tema: BACK to BASICS
-
-100% Bebas Generative AI.
-Seluruh aset visual, UI, audio, dan kode dibuat oleh tim."
-horizontal_alignment = 1
-autowrap_mode = 3
-
-[node name="CloseCreditBtn" parent="CreditPopup/Center/Card/VBox/BodyMargin/BodyVBox" unique_id=502347251 instance=ExtResource("18_dialog_btn")]
+[node name="CreditsScrollClip" type="Control" parent="CreditPopup"]
 unique_name_in_owner = true
+clip_contents = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 100.0
+offset_top = 34.0
+offset_right = -100.0
+offset_bottom = -34.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="CreditsTrack" type="VBoxContainer" parent="CreditPopup/CreditsScrollClip"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_top = 115.0
+offset_bottom = 115.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_constants/separation = 26
+
+[node name="CreditLogo" type="TextureRect" parent="CreditPopup/CreditsScrollClip/CreditsTrack"]
+custom_minimum_size = Vector2(260, 148)
 layout_mode = 2
-label_text = "Close"
+size_flags_horizontal = 4
+mouse_filter = 2
+texture = ExtResource("16_logo")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="StudioLabel" type="Label" parent="CreditPopup/CreditsScrollClip/CreditsTrack"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
+theme_override_constants/outline_size = 3
+theme_override_fonts/font = ExtResource("19_font_title")
+theme_override_font_sizes/font_size = 16
+text = "By Sparkle Studio"
+horizontal_alignment = 1
+
+[node name="CloseCreditBtn" type="TextureButton" parent="CreditPopup" unique_id=502347251]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 110.0
+offset_top = 56.0
+offset_right = 160.0
+offset_bottom = 106.0
+pivot_offset = Vector2(25, 25)
+mouse_default_cursor_shape = 2
+texture_normal = ExtResource("21_btn_close")
+ignore_texture_size = true
+stretch_mode = 5
 
 [node name="SettingsPopup" type="ColorRect" parent="." unique_id=1178888952]
 unique_name_in_owner = true

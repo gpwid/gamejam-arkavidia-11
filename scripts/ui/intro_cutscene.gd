@@ -34,31 +34,31 @@ const SCENE_CONFIGS: Dictionary = {
 }
 
 const INTRO_STEPS: Array[Dictionary] = [
-	{"scene": 1, "speaker": "Nora", "voice": "nora", "text": "Capek banget... Sial, jadi pejuang rupiah emang nggak ada entengnya."},
-	{"scene": 1, "speaker": "Pesulap", "voice": "magician", "text": "[i]Ssst, Nona.[/i]", "flash": Color(0.55, 0.15, 0.85, 0.22)},
-	{"scene": 1, "speaker": "Nora", "voice": "nora", "text": "Hm? Manggil saya?"},
-	{"scene": 2, "speaker": "Pesulap", "voice": "magician", "text": "Kelihatannya Nona lagi butuh istirahat sebentar."},
-	{"scene": 2, "speaker": "Nora", "voice": "nora", "text": "Kalau mau nawarin barang, maaf, lagi nggak minat."},
-	{"scene": 2, "speaker": "Pesulap", "voice": "magician", "text": "Saya bukan jualan. Cuma mau ngajak [color=#7C00C8]main[/color] sebentar."},
-	{"scene": 3, "speaker": "Pesulap", "voice": "magician", "text": "[color=#7C00C8]Batu, Gunting, Kertas.[/color] Berani adu untung?"},
-	{"scene": 3, "speaker": "Nora", "voice": "nora", "text": "Serius manggil cuma buat suit doang?"},
-	{"scene": 3, "speaker": "Pesulap", "voice": "magician", "text": "Beberapa ronde aja. Penasaran lihat seberapa hoki tangan Nona."},
-	{"scene": 4, "speaker": "Nora", "voice": "nora", "text": "Eh, tunggu... kok lampunya kedap-kedip gini?!", "shake": 5.5, "flash": Color(0.78, 0.35, 1.0, 0.35)},
-	{"scene": 4, "speaker": "Pesulap", "voice": "magician", "text": "Setiap permainan butuh [color=#7C00C8]tempat mulainya[/color] sendiri."},
-	{"scene": 4, "speaker": "Nora", "voice": "nora", "text": "[shake rate=22 level=7]Maksudnya gimana sih?![/shake]", "shake": 11.0, "flash": Color(0.95, 0.72, 1.0, 0.72)},
-	{"scene": 5, "speaker": "Nora", "voice": "nora", "text": "[shake rate=16 level=5]Ini... di mana?![/shake]", "shake": 7.5},
-	{"scene": 5, "speaker": "Suara Pesulap", "voice": "magician", "text": "Selamat datang di [color=#7C00C8]arena permainan[/color]."},
-	{"scene": 5, "speaker": "Nora", "voice": "nora", "text": "[shake rate=18 level=5]Kamu narik aku ke sini cuma buat main batu-gunting-kertas?![/shake]", "shake": 6.5},
-	{"scene": 6, "speaker": "Suara Pesulap", "voice": "magician", "text": "Kalau mau pulang, ya harus [color=#7C00C8]menang[/color] dulu."},
-	{"scene": 6, "speaker": "Nora", "voice": "nora", "text": "Kalau aku kalah gimana?"},
-	{"scene": 6, "speaker": "Suara Pesulap", "voice": "magician", "text": "Nggak usah mikir sejauh itu dulu."},
-	{"scene": 6, "speaker": "Nora", "voice": "nora", "text": "Itu bikin makin panik, tahu nggak!", "shake": 4.5},
+	{"scene": 1, "speaker": "Nora", "voice": "nora", "mood": "tired", "text": "Capek banget... Sial, jadi pejuang rupiah emang nggak ada entengnya."},
+	{"scene": 1, "speaker": "Pesulap", "voice": "magician", "mood": "mystery", "text": "[i]Ssst, Nona.[/i]", "flash": Color(0.55, 0.15, 0.85, 0.22)},
+	{"scene": 1, "speaker": "Nora", "voice": "nora", "mood": "neutral", "text": "Hm? Manggil saya?"},
+	{"scene": 2, "speaker": "Pesulap", "voice": "magician", "mood": "mystery", "text": "Kelihatannya Nona lagi butuh istirahat sebentar."},
+	{"scene": 2, "speaker": "Nora", "voice": "nora", "mood": "angry", "text": "Kalau mau nawarin barang, maaf, lagi nggak minat."},
+	{"scene": 2, "speaker": "Pesulap", "voice": "magician", "mood": "mystery", "text": "Saya bukan jualan. Cuma mau ngajak [color=#7C00C8]main[/color] sebentar."},
+	{"scene": 3, "speaker": "Pesulap", "voice": "magician", "mood": "mystery", "text": "[color=#7C00C8]Batu, Gunting, Kertas.[/color] Berani adu untung?"},
+	{"scene": 3, "speaker": "Nora", "voice": "nora", "mood": "angry", "text": "Serius manggil cuma buat suit doang?"},
+	{"scene": 3, "speaker": "Pesulap", "voice": "magician", "mood": "smug", "text": "Beberapa ronde aja. Penasaran lihat seberapa hoki tangan Nona."},
+	{"scene": 4, "speaker": "Nora", "voice": "nora", "mood": "panic", "text": "Eh, tunggu... kok lampunya kedap-kedip gini?!", "shake": 5.5, "flash": Color(0.78, 0.35, 1.0, 0.35)},
+	{"scene": 4, "speaker": "Pesulap", "voice": "magician", "mood": "solemn", "text": "Setiap permainan butuh [color=#7C00C8]tempat mulainya[/color] sendiri."},
+	{"scene": 4, "speaker": "Nora", "voice": "nora", "mood": "panic", "text": "[shake rate=22 level=7]Maksudnya gimana sih?![/shake]", "shake": 11.0, "flash": Color(0.95, 0.72, 1.0, 0.72)},
+	{"scene": 5, "speaker": "Nora", "voice": "nora", "mood": "panic", "text": "[shake rate=16 level=5]Ini... di mana?![/shake]", "shake": 7.5},
+	{"scene": 5, "speaker": "Suara Pesulap", "voice": "magician", "mood": "solemn", "text": "Selamat datang di [color=#7C00C8]arena permainan[/color]."},
+	{"scene": 5, "speaker": "Nora", "voice": "nora", "mood": "panic", "text": "[shake rate=18 level=5]Kamu narik aku ke sini cuma buat main batu-gunting-kertas?![/shake]", "shake": 6.5},
+	{"scene": 6, "speaker": "Suara Pesulap", "voice": "magician", "mood": "solemn", "text": "Kalau mau pulang, ya harus [color=#7C00C8]menang[/color] dulu."},
+	{"scene": 6, "speaker": "Nora", "voice": "nora", "mood": "tired", "text": "Kalau aku kalah gimana?"},
+	{"scene": 6, "speaker": "Suara Pesulap", "voice": "magician", "mood": "mystery", "text": "Nggak usah mikir sejauh itu dulu."},
+	{"scene": 6, "speaker": "Nora", "voice": "nora", "mood": "angry", "text": "Itu bikin makin panik, tahu nggak!", "shake": 4.5},
 ]
 
 const ENDING_STEPS: Array[Dictionary] = [
-	{"scene": 7, "speaker": "Nora", "voice": "nora", "text": "Ugh... Ini di mana?"},
-	{"scene": 7, "speaker": "Nora", "voice": "nora", "text": "Jangan bilang ketiduran di stasiun lagi..."},
-	{"scene": 7, "speaker": "Nora", "voice": "nora", "text": "Eh, bentar... kok dompetku tiba-tiba tebel banget gini?", "flash": Color(1.0, 0.65, 0.92, 0.25)},
+	{"scene": 7, "speaker": "Nora", "voice": "nora", "mood": "tired", "text": "Ugh... Ini di mana?"},
+	{"scene": 7, "speaker": "Nora", "voice": "nora", "mood": "tired", "text": "Jangan bilang ketiduran di stasiun lagi..."},
+	{"scene": 7, "speaker": "Nora", "voice": "nora", "mood": "smug", "text": "Eh, bentar... kok dompetku tiba-tiba tebel banget gini?", "flash": Color(1.0, 0.65, 0.92, 0.25)},
 ]
 
 @onready var _art_viewport: Control = %ArtViewport
@@ -102,6 +102,9 @@ var _cam_tween: Tween = null
 var _transition_tween: Tween = null
 var _empty_platform_tex: Texture2D = null
 var _dialog_rig_home: Vector2 = Vector2.ZERO
+var _dialog_voice: String = "nora"
+var _dialog_mood: String = "neutral"
+var _dialog_anim_time: float = 0.0
 
 
 func _ready() -> void:
@@ -199,7 +202,11 @@ func _process(delta: float) -> void:
 		_advance_prompt.modulate.a = 0.55 + 0.45 * absf(sin(_prompt_time))
 
 	if not _is_typing or _is_transitioning:
+		CharacterVoiceUtil.apply_text_motion(_dialogue_text, _dialog_anim_time, _dialog_voice, _dialog_mood, false)
 		return
+
+	_dialog_anim_time += delta
+	CharacterVoiceUtil.apply_text_motion(_dialogue_text, _dialog_anim_time, _dialog_voice, _dialog_mood, true)
 
 	if _pause_timer > 0.0:
 		_pause_timer -= delta
@@ -214,14 +221,7 @@ func _process(delta: float) -> void:
 			return
 		var ch := _plain_text.substr(_shown_chars - 1, 1)
 		_play_voice_blip(ch, _shown_chars)
-		var delay := 0.024
-		if ch in [".", "!", "?"]:
-			delay = 0.15
-		elif ch in [",", ";", ":"]:
-			delay = 0.075
-		elif ch == "—":
-			delay = 0.14
-		_char_timer += delay
+		_char_timer += CharacterVoiceUtil.get_char_delay(_dialog_voice, _dialog_mood, ch)
 
 
 func _is_ready_for_prompt() -> bool:
@@ -541,6 +541,9 @@ func _apply_step_dialogue(step: Dictionary, prev_speaker: String) -> void:
 
 	_dialogue_text.text = bbcode
 	_plain_text = _dialogue_text.get_parsed_text()
+	_dialog_voice = voice
+	_dialog_mood = CharacterVoiceUtil.resolve_mood(voice, String(step.get("mood", "neutral")), _plain_text)
+	_dialog_anim_time = 0.0
 	_total_visible_chars = _plain_text.length()
 	_shown_chars = 0
 	_char_timer = 0.0
@@ -554,18 +557,16 @@ func _finish_typing() -> void:
 	_is_typing = false
 	_shown_chars = _total_visible_chars
 	_dialogue_text.visible_characters = -1
+	CharacterVoiceUtil.apply_text_motion(_dialogue_text, _dialog_anim_time, _dialog_voice, _dialog_mood, false)
 	_prompt_time = 0.0
 	_advance_prompt.visible = true
 
 
 func _play_voice_blip(ch: String, char_idx: int) -> void:
-	if ch == " " or (char_idx % 3) != 1:
+	if not CharacterVoiceUtil.should_play_blip(_dialog_voice, _dialog_mood, char_idx, ch):
 		return
-	var voice := "nora"
-	if _step_index >= 0 and _step_index < _steps.size():
-		voice = String(_steps[_step_index].get("voice", "nora"))
 	var progress := float(char_idx) / float(maxi(_total_visible_chars, 1))
-	CharacterVoiceUtil.play_syllable(_sfx_player, voice, _plain_text, progress)
+	CharacterVoiceUtil.play_syllable(_sfx_player, _dialog_voice, _plain_text, progress, 0.0, _dialog_mood)
 
 
 func _play_sfx(stream: AudioStream, vol_db: float, pitch: float) -> void:
@@ -600,6 +601,7 @@ func _on_back_to_menu() -> void:
 	_leaving = true
 	RunState.active_run = null
 	RunState.end_enemy_name = ""
+	RunState.tutorial_prompt_pending = false
 	if _pause_popup != null:
 		_pause_popup.visible = false
 	_go_to_scene(MENU_SCENE_PATH)
@@ -615,8 +617,10 @@ func _finish_and_continue() -> void:
 		_cam_tween.kill()
 	if _mode == "ending":
 		RunState.end_screen_mode = "victory"
+		RunState.tutorial_prompt_pending = false
 		_go_to_scene(END_SCREEN_SCENE_PATH, WIN_CHECKER_COLOR)
 	else:
+		RunState.tutorial_prompt_pending = true
 		_go_to_scene(MAIN_SCENE_PATH, Color.BLACK)
 
 

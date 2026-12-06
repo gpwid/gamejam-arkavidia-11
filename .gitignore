@@ -3,3 +3,12 @@
 /android/
 
 *.pdf
+
+# Build outputs (keep web/win folders via .gitkeep)
+/builds/*
+!/builds/web/
+/builds/web/*
+!/builds/web/.gitkeep
+!/builds/win/
+/builds/win/*
+!/builds/win/.gitkeep

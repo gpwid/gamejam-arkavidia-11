@@ -6,6 +6,49 @@ const MAIN_SCENE_PATH := "res://scenes/main.tscn"
 const CUTSCENE_SCENE_PATH := "res://scenes/intro_cutscene.tscn"
 const SHOP_SCENE_PATH := "res://scenes/shop.tscn"
 
+const FONT_TITLE := preload("res://assets/fonts/DelaGothicOne-Regular.ttf")
+const FONT_BODY := preload("res://assets/fonts/DaysOne-Regular.ttf")
+const CREDIT_SCROLL_SPEED := 42.0
+const CREDIT_START_Y := 115.0
+const CREDIT_SECTIONS := [
+	{
+		"title": "GAME DESIGN & DIRECTION",
+		"entries": [
+			"Gusti Panji Widodo — Lead Game Designer",
+			"Zidan Rey Nugraha — Creative Director & Narrative",
+		],
+	},
+	{
+		"title": "PROGRAMMING & LOGIC",
+		"entries": [
+			"Zhidan Iannov Saaba — Core Architecture",
+			"Gusti Panji Widodo — Gameplay, Enemy AI",
+		],
+	},
+	{
+		"title": "ART & VISUALS (2D)",
+		"entries": [
+			"Tengku Farah — Lead 2D Artist",
+			"Muhammad Nabil Alfathan — 2D Assets & Props",
+		],
+	},
+	{
+		"title": "UI/UX DESIGN",
+		"entries": [
+			"Muhammad Nabil Alfathan — Layout Arena",
+			"Zidan Rey Nugraha — UX Flow, Tooltip & Presentasi Visual",
+		],
+	},
+	{
+		"title": "SOUND DESIGN & MUSIC",
+		"entries": [
+			"Zhidan Iannov Saaba — Sound Design & Music",
+		],
+	},
+]
+## Tempat menambahkan daftar kredit aset eksternal (musik, SFX, font, dll.) di sini nanti.
+const ASSET_CREDITS: Array[String] = []
+
 @onready var _spiral_ring: TextureRect = %SpiralRing
 @onready var _char_portrait: TextureRect = %CharPortrait
 @onready var _logo: TextureRect = %LogoBareHands
@@ -16,7 +59,9 @@ const SHOP_SCENE_PATH := "res://scenes/shop.tscn"
 @onready var _btn_settings: TextureButton = %BtnSettings
 
 @onready var _credit_popup: ColorRect = %CreditPopup
-@onready var _close_credit_btn: DialogButton = %CloseCreditBtn
+@onready var _credits_clip: Control = %CreditsScrollClip
+@onready var _credits_track: VBoxContainer = %CreditsTrack
+@onready var _close_credit_btn: TextureButton = %CloseCreditBtn
 @onready var _settings_popup: ColorRect = %SettingsPopup
 @onready var _master_volume_slider: HSlider = %MasterVolumeSlider
 @onready var _master_vol_value: Label = %MasterVolValue
@@ -35,6 +80,7 @@ var _logo_base_y: float = 0.0
 var _char_base_pos: Vector2 = Vector2.ZERO
 var _leaving: bool = false
 var _closing_settings: bool = false
+var _credits_built: bool = false
 var _modal_return_focus: Control = null
 
 
@@ -50,6 +96,7 @@ func _ready() -> void:
 			intro_tw.tween_property(_char_portrait, "modulate:a", 1.0, 0.30).set_trans(Tween.TRANS_QUAD)
 	_setup_click_masks()
 	_setup_focus_visuals()
+	_build_credits_content()
 	_refresh_continue_state()
 	_setup_focus_navigation()
 	_sync_settings_ui()
@@ -90,11 +137,22 @@ func _process(delta: float) -> void:
 		_char_portrait.position = _char_base_pos + Vector2(0.0, bob)
 		_char_portrait.rotation = tilt
 		_char_portrait.scale = Vector2(breath, breath)
+	if _credit_popup.visible:
+		_tick_credits_scroll(delta)
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _is_leaving_or_transitioning():
 		return
+	if _credit_popup.visible and event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			_nudge_credits_scroll(-44.0)
+			_mark_input_handled()
+			return
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			_nudge_credits_scroll(44.0)
+			_mark_input_handled()
+			return
 	if event is InputEventKey and event.pressed and not event.echo and not _has_shortcut_modifier(event) and event.keycode == KEY_ESCAPE:
 		if _quit_dialog.visible:
 			_close_modal(_quit_dialog)
@@ -131,6 +189,7 @@ func _setup_focus_visuals() -> void:
 		btn.focus_exited.connect(_sync_menu_btn_focus_tint.bind(btn))
 	for slider: HSlider in [_master_volume_slider, _music_volume_slider, _sfx_volume_slider]:
 		UiTheme.attach_focus_ring(slider, 3.0, UiTheme.COL_GOLD, 2.5)
+	UiTheme.attach_focus_ring(_close_credit_btn, 4.0, UiTheme.COL_GOLD, 2.0)
 	UiTheme.apply_check_button_focus(_fullscreen_check)
 
 
@@ -200,6 +259,8 @@ func _connect_signals() -> void:
 	for btn: TextureButton in [_btn_continue, _btn_new_game, _btn_credit, _btn_quit, _btn_settings]:
 		btn.mouse_entered.connect(_on_btn_hover.bind(btn, true))
 		btn.mouse_exited.connect(_on_btn_hover.bind(btn, false))
+	_close_credit_btn.mouse_entered.connect(_on_btn_hover.bind(_close_credit_btn, true))
+	_close_credit_btn.mouse_exited.connect(_on_btn_hover.bind(_close_credit_btn, false))
 
 
 func _on_btn_hover(btn: TextureButton, entered: bool) -> void:
@@ -249,6 +310,7 @@ func _on_continue_pressed() -> void:
 	_begin_scene_exit()
 	RunState.active_run = null
 	RunState.pending_load_from_save = true
+	RunState.tutorial_prompt_pending = false
 	var dest := SHOP_SCENE_PATH if RunState.peek_saved_in_shop() else MAIN_SCENE_PATH
 	var gs := _get_settings()
 	if gs != null and gs.has_method("transition_to_scene"):
@@ -266,6 +328,7 @@ func _on_new_game_pressed() -> void:
 	RunState.cutscene_mode = "intro"
 	RunState.end_screen_mode = "victory"
 	RunState.end_enemy_name = ""
+	RunState.tutorial_prompt_pending = false
 	RunState.clear_save()
 	var gs := _get_settings()
 	if gs != null and gs.has_method("transition_to_scene"):
@@ -277,7 +340,93 @@ func _on_new_game_pressed() -> void:
 func _on_open_credit() -> void:
 	if _is_modal_open() or _is_leaving_or_transitioning():
 		return
+	_build_credits_content()
+	_reset_credits_scroll()
 	_open_modal(_credit_popup, _close_credit_btn, _btn_credit)
+
+
+func _build_credits_content() -> void:
+	if _credits_built or _credits_track == null:
+		return
+	_credits_built = true
+	for sec in CREDIT_SECTIONS:
+		_add_credit_section(String(sec["title"]), sec["entries"])
+	if not ASSET_CREDITS.is_empty():
+		_add_credit_section("ASSET CREDITS", ASSET_CREDITS)
+	var footer_spacer := Control.new()
+	footer_spacer.custom_minimum_size = Vector2(0.0, 14.0)
+	footer_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_credits_track.add_child(footer_spacer)
+	var jam_lbl := Label.new()
+	jam_lbl.text = "BARE HANDS — Gamevidia Arkavidia 11.0\nTema: BACK to BASICS\n\n100% Bebas Generative AI.\nSeluruh aset visual, UI, audio, dan kode dibuat oleh tim."
+	jam_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	jam_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	jam_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	jam_lbl.add_theme_font_override("font", FONT_BODY)
+	jam_lbl.add_theme_font_size_override("font_size", 15)
+	jam_lbl.add_theme_color_override("font_color", Color(0.90, 0.85, 0.96))
+	jam_lbl.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.85))
+	jam_lbl.add_theme_constant_override("outline_size", 2)
+	_credits_track.add_child(jam_lbl)
+
+
+func _add_credit_section(heading: String, entries: Array) -> void:
+	var box := VBoxContainer.new()
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_theme_constant_override("separation", 6)
+	var h_lbl := Label.new()
+	h_lbl.text = heading
+	h_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	h_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h_lbl.add_theme_font_override("font", FONT_TITLE)
+	h_lbl.add_theme_font_size_override("font_size", 19)
+	h_lbl.add_theme_color_override("font_color", Color.WHITE)
+	h_lbl.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.9))
+	h_lbl.add_theme_constant_override("outline_size", 3)
+	box.add_child(h_lbl)
+	for entry in entries:
+		var line := Label.new()
+		line.text = String(entry)
+		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		line.add_theme_font_override("font", FONT_BODY)
+		line.add_theme_font_size_override("font_size", 16)
+		line.add_theme_color_override("font_color", Color(0.93, 0.91, 0.97))
+		line.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.85))
+		line.add_theme_constant_override("outline_size", 2)
+		box.add_child(line)
+	_credits_track.add_child(box)
+
+
+func _reset_credits_scroll() -> void:
+	if _credits_track != null:
+		_credits_track.position.y = CREDIT_START_Y
+
+
+func _tick_credits_scroll(delta: float) -> void:
+	if _credits_track == null or _credits_clip == null:
+		return
+	var mult := 1.0
+	if Input.is_key_pressed(KEY_DOWN) or Input.is_key_pressed(KEY_S):
+		mult = 3.0
+	elif Input.is_key_pressed(KEY_UP) or Input.is_key_pressed(KEY_W):
+		mult = -2.5
+	_credits_track.position.y -= CREDIT_SCROLL_SPEED * mult * delta
+	var track_h := maxf(_credits_track.get_combined_minimum_size().y, _credits_track.size.y)
+	var clip_h := _credits_clip.size.y if _credits_clip.size.y > 0.0 else 652.0
+	if _credits_track.position.y + track_h < -24.0:
+		_credits_track.position.y = clip_h + 24.0
+	elif _credits_track.position.y > clip_h + 40.0 and mult < 0.0:
+		_credits_track.position.y = clip_h + 40.0
+
+
+func _nudge_credits_scroll(dy: float) -> void:
+	if _credits_track == null or _credits_clip == null:
+		return
+	var track_h := maxf(_credits_track.get_combined_minimum_size().y, _credits_track.size.y)
+	var clip_h := _credits_clip.size.y if _credits_clip.size.y > 0.0 else 652.0
+	_credits_track.position.y = clampf(_credits_track.position.y + dy, -track_h - 20.0, clip_h + 24.0)
 
 
 func _on_open_settings() -> void:

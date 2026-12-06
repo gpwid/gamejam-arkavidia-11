@@ -10,11 +10,14 @@ static var active_run: RunState = null
 static var cutscene_mode: String = "intro"
 static var end_screen_mode: String = "victory"
 static var end_enemy_name: String = ""
+static var tutorial_prompt_pending: bool = false
 
 var layer: int = 1
 var encounter_index: int = 0 # 0: Normal, 1: Elite, 2: Boss
 var endless_mode: bool = false
 var endless_unlocked: bool = false
+var tutorial_active: bool = false
+var tutorial_shop_done: bool = false
 
 var lives: int = GameTypes.MAX_LIVES
 var current_life_hp: int = GameTypes.LIFE_MAX_HP
@@ -36,6 +39,8 @@ func reset_run() -> void:
 	layer = 1
 	encounter_index = 0
 	endless_mode = false
+	tutorial_active = false
+	tutorial_shop_done = false
 	lives = GameTypes.MAX_LIVES
 	current_life_hp = GameTypes.LIFE_MAX_HP
 	coins = 0
@@ -210,6 +215,8 @@ func save_to_disk(in_shop: bool = false) -> void:
 		"encounter_index": encounter_index,
 		"endless_mode": endless_mode,
 		"endless_unlocked": endless_unlocked,
+		"tutorial_active": tutorial_active,
+		"tutorial_shop_done": tutorial_shop_done,
 		"lives": lives,
 		"current_life_hp": current_life_hp,
 		"coins": coins,
@@ -242,6 +249,8 @@ func load_from_disk() -> Dictionary:
 	encounter_index = int(parsed.get("encounter_index", 0))
 	endless_mode = bool(parsed.get("endless_mode", false))
 	endless_unlocked = bool(parsed.get("endless_unlocked", false))
+	tutorial_active = bool(parsed.get("tutorial_active", false))
+	tutorial_shop_done = bool(parsed.get("tutorial_shop_done", false))
 	lives = int(parsed.get("lives", GameTypes.MAX_LIVES))
 	current_life_hp = int(parsed.get("current_life_hp", GameTypes.LIFE_MAX_HP))
 	coins = int(parsed.get("coins", 0))

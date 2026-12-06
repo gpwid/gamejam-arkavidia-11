@@ -1,4 +1,4 @@
-[gd_scene load_steps=35 format=3]
+[gd_scene load_steps=36 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/shop_screen.gd" id="1_script"]
 [ext_resource type="Texture2D" path="res://assets/ui/backgrounds/bg_table.png" id="2_bg"]
@@ -27,6 +27,7 @@
 [ext_resource type="Texture2D" path="res://assets/ui/icons/icon_rock.png" id="25_rock"]
 [ext_resource type="Texture2D" path="res://assets/ui/icons/icon_scissors.png" id="26_scissors"]
 [ext_resource type="Texture2D" path="res://assets/ui/icons/icon_paper.png" id="27_paper"]
+[ext_resource type="PackedScene" path="res://scenes/ui/tutorial_overlay.tscn" id="28_tutorial"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_player_dock"]
 bg_color = Color(0.56, 0.06, 0.86, 0.96)
@@ -623,6 +624,10 @@ theme_override_font_sizes/font_size = 13
 text = "REROLL $3"
 horizontal_alignment = 1
 vertical_alignment = 1
+
+[node name="TutorialOverlay" parent="." instance=ExtResource("28_tutorial")]
+unique_name_in_owner = true
+visible = false
 
 [node name="PausePopup" type="ColorRect" parent="."]
 unique_name_in_owner = true

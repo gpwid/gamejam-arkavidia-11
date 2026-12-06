@@ -14,12 +14,6 @@ const ShopTooltipUtil := preload("res://scripts/ui/shop_tooltip.gd")
 const COL_BG_VICTORY := Color("e83e9e")
 const COL_BG_GAMEOVER := Color("07050a")
 
-const GAMEOVER_MAGICIAN_QUIPS := [
-	"Sayang sekali, Nona. Kurang beruntung malam ini.",
-	"Sayang sekali. Nggak semua orang cukup hoki buat pulang.",
-	"Yah, sayang sekali. Lain kali mainnya lebih hati-hati ya.",
-]
-
 @onready var _bg_rect: ColorRect = %EndBgRect
 @onready var _spiral_wm: TextureRect = %SpiralWatermark
 @onready var _content_vbox: VBoxContainer = %ContentVBox
@@ -68,53 +62,87 @@ func _render_screen() -> void:
 
 	_bg_rect.color = COL_BG_VICTORY if is_win else COL_BG_GAMEOVER
 	_spiral_wm.modulate = Color(1.0, 0.78, 0.94, 0.18) if is_win else Color(0.55, 0.16, 0.78, 0.14)
+	_content_vbox.offset_top = 24.0
+	_content_vbox.offset_bottom = 504.0
+	_subtitle_lbl.visible = false
+	_magician_box.visible = true
 
 	if is_win:
-		_content_vbox.offset_top = 48.0
-		_content_vbox.offset_bottom = 590.0
 		_title_lbl.text = "KAMU MENANG!"
 		_title_lbl.add_theme_color_override("font_color", Color.WHITE)
-		_subtitle_lbl.text = "Selamat pulang, Nora. Dompet penuh, urusan kelar!"
-		_magician_box.visible = false
 		_retry_btn.label_text = "Main Lagi"
+		var win_msg := _pick_victory_quip(score, high_score)
+		CharacterVoiceUtil.start_bubble(_quip_state, _magician_lbl, win_msg, "smug", "magician")
 	else:
 		RunState.clear_save()
-		_content_vbox.offset_top = 26.0
-		_content_vbox.offset_bottom = 490.0
 		_title_lbl.text = "GAME OVER"
 		_title_lbl.add_theme_color_override("font_color", Color("ff4764"))
-		var enemy_name := RunState.end_enemy_name if RunState.end_enemy_name != "" else "Musuh"
-		_subtitle_lbl.text = "Langkahmu terhenti oleh %s di Lapisan %d." % [enemy_name, run_state.layer]
-		_magician_box.visible = true
-		var msg := String(GAMEOVER_MAGICIAN_QUIPS[randi_range(0, GAMEOVER_MAGICIAN_QUIPS.size() - 1)])
-		CharacterVoiceUtil.start_bubble(_quip_state, _magician_lbl, msg)
 		_retry_btn.label_text = "Coba Lagi"
+		var lose_msg := _pick_gameover_quip()
+		CharacterVoiceUtil.start_bubble(_quip_state, _magician_lbl, lose_msg, "mystery", "magician")
 
 	_populate_stats(is_win, score, high_score)
 	if is_inside_tree():
 		_retry_btn.grab_focus()
 
 
+func _ring_count() -> int:
+	var cnt := 0
+	for slot in run_state.ring_slots:
+		if slot != null:
+			cnt += 1
+	return cnt
+
+
+func _pick_victory_quip(score: int, high_score: int) -> String:
+	var g_def := GameCatalog.get_glove(run_state.glove_id)
+	var glove_name := g_def.display_name if g_def != null else "Tangan Kosong"
+	var rings := _ring_count()
+	var pool: Array[String] = [
+		"Nona ngelewatin %d laga dengan %d ronde menang. Ambil uangnya buat ongkos pulang." % [run_state.battles_won, run_state.rounds_won],
+		"Total %d damage Nona keluarin sampai tembus ke sini. Lumayan galak juga buat yang awalnya ngantuk di stasiun." % run_state.total_damage_dealt,
+	]
+	if score >= high_score and score > 0:
+		pool.append("Tebakanku meleset. Modal %s dan %d cincin aja, Nona masih sempet bikin rekor baru." % [glove_name, rings])
+	if run_state.lives >= GameTypes.MAX_LIVES:
+		pool.append("Nyawa masih utuh tiga semua sampai ujung. Lain kali aku perlu nyari lawan yang lebih keras buat Nona.")
+	elif run_state.lives == 1:
+		pool.append("Nyawa tinggal satu biji pun masih lolos pulang. Hoki tangan Nona malam ini kebangetan.")
+	else:
+		pool.append("Masih nyisa %d nyawa setelah %d laga. Penumpang lain di stasiun pasti bingung lihat dompetmu mendadak penuh." % [run_state.lives, run_state.battles_won])
+	return pool[randi_range(0, pool.size() - 1)]
+
+
+func _pick_gameover_quip() -> String:
+	var enemy_name := RunState.end_enemy_name if RunState.end_enemy_name != "" else "lawanmu"
+	var g_def := GameCatalog.get_glove(run_state.glove_id)
+	var glove_name := g_def.display_name if g_def != null else "Tangan Kosong"
+	var rings := _ring_count()
+	var pool: Array[String] = [
+		"Sayang sekali, Nona. %s ternyata masih terlalu alot buat %d ronde menangmu tadi." % [enemy_name, run_state.rounds_won],
+		"Sayang sekali, padahal Nona udah nyetak %d damage selama %d laga. Istirahat sebentar dulu." % [run_state.total_damage_dealt, run_state.battles_won],
+	]
+	if rings == 0:
+		pool.append("Sayang sekali. Nona nekat hadapin %s tanpa sebiji cincin pun di jari, ya jelas tumbang." % enemy_name)
+	else:
+		pool.append("Yah, sayang sekali. %s sama %d cincin di tanganmu belum cukup nahan %s malam ini." % [glove_name, rings, enemy_name])
+	if run_state.coins >= 15:
+		pool.append("Sayang sekali, uang $ %d masih nganggur di saku tapi keburu kalah duluan. Lain kali belanjain di toko ya." % run_state.coins)
+	else:
+		pool.append("Sayang sekali, Nona. Kurang beruntung malam ini, baru menang %d ronde udah habis duluan." % run_state.rounds_won)
+	return pool[randi_range(0, pool.size() - 1)]
+
+
 func _populate_stats(is_win: bool, score: int, high_score: int) -> void:
 	for ch in _stats_grid.get_children():
 		ch.queue_free()
 
-	var g_def := GameCatalog.get_glove(run_state.glove_id)
-	var atk_r := int(run_state.gesture_base_damage.get(GameTypes.Gesture.ROCK, GameTypes.BASE_GESTURE_DAMAGE))
-	var atk_s := int(run_state.gesture_base_damage.get(GameTypes.Gesture.SCISSORS, GameTypes.BASE_GESTURE_DAMAGE))
-	var atk_p := int(run_state.gesture_base_damage.get(GameTypes.Gesture.PAPER, GameTypes.BASE_GESTURE_DAMAGE))
-	var ring_cnt := 0
-	for slot in run_state.ring_slots:
-		if slot != null:
-			ring_cnt += 1
-
 	var is_new_best := score >= high_score and score > 0
-	var score_sub := "REKOR BARU!" if is_new_best else "High Score: %d" % high_score
 	var items := [
-		{"icon": "mult", "title": "SKOR: %d" % score, "sub": score_sub, "badge": Color("d4238c") if is_win else Color("8c14d8")},
-		{"icon": "coin", "title": "UANG: $ %d" % run_state.coins, "sub": "Nyawa %d/%d  •  HP %d" % [run_state.lives, GameTypes.MAX_LIVES, run_state.current_life_hp], "badge": Color("f0a500")},
-		{"icon": "atk", "title": "LAPISAN %d" % run_state.layer, "sub": "%d Laga  •  %d Ronde Menang" % [run_state.battles_won, run_state.rounds_won], "badge": Color("d62845")},
-		{"icon": "glove", "title": g_def.display_name, "sub": "B:%d  G:%d  K:%d  •  %d Cincin" % [atk_r, atk_s, atk_p, ring_cnt], "badge": Color("1f75d8")},
+		{"icon": "mult", "title": "SKOR: %d" % score, "badge": Color("d4238c") if is_win else Color("8c14d8"), "highlight": false},
+		{"icon": "atk", "title": "REKOR BARU!" if is_new_best else "REKOR: %d" % high_score, "badge": Color("5e00a3") if is_new_best else Color("d62845"), "highlight": is_new_best},
+		{"icon": "coin", "title": "UANG: $ %d" % run_state.coins, "badge": Color("f0a500"), "highlight": false},
+		{"icon": "glove", "title": "LAPISAN %d / 5" % mini(run_state.layer, 5), "badge": Color("1f75d8"), "highlight": false},
 	]
 	for item in items:
 		_stats_grid.add_child(_make_comic_stat_card(item))
@@ -122,7 +150,7 @@ func _populate_stats(is_win: bool, score: int, high_score: int) -> void:
 
 func _make_comic_stat_card(item: Dictionary) -> PanelContainer:
 	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(360.0, 82.0)
+	card.custom_minimum_size = Vector2(348.0, 74.0)
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	var sb := StyleBoxFlat.new()
@@ -134,19 +162,19 @@ func _make_comic_stat_card(item: Dictionary) -> PanelContainer:
 	sb.shadow_color = Color(0.0, 0.0, 0.0, 0.94)
 	sb.shadow_size = 0
 	sb.shadow_offset = Vector2(6, 6)
-	sb.content_margin_left = 12.0
-	sb.content_margin_right = 14.0
+	sb.content_margin_left = 14.0
+	sb.content_margin_right = 16.0
 	sb.content_margin_top = 8.0
 	sb.content_margin_bottom = 8.0
 	card.add_theme_stylebox_override("panel", sb)
 
 	var hb := HBoxContainer.new()
 	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hb.add_theme_constant_override("separation", 12)
+	hb.add_theme_constant_override("separation", 14)
 	card.add_child(hb)
 
 	var icon_box := PanelContainer.new()
-	icon_box.custom_minimum_size = Vector2(48.0, 48.0)
+	icon_box.custom_minimum_size = Vector2(46.0, 46.0)
 	icon_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	icon_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var ib_sb := StyleBoxFlat.new()
@@ -168,26 +196,14 @@ func _make_comic_stat_card(item: Dictionary) -> PanelContainer:
 	ico.texture = ShopTooltipUtil.stat_icon(String(item["icon"]))
 	icon_box.add_child(ico)
 
-	var vb := VBoxContainer.new()
-	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	vb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vb.add_theme_constant_override("separation", 2)
-	hb.add_child(vb)
-
 	var t_lbl := Label.new()
 	t_lbl.text = String(item["title"])
+	t_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	t_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	t_lbl.add_theme_font_override("font", FONT_TITLE)
-	t_lbl.add_theme_font_size_override("font_size", 20)
-	t_lbl.add_theme_color_override("font_color", Color("0c0812"))
-	vb.add_child(t_lbl)
-
-	var s_lbl := Label.new()
-	s_lbl.text = String(item["sub"])
-	s_lbl.add_theme_font_override("font", FONT_BODY)
-	s_lbl.add_theme_font_size_override("font_size", 13)
-	s_lbl.add_theme_color_override("font_color", Color("5e00a3") if String(item["sub"]) == "REKOR BARU!" else Color("342e3f"))
-	vb.add_child(s_lbl)
+	t_lbl.add_theme_font_size_override("font_size", 22)
+	t_lbl.add_theme_color_override("font_color", Color("8c14d8") if bool(item.get("highlight", false)) else Color("0c0812"))
+	hb.add_child(t_lbl)
 
 	return card
 

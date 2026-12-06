@@ -55,7 +55,7 @@ var _debug_shop_btn: Button = null
 var _debug_victory_btn: Button = null
 var _debug_gameover_btn: Button = null
 var _last_transition_color: Color = Color.BLACK
-var keyboard_focus_visible: bool = true
+var keyboard_focus_visible: bool = false
 
 signal input_modality_changed(keyboard_active: bool)
 
@@ -93,7 +93,7 @@ func _input(event: InputEvent) -> void:
 			return
 	if event is InputEventMouseButton and event.pressed:
 		set_keyboard_focus_visible(false)
-	elif (event is InputEventKey and event.pressed and not event.echo) or (event is InputEventAction and event.pressed):
+	elif event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_TAB, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT]:
 		set_keyboard_focus_visible(true)
 	if DisplayServer.get_name() == "headless":
 		return

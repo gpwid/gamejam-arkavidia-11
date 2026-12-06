@@ -1,4 +1,4 @@
-[gd_scene load_steps=54 format=3]
+[gd_scene load_steps=55 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/main_prototype.gd" id="1_main"]
 [ext_resource type="Texture2D" path="res://assets/ui/backgrounds/bg_table.png" id="2_bg"]
@@ -31,6 +31,7 @@
 [ext_resource type="Texture2D" path="res://assets/ui/icons/icon_bell_idle.png" id="33_bell"]
 [ext_resource type="Texture2D" path="res://assets/ui/icons/icon_bell_rang.png" id="34_bell_rang"]
 [ext_resource type="Shader" path="res://shaders/hand_forearm_taper.gdshader" id="35_hand_taper"]
+[ext_resource type="PackedScene" path="res://scenes/ui/tutorial_overlay.tscn" id="36_tutorial"]
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_bar"]
 
@@ -866,6 +867,7 @@ mouse_filter = 2
 texture = ExtResource("17_sidebar")
 
 [node name="CardEnemyBox" type="Control" parent="Sidebar"]
+unique_name_in_owner = true
 layout_mode = 0
 offset_left = 35.0
 offset_top = 20.0
@@ -1082,6 +1084,10 @@ theme_override_font_sizes/font_size = 13
 text = "[SPASI]"
 horizontal_alignment = 1
 vertical_alignment = 1
+
+[node name="TutorialOverlay" parent="." instance=ExtResource("36_tutorial")]
+unique_name_in_owner = true
+visible = false
 
 [node name="PausePopup" type="ColorRect" parent="."]
 unique_name_in_owner = true

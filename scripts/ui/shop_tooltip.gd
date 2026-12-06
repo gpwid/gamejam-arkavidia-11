@@ -18,8 +18,40 @@ const TEX_PAPER := preload("res://assets/ui/icons/icon_paper.png")
 const TEX_HEART := preload("res://assets/ui/icons/icon_heart_full.png")
 const TEX_HEART_BROKEN := preload("res://assets/ui/icons/icon_heart_broken.png")
 const TEX_SHOP_RING := preload("res://assets/shop/shop_ring_base.png")
+const GLOVE_TEX := {
+	"boxing": preload("res://assets/shop/shop_glove_boxing.png"),
+	"medic": preload("res://assets/shop/shop_glove_medic.png"),
+	"magician": preload("res://assets/shop/shop_glove_magician.png"),
+	"iron": preload("res://assets/shop/shop_glove_iron.png"),
+}
 
 static var _atlas_cache: Dictionary = {}
+
+
+static func glove_thumb(glove_id: String) -> Texture2D:
+	return GLOVE_TEX.get(glove_id, stat_icon("glove"))
+
+
+static func glove_stats_rows(g_def: GameCatalog.GloveDef) -> Array:
+	if g_def == null:
+		return []
+	var gen_icon := "atk_up"
+	var rock_icon := "rock"
+	match g_def.id:
+		"bare_hands":
+			gen_icon = "coin"
+		"iron":
+			gen_icon = "atk"
+			rock_icon = "def"
+		"medic":
+			gen_icon = "magic"
+			rock_icon = "hp"
+		"magician":
+			gen_icon = "magic"
+	return [
+		{"icon": gen_icon, "text": g_def.general_desc},
+		{"icon": rock_icon, "text": "Batu: %s" % g_def.rock_desc},
+	]
 
 var _thumb_bg: PanelContainer
 var _thumb_tex: TextureRect
