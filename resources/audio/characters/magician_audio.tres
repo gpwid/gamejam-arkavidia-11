@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="CharacterAudioEntry" format=3]
+
+[ext_resource type="AudioStream" uid="uid://blc2x4kyu6w5m" path="res://assets/audio/bgm/Sketchbook 2024-05-08.ogg" id="1_mag_bgm"]
+[ext_resource type="Script" uid="uid://c0hfpneybt015" path="res://scripts/audio/character_audio_entry.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+enemy_id = "magician"
+display_name = "The Magician"
+bgm = ExtResource("1_mag_bgm")

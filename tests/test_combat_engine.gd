@@ -18,6 +18,7 @@ func _run_tests() -> void:
 	_test_paper_loss_locks_and_glass_shatter()
 	_test_iron_glove_draw_and_enrage_venom()
 	_test_gambler_and_mimic_and_stamper()
+	await _test_stabilization_and_endless_upgrades()
 	await _test_prototype_scene_and_shop()
 	await _test_start_menu_and_save()
 	await _test_bgm_crossfade()
@@ -123,7 +124,7 @@ func _test_iron_glove_draw_and_enrage_venom() -> void:
 		eng.resolve_turn(GameTypes.Gesture.ROCK)
 	_check(eng.enrage_stacks == 1 and eng.enemy_attack == 40, "Refill triggers Enrage (+15 ATK -> 40)")
 	_check(rs.current_life_hp == 45, "Venomous deals 15 poison damage on refill (60 -> 45)")
-	_check(eng.iron_stored_damage == 120, "6 Draws with Iron glove stored 120 dmg")
+	_check(eng.iron_stored_damage == 150, "6 Draws with Iron glove stored 150 dmg (+25/draw)")
 
 
 func _test_gambler_and_mimic_and_stamper() -> void:
@@ -205,7 +206,7 @@ func _test_start_menu_and_save() -> void:
 	_check(am != null, "AudioManager autoload exists")
 	_check(am.config != null and am.config is AudioConfig, "AudioManager loads AudioConfig resource")
 	_check(am.config.rock_audio != null and am.config.scissors_audio != null and am.config.paper_audio != null, "AudioConfig holds separate GestureAudioSet resources")
-	_check(am.config.character_bgm_list.size() == 6, "AudioConfig defines entries for all 6 enemies")
+	_check(am.config.character_bgm_list.size() == 7 and am.config.get_character_entry("magician") != null and am.config.get_character_entry("magician").bgm != null, "AudioConfig defines entries for all 7 enemies including magician")
 
 	var m_idx := AudioServer.get_bus_index("Master")
 	var mu_idx := AudioServer.get_bus_index("Music")
@@ -968,3 +969,191 @@ func _count_playing_sfx(am: Node, stream: AudioStream) -> int:
 		if p != null and p.playing and p.stream == stream:
 			count += 1
 	return count
+
+
+func _test_stabilization_and_endless_upgrades() -> void:
+	# 1. Rock activates Index & Middle Knuckle rings once each at 75% effectiveness, ignoring Thumb/Ring/Pinky
+	var rs_rock := RunState.new()
+	rs_rock.glove_id = "medic" # +5 Rock base + 10 HP heal
+	rs_rock.current_life_hp = 40
+	rs_rock.equip_ring(GameTypes.Finger.THUMB, "coal") # ignored by Rock
+	rs_rock.equip_ring(GameTypes.Finger.INDEX, "coal") # +15 * 0.75 = +11.25
+	rs_rock.equip_ring(GameTypes.Finger.MIDDLE, "nail") # +2 * 0.75 = +1.5 add_mult (-> 2.5x)
+	rs_rock.equip_ring(GameTypes.Finger.RING, "nail") # ignored by Rock
+	var eng_rock := CombatEngine.new(rs_rock, "bruiser", 2, GameTypes.EncounterType.NORMAL, [], _make_rng(1))
+	_force_enemy_gesture(eng_rock, GameTypes.Gesture.SCISSORS)
+	var rep_rock := eng_rock.resolve_turn(GameTypes.Gesture.ROCK)
+	# (15 + 5 + 11.25) * 2.5 = 78.125 -> 78
+	_check(rep_rock["ring_triggers"].size() == 2 and rep_rock["damage_to_enemy"] == 78 and rs_rock.current_life_hp == 50, "Rock activates Index+Middle Knuckle slots at 75%% + Medic +5 ATK/+10 HP (dmg=%d)" % rep_rock["damage_to_enemy"])
+
+	# 2. Paper retains 5 triggers (flat/add 1x, mul/econ/scaling 1x)
+	var rs_pap := RunState.new()
+	rs_pap.glove_id = "bare_hands"
+	for f in range(5):
+		rs_pap.equip_ring(f, "coal")
+	var eng_pap := CombatEngine.new(rs_pap, "bruiser", 2, GameTypes.EncounterType.NORMAL, [], _make_rng(2))
+	_force_enemy_gesture(eng_pap, GameTypes.Gesture.ROCK)
+	var rep_pap := eng_pap.resolve_turn(GameTypes.Gesture.PAPER)
+	# (15 + 5*15) = 90
+	_check(rep_pap["ring_triggers"].size() == 5 and rep_pap["damage_to_enemy"] == 90, "Paper retains 5 ring triggers (dmg=%d)" % rep_pap["damage_to_enemy"])
+
+	# 3. Scissors retains 4 triggers for flat/add, but max 2 triggers (1x/slot) for mul/econ/scaling
+	var rs_sc := RunState.new()
+	rs_sc.equip_ring(GameTypes.Finger.INDEX, "coal") # FLAT -> 2x
+	rs_sc.equip_ring(GameTypes.Finger.MIDDLE, "glass") # MUL -> 1x (x1.5)
+	var eng_sc := CombatEngine.new(rs_sc, "bruiser", 2, GameTypes.EncounterType.NORMAL, [], _make_rng(3))
+	_force_enemy_gesture(eng_sc, GameTypes.Gesture.PAPER)
+	var rep_sc := eng_sc.resolve_turn(GameTypes.Gesture.SCISSORS)
+	# (15 + 30) * 1.5 = 67.5 -> 68, total triggers = 2 + 1 = 3
+	_check(rep_sc["ring_triggers"].size() == 3 and rep_sc["damage_to_enemy"] == 68, "Scissors triggers Flat 2x + Mul 1x per slot (triggers=%d, dmg=%d)" % [rep_sc["ring_triggers"].size(), rep_sc["damage_to_enemy"]])
+
+	# 4. Soft cap diminishing returns (Rock cap 3.0, Paper/Scissors cap 6.0) + untouched Draw/Glove mults
+	_check(is_equal_approx(GameTypes.apply_ring_multiplier_soft_cap(2.8, GameTypes.Gesture.ROCK), 2.8), "Rock below x3 soft cap retains full value")
+	var rock_capped := GameTypes.apply_ring_multiplier_soft_cap(6.0, GameTypes.Gesture.ROCK)
+	_check(rock_capped > 3.0 and rock_capped < 6.0 and is_equal_approx(rock_capped, 4.5), "Rock above x3 soft cap uses diminishing returns (6.0 -> %.2f)" % rock_capped)
+	_check(is_equal_approx(GameTypes.apply_ring_multiplier_soft_cap(6.0, GameTypes.Gesture.PAPER), 6.0), "Paper at x6 soft cap retains full value")
+	var sc_capped := GameTypes.apply_ring_multiplier_soft_cap(14.0, GameTypes.Gesture.SCISSORS)
+	_check(sc_capped > 6.0 and sc_capped < 14.0 and is_equal_approx(sc_capped, 9.0), "Scissors above x6 soft cap uses diminishing returns (14.0 -> %.2f)" % sc_capped)
+
+	# 5. Gold coin gain limited to once per clash (+3 coins max), +1 dmg/coin
+	var rs_gold := RunState.new()
+	rs_gold.coins = 10
+	rs_gold.equip_ring(GameTypes.Finger.THUMB, "gold")
+	rs_gold.equip_ring(GameTypes.Finger.INDEX, "mirror")
+	rs_gold.equip_ring(GameTypes.Finger.MIDDLE, "gold")
+	var eng_gold := CombatEngine.new(rs_gold, "bruiser", 3, GameTypes.EncounterType.NORMAL, [], _make_rng(4))
+	_force_enemy_gesture(eng_gold, GameTypes.Gesture.ROCK)
+	var rep_gold := eng_gold.resolve_turn(GameTypes.Gesture.PAPER)
+	# bare_hands grants +2 coins (10->12); Gold grants +3 ONCE (->15); 3 triggers add +15 each = 45 -> 15 + 45 = 60
+	_check(rep_gold["coins_gained"] == 5 and rs_gold.coins == 15 and rep_gold["damage_to_enemy"] == 60, "Gold grants +3 coins max once per clash (+2 bare_hands) and +1 dmg/coin (coins=%d, dmg=%d)" % [rep_gold["coins_gained"], rep_gold["damage_to_enemy"]])
+
+	# 6. Ember source-slot growth limited to once per clash (even with Mirror)
+	var rs_emb := RunState.new()
+	rs_emb.equip_ring(GameTypes.Finger.INDEX, "ember")
+	rs_emb.equip_ring(GameTypes.Finger.MIDDLE, "mirror")
+	var eng_emb := CombatEngine.new(rs_emb, "bruiser", 3, GameTypes.EncounterType.NORMAL, [], _make_rng(5))
+	_force_enemy_gesture(eng_emb, GameTypes.Gesture.PAPER)
+	var rep_emb := eng_emb.resolve_turn(GameTypes.Gesture.SCISSORS)
+	# INDEX increments ember 0->5 ONCE, MIDDLE Mirror reads same slot (stays 5): flat = 5+5=10, 15+10=25
+	_check(rs_emb.ring_slots[GameTypes.Finger.INDEX]["ember_bonus"] == 5 and rep_emb["damage_to_enemy"] == 25, "Ember increments source slot +5 once per clash with Mirror (ember=%d, dmg=%d)" % [rs_emb.ring_slots[GameTypes.Finger.INDEX]["ember_bonus"], rep_emb["damage_to_enemy"]])
+
+	# 7. Mirror + Glass destruction behavior (copied Glass shatters too; Thumb closed stays intact on Scissors!)
+	var rs_glass := RunState.new()
+	rs_glass.equip_ring(GameTypes.Finger.THUMB, "glass")
+	rs_glass.equip_ring(GameTypes.Finger.INDEX, "mirror")
+	rs_glass.equip_ring(GameTypes.Finger.MIDDLE, "mirror")
+	var eng_glass := CombatEngine.new(rs_glass, "bruiser", 1, GameTypes.EncounterType.NORMAL, [], _make_rng(6))
+	_force_enemy_gesture(eng_glass, GameTypes.Gesture.ROCK)
+	var rep_gl := eng_glass.resolve_turn(GameTypes.Gesture.SCISSORS)
+	_check(rep_gl["shattered_rings"].has(GameTypes.Finger.INDEX) and rep_gl["shattered_rings"].has(GameTypes.Finger.MIDDLE) and rs_glass.ring_slots[GameTypes.Finger.INDEX] == null and rs_glass.ring_slots[GameTypes.Finger.MIDDLE] == null and rs_glass.ring_slots[GameTypes.Finger.THUMB] != null, "Mirror copies acting as Glass shatter on active slot loss while inactive Thumb Glass stays intact")
+
+	# 8. Needle + Mirror source-finger eligibility
+	var rs_nd := RunState.new()
+	rs_nd.equip_ring(GameTypes.Finger.THUMB, "needle") # ineligible source!
+	rs_nd.equip_ring(GameTypes.Finger.INDEX, "mirror") # copies Thumb -> ineligible -> +0
+	var eng_nd1 := CombatEngine.new(rs_nd, "bruiser", 2, GameTypes.EncounterType.NORMAL, [], _make_rng(7))
+	_force_enemy_gesture(eng_nd1, GameTypes.Gesture.PAPER)
+	var rep_nd1 := eng_nd1.resolve_turn(GameTypes.Gesture.SCISSORS)
+	_check(rep_nd1["damage_to_enemy"] == 15, "Mirror on Index copying ineligible Thumb Needle gives +0 (%d)" % rep_nd1["damage_to_enemy"])
+
+	var rs_nd2 := RunState.new()
+	rs_nd2.equip_ring(GameTypes.Finger.MIDDLE, "needle") # eligible source!
+	rs_nd2.equip_ring(GameTypes.Finger.RING, "mirror") # copies Middle -> eligible on Paper -> +20
+	var eng_nd2 := CombatEngine.new(rs_nd2, "bruiser", 2, GameTypes.EncounterType.NORMAL, [], _make_rng(8))
+	_force_enemy_gesture(eng_nd2, GameTypes.Gesture.ROCK)
+	var rep_nd2 := eng_nd2.resolve_turn(GameTypes.Gesture.PAPER)
+	_check(rep_nd2["damage_to_enemy"] == 55, "Mirror on Ring copying eligible Middle Needle gives +20 (15+20+20=%d)" % rep_nd2["damage_to_enemy"])
+
+	# 9. Magnet: 20% chance, max 1 discard per clash even with 5 Magnets on Paper (verified across multiple seeds)
+	var rs_mag := RunState.new()
+	for f in range(5):
+		rs_mag.equip_ring(f, "magnet")
+	var saw_discard := false
+	for seed_v in range(1, 20):
+		var eng_mag := CombatEngine.new(rs_mag, "bruiser", 1, GameTypes.EncounterType.NORMAL, [], _make_rng(seed_v))
+		_force_enemy_gesture(eng_mag, GameTypes.Gesture.ROCK)
+		var r_m := eng_mag.resolve_turn(GameTypes.Gesture.PAPER)
+		var used_cnt := 0
+		for card in eng_mag.bag:
+			if card["used"]:
+				used_cnt += 1
+		if r_m["magnet_discarded"]:
+			saw_discard = true
+			# Note: prepare_next_turn has not used a second card, so used_cnt must be 2 (1 played + 1 discarded)
+			_check(used_cnt == 2, "Magnet discards at most 1 card per clash even with 5 Magnets (used=%d)" % used_cnt)
+			break
+	_check(saw_discard, "Magnet triggered discard verification across RNG seeds")
+
+	# 10. All Glove adjustments + Medic Law Dial reveal UI
+	var rs_gloves := RunState.new()
+	rs_gloves.glove_id = "boxing" # x2.5 Rock + 5 all base
+	var eng_box := CombatEngine.new(rs_gloves, "bruiser", 2, GameTypes.EncounterType.NORMAL, [], _make_rng(10))
+	_force_enemy_gesture(eng_box, GameTypes.Gesture.SCISSORS)
+	var r_box := eng_box.resolve_turn(GameTypes.Gesture.ROCK)
+	_check(r_box["damage_to_enemy"] == 50, "Sarung Tinju Rock = (15+5)*2.5 = 50 (%d)" % r_box["damage_to_enemy"])
+
+	rs_gloves.glove_id = "iron" # +25 Draw store, Rock lose = 50% DR + 10 counter store
+	var eng_ir := CombatEngine.new(rs_gloves, "bruiser", 1, GameTypes.EncounterType.NORMAL, [], _make_rng(11))
+	_force_enemy_gesture(eng_ir, GameTypes.Gesture.PAPER)
+	var r_ir_lose := eng_ir.resolve_turn(GameTypes.Gesture.ROCK)
+	_check(r_ir_lose["damage_to_player"] == 13 and r_ir_lose["iron_counter_stored"] == 10 and eng_ir.iron_stored_damage == 10, "Sarung Besi Rock loss deals 50%% damage (13) and stores +10 counter")
+	_force_enemy_gesture(eng_ir, GameTypes.Gesture.ROCK)
+	eng_ir.resolve_turn(GameTypes.Gesture.ROCK) # Draw adds +25 -> 35 stored
+	_check(eng_ir.iron_stored_damage == 35, "Sarung Besi Draw adds +25 -> 35 total stored")
+
+	# 11. Endless Upgrade Intermission (Layers 5, 10, 15, save/load, Normal isolation) & Medic UI check
+	var rs_norm := RunState.new()
+	rs_norm.endless_mode = false
+	rs_norm.layer = 5
+	_check(not rs_norm.has_pending_endless_upgrade() and not rs_norm.claim_endless_upgrade_gesture(GameTypes.Gesture.ROCK), "Normal Mode at Layer 5 receives NO Endless upgrade rewards")
+
+	var rs_end := RunState.new()
+	rs_end.reset_endless_run()
+	rs_end.glove_id = "iron"
+	rs_end.equip_ring(GameTypes.Finger.INDEX, "coal")
+	rs_end.equip_ring(GameTypes.Finger.MIDDLE, "mirror")
+	rs_end.layer = 5
+	rs_end.encounter_index = 2
+	_check(rs_end.has_pending_endless_upgrade(), "Endless Layer 5 opens pending Upgrade Intermission")
+	RunState.active_run = rs_end
+	var shop_res := load("res://scenes/shop.tscn") as PackedScene
+	var shop_inst = shop_res.instantiate()
+	root.add_child(shop_inst)
+	await process_frame
+	_check(shop_inst._upgrade_popup.visible, "ShopScreen opens Endless Upgrade Intermission automatically at Layer 5")
+	_check(not shop_inst._upgrade_glove_btn.disabled and not shop_inst._upgrade_ring_btn.disabled and not shop_inst._upgrade_gesture_btn.disabled, "All 3 Upgrade choices are available")
+	# Select Ring Refinement on Coal (Index) and claim
+	shop_inst._upgrade_ring_btn.pressed.emit()
+	await process_frame
+	_check(not shop_inst._upgrade_popup.visible and rs_end.get_ring_refinement(GameTypes.Finger.INDEX) == 1 and not rs_end.has_pending_endless_upgrade(), "Claiming Ring Refinement Lv.1 updates ring and marks Layer 5 claimed")
+
+	# Verify save/load prevents duplicate claim and preserves refinement + mastery + gesture training
+	var rs_reloaded := RunState.new()
+	var ld := rs_reloaded.load_from_disk()
+	_check(ld["ok"] and rs_reloaded.get_ring_refinement(GameTypes.Finger.INDEX) == 1 and not rs_reloaded.has_pending_endless_upgrade(), "Save/load persists Ring Refinement and prevents duplicate Layer 5 claim")
+	shop_inst.free()
+
+	# Verify Glove Mastery + Mirror refined copy in combat
+	rs_reloaded.layer = 10
+	_check(rs_reloaded.has_pending_endless_upgrade(), "Layer 10 triggers second Endless Upgrade Intermission")
+	_check(rs_reloaded.claim_endless_upgrade_glove() and rs_reloaded.get_glove_mastery("iron") == 1, "Glove Mastery Lv.I (+10%%) claimed cleanly at Layer 10")
+	rs_reloaded.layer = 15
+	_check(rs_reloaded.claim_endless_upgrade_gesture(GameTypes.Gesture.ROCK) and rs_reloaded.gesture_base_damage[GameTypes.Gesture.ROCK] == 23, "Layer 15 Gesture Training gives Rock +8 base ATK (15 -> 23)")
+	var eng_ref := CombatEngine.new(rs_reloaded, "bruiser", 15, GameTypes.EncounterType.NORMAL, [], _make_rng(12))
+	_force_enemy_gesture(eng_ref, GameTypes.Gesture.PAPER)
+	var rep_ref := eng_ref.resolve_turn(GameTypes.Gesture.SCISSORS)
+	# Coal Index refined Lv.1 (+10%) = 16.5 * 2 = 33; Mirror Middle copies Coal Lv.1 = 33 -> 15 + 66 = 81!
+	_check(rep_ref["damage_to_enemy"] == 81, "Refined Coal Lv.1 + Mirror doubles to 81 DMG on Scissors (%d)" % rep_ref["damage_to_enemy"])
+
+	# Medic Law Dial excluded-gesture UI reveal test (never reveals enemy choice)
+	var rs_med := RunState.new()
+	rs_med.glove_id = "medic"
+	RunState.active_run = rs_med
+	var main_med = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	root.add_child(main_med)
+	await process_frame
+	var real_g := main_med.combat.bag[main_med.combat.pending_enemy_slot]["gesture"] as GameTypes.Gesture
+	var excl: int = int(main_med.displayed_medic_excluded_gesture)
+	_check(excl != -1 and excl != int(real_g) and main_med._medic_exclude_badge != null and main_med._medic_exclude_badge.visible, "Medic Law Dial displays excluded-gesture badge (%d != real %d)" % [excl, int(real_g)])
+	main_med.free()
+	RunState.clear_save()

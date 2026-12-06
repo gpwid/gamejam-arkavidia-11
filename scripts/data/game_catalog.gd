@@ -157,27 +157,27 @@ static func _ensure_init() -> void:
 	_initialized = true
 
 	for g in [
-		GloveDef.new("bare_hands", "Tangan Kosong", "Pucat / Monokrom", "+2 Koin tiap menang adu suit.", "+10 Base Damage."),
-		GloveDef.new("boxing", "Sarung Tinju", "Merah Menyala", "+5 Base Damage semua gestur.", "x2 Total Damage; Batu vs Batu dihitung Menang."),
-		GloveDef.new("iron", "Sarung Besi", "Biru Metalik", "Tiap Seri, simpan +20 Base Damage untuk serangan menang berikutnya.", "Jika kalah pakai Batu, damage masuk berkurang 50%."),
-		GloveDef.new("medic", "Sarung Medis", "Putih & Toska", "Mengungkap 1 gestur yang pasti tidak keluar giliran ini. Menang pakai Kertas 3x dalam satu laga memulihkan +20 HP.", "Menang pakai Batu memulihkan +10 HP."),
+		GloveDef.new("bare_hands", "Tangan Kosong", "Pucat / Monokrom", "+2 Koin tiap menang adu suit.", "+10 Base Damage (slot Telunjuk & Tengah aktif di Batu, 75% efek)."),
+		GloveDef.new("boxing", "Sarung Tinju", "Merah Menyala", "+5 Base Damage semua gestur.", "x2.5 Total Damage; Batu vs Batu dihitung Menang."),
+		GloveDef.new("iron", "Sarung Besi", "Biru Metalik", "Tiap Seri, simpan +25 Base Damage untuk serangan menang berikutnya.", "Jika kalah pakai Batu, damage masuk berkurang 50% dan simpan +10 muatan balik."),
+		GloveDef.new("medic", "Sarung Medis", "Putih & Toska", "Mengungkap 1 gestur lawan yang pasti tidak keluar giliran ini. Menang pakai Kertas 3x dalam satu laga memulihkan +20 HP.", "Menang pakai Batu +5 Base Damage dan memulihkan +10 HP."),
 		GloveDef.new("magician", "Sarung Pesulap", "Ungu & Emas", "Tangan Kanan bisa memutar Segitiga Hukum (1x per laga) sebelum menggebrak bel.", "Jika menang pakai Batu saat Segitiga Terbalik, hasilkan x2 Total Damage."),
 	]:
 		_gloves[g.id] = g
 
 	for r in [
-		RingDef.new("coal", "Cincin Batu Bara", GameTypes.RingCategory.FLAT, 6, "+15 Damage."),
-		RingDef.new("needle", "Cincin Jarum", GameTypes.RingCategory.FLAT, 7, "+20 Damage jika dipasang di Telunjuk atau Tengah."),
-		RingDef.new("gold", "Cincin Emas", GameTypes.RingCategory.ECONOMY, 8, "+3 Koin. Tambah +2 Damage per Koin yang dimiliki."),
-		RingDef.new("ember", "Cincin Bara Api", GameTypes.RingCategory.SCALING, 8, "Dapat +5 Damage permanen tiap kali menang."),
-		RingDef.new("mirror", "Cincin Cermin", GameTypes.RingCategory.TRIGGER, 9, "Meniru efek cincin di sebelah kanannya (arah Jempol)."),
-		RingDef.new("nail", "Cincin Paku", GameTypes.RingCategory.ADD_MULT, 7, "+2 Mult."),
-		RingDef.new("tense", "Cincin Tegang", GameTypes.RingCategory.ADD_MULT, 8, "+3 Mult jika HP nyawa aktif <= 25, atau +5 Mult di Nyawa terakhir."),
-		RingDef.new("chain", "Cincin Rantai", GameTypes.RingCategory.ADD_MULT, 8, "+1 Mult untuk tiap jari terbuka di sebelah kanannya (arah Jempol)."),
-		RingDef.new("glass", "Cincin Kaca", GameTypes.RingCategory.MUL_MULT, 9, "x2 Total Mult, hancur jika kalah saat jari ini terbuka."),
-		RingDef.new("spring", "Cincin Pegas", GameTypes.RingCategory.MUL_MULT, 9, "x2.5 Total Mult jika menang tepat setelah hasil Seri."),
-		RingDef.new("inverted_ring", "Cincin Terbalik", GameTypes.RingCategory.MUL_MULT, 10, "x2 Total Mult selama Segitiga Hukum Terbalik."),
-		RingDef.new("magnet", "Cincin Magnet", GameTypes.RingCategory.TACTICAL, 8, "30% peluang membuang 1 gestur acak dari kantong musuh setelah giliran selesai."),
+		RingDef.new("coal", "Cincin Batu Bara", GameTypes.RingCategory.FLAT, 6, "+15 Damage per pemicu (75% di Batu; 2x pemicu di Gunting)."),
+		RingDef.new("needle", "Cincin Jarum", GameTypes.RingCategory.FLAT, 7, "+20 Damage jika sumber di Telunjuk atau Tengah (termasuk Cermin; 2x di Gunting)."),
+		RingDef.new("gold", "Cincin Emas", GameTypes.RingCategory.ECONOMY, 8, "+3 Koin (maks. 1x per adu). Tambah +1 Damage per Koin per pemicu."),
+		RingDef.new("ember", "Cincin Bara Api", GameTypes.RingCategory.SCALING, 8, "+5 Damage permanen per slot sumber (maks. 1x/slot/adu) per pemicu."),
+		RingDef.new("mirror", "Cincin Cermin", GameTypes.RingCategory.TRIGGER, 9, "Meniru cincin di sebelah kanannya (arah Jempol), termasuk risiko pecah Kaca & posisi Jarum."),
+		RingDef.new("nail", "Cincin Paku", GameTypes.RingCategory.ADD_MULT, 7, "+2 Mult aditif per pemicu (2x pemicu di Gunting)."),
+		RingDef.new("tense", "Cincin Tegang", GameTypes.RingCategory.ADD_MULT, 8, "+3 Mult jika HP nyawa aktif <= 25, atau +5 Mult di Nyawa terakhir (per pemicu)."),
+		RingDef.new("chain", "Cincin Rantai", GameTypes.RingCategory.ADD_MULT, 8, "+1 Mult untuk tiap jari aktif terbuka di sebelah kanannya per pemicu."),
+		RingDef.new("glass", "Cincin Kaca", GameTypes.RingCategory.MUL_MULT, 9, "x1.5 Total Mult per pemicu (maks. 1x/jari); hancur jika kalah saat jari aktif."),
+		RingDef.new("spring", "Cincin Pegas", GameTypes.RingCategory.MUL_MULT, 9, "x2 Total Mult per pemicu jika menang tepat setelah hasil Seri (maks. 1x/jari)."),
+		RingDef.new("inverted_ring", "Cincin Terbalik", GameTypes.RingCategory.MUL_MULT, 10, "x2 Total Mult per pemicu selama Segitiga Hukum Terbalik (maks. 1x/jari)."),
+		RingDef.new("magnet", "Cincin Magnet", GameTypes.RingCategory.TACTICAL, 8, "Saat menang adu suit, 20% peluang membuang 1 kartu acak dari kantong musuh (maks. 1x per adu)."),
 	]:
 		_rings[r.id] = r
 
@@ -232,6 +232,15 @@ static func _ensure_init() -> void:
 			"invert": ["Aturannya berubah.", "Segitiga kubalik arahnya sekarang.", "Yang tadinya lemah sekarang berkuasa."],
 			"break_edge": ["Satu jalur kupatahkan.", "Hubungan itu kututup paksa.", "Adu yang itu nggak berlaku lagi."],
 			"enrage": ["Dekret baru baru aja turun.", "Hukumannya sekarang makin ketat."],
+		}),
+		EnemyDef.new("magician", "The Magician", true, 2, 2, 2, 0, "Master of Deception — Sleight of Hand: menyembunyikan 1 kartu (?); Grand Illusion (<40% HP): menyembunyikan 2 kartu (?); Final Act: +25% ATK selama 2 serangan.", {
+			"intro": ["Pertunjukan dimulai! Coba tebak kartu mana yang kusembunyikan.", "Master of Deception hadir di panggung! Perhatikan tiap kartu baik-baik.", "Satu kartu tertutup (?) bukan berarti aku main curang... atau mungkin iya?"],
+			"poke": ["Eits, jangan rusak properti sulapku!", "Colek pesulap pas lagi show itu nggak sopan.", "Fokus ke kartunya, bukan ke topiku."],
+			"win": ["Trik berhasil! Kamu termakan ilusiku.", "Terlalu mudah membaca gerakanmu!", "Abrakadabra—HP-mu melayang!"],
+			"hurt": ["Tch... kamu menembus trikku kali ini.", "Boleh juga pengamatanmu, tapi panggung belum selesai.", "Kena tipu oleh gerakanku sendiri... menarik."],
+			"draw": ["Seimbang! Tapi matamu tetap harus waspada.", "Kartu terbaca? Belum tentu untuk ronde berikutnya.", "Pemanasan yang bagus untuk penonton."],
+			"phase2": ["Grand Illusion! Dua kartu kututup, dan Final Act +25% ATK dimulai!", "Waktunya babak puncak—dua kartu (?) bersembunyi dan pukulanku menguat!"],
+			"enrage": ["Tumpukan baru, trik baru! Jangan berkedip.", "Stok diisi ulang—pertunjukan berlanjut lebih sengit!"],
 		}),
 	]:
 		_enemies[e.id] = e

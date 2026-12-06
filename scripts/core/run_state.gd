@@ -32,6 +32,8 @@ var total_damage_dealt: int = 0
 var glove_id: String = "bare_hands"
 var ring_slots: Array = [null, null, null, null, null]
 var gesture_base_damage: Dictionary = {}
+var endless_glove_mastery: Dictionary = {}
+var endless_last_upgrade_layer: int = 0
 
 
 func _init() -> void:
@@ -54,6 +56,8 @@ func reset_run() -> void:
 	total_damage_dealt = 0
 	glove_id = "bare_hands"
 	ring_slots = [null, null, null, null, null]
+	endless_glove_mastery = {}
+	endless_last_upgrade_layer = 0
 	gesture_base_damage = {
 		GameTypes.Gesture.ROCK: GameTypes.BASE_GESTURE_DAMAGE,
 		GameTypes.Gesture.SCISSORS: GameTypes.BASE_GESTURE_DAMAGE,
@@ -155,7 +159,79 @@ func equip_ring(slot_index: int, ring_id: String) -> bool:
 		return false
 	if ring_slots[slot_index] != null:
 		return false
-	ring_slots[slot_index] = {"id": ring_id, "ember_bonus": 0}
+	ring_slots[slot_index] = {"id": ring_id, "ember_bonus": 0, "refinement": 0}
+	return true
+
+
+func has_pending_endless_upgrade() -> bool:
+	return endless_mode and layer >= 5 and (layer % 5 == 0) and endless_last_upgrade_layer < layer
+
+
+func get_glove_mastery(p_glove_id: String = "") -> int:
+	if not endless_mode:
+		return 0
+	var gid := p_glove_id if p_glove_id != "" else glove_id
+	return clampi(int(endless_glove_mastery.get(gid, 0)), 0, 5)
+
+
+func get_glove_mastery_mult(p_glove_id: String = "") -> float:
+	return 1.0 + 0.10 * float(get_glove_mastery(p_glove_id))
+
+
+func get_ring_refinement(slot_index: int) -> int:
+	if not endless_mode or slot_index < 0 or slot_index >= GameTypes.FINGER_COUNT:
+		return 0
+	var slot_data = ring_slots[slot_index]
+	if typeof(slot_data) != TYPE_DICTIONARY:
+		return 0
+	return clampi(int(slot_data.get("refinement", 0)), 0, 5)
+
+
+func get_ring_refinement_mult(slot_data: Variant) -> float:
+	if not endless_mode or typeof(slot_data) != TYPE_DICTIONARY:
+		return 1.0
+	return 1.0 + 0.10 * float(clampi(int(slot_data.get("refinement", 0)), 0, 5))
+
+
+func is_ring_refinable(slot_index: int) -> bool:
+	if not endless_mode or slot_index < 0 or slot_index >= GameTypes.FINGER_COUNT:
+		return false
+	var slot_data = ring_slots[slot_index]
+	if typeof(slot_data) != TYPE_DICTIONARY:
+		return false
+	if str(slot_data.get("id", "")) == "mirror":
+		return false
+	return clampi(int(slot_data.get("refinement", 0)), 0, 5) < 5
+
+
+func claim_endless_upgrade_glove() -> bool:
+	if not has_pending_endless_upgrade():
+		return false
+	var cur := get_glove_mastery(glove_id)
+	if cur >= 5:
+		return false
+	endless_glove_mastery[glove_id] = cur + 1
+	endless_last_upgrade_layer = layer
+	return true
+
+
+func claim_endless_upgrade_ring(slot_index: int) -> bool:
+	if not has_pending_endless_upgrade():
+		return false
+	if not is_ring_refinable(slot_index):
+		return false
+	var cur := clampi(int(ring_slots[slot_index].get("refinement", 0)), 0, 5)
+	ring_slots[slot_index]["refinement"] = cur + 1
+	endless_last_upgrade_layer = layer
+	return true
+
+
+func claim_endless_upgrade_gesture(g: GameTypes.Gesture) -> bool:
+	if not has_pending_endless_upgrade():
+		return false
+	var amt := 8 if g == GameTypes.Gesture.ROCK else 5
+	upgrade_gesture(g, amt)
+	endless_last_upgrade_layer = layer
 	return true
 
 
@@ -295,6 +371,8 @@ func save_to_disk(in_shop: bool = false) -> void:
 		"rounds_won": rounds_won,
 		"total_damage_dealt": total_damage_dealt,
 		"glove_id": glove_id,
+		"endless_glove_mastery": endless_glove_mastery,
+		"endless_last_upgrade_layer": endless_last_upgrade_layer,
 		"ring_slots": ring_slots,
 		"gesture_base_damage": {
 			"0": gesture_base_damage[GameTypes.Gesture.ROCK],
@@ -330,6 +408,12 @@ func load_from_disk() -> Dictionary:
 	rounds_won = int(parsed.get("rounds_won", 0))
 	total_damage_dealt = int(parsed.get("total_damage_dealt", 0))
 	glove_id = str(parsed.get("glove_id", "bare_hands"))
+	var saved_mastery = parsed.get("endless_glove_mastery", {})
+	endless_glove_mastery = {}
+	if typeof(saved_mastery) == TYPE_DICTIONARY:
+		for k in saved_mastery.keys():
+			endless_glove_mastery[str(k)] = clampi(int(saved_mastery[k]), 0, 5)
+	endless_last_upgrade_layer = maxi(0, int(parsed.get("endless_last_upgrade_layer", 0)))
 
 	var saved_rings: Array = parsed.get("ring_slots", [])
 	ring_slots = [null, null, null, null, null]
@@ -338,6 +422,7 @@ func load_from_disk() -> Dictionary:
 			ring_slots[i] = {
 				"id": str(saved_rings[i].get("id", "")),
 				"ember_bonus": int(saved_rings[i].get("ember_bonus", 0)),
+				"refinement": clampi(int(saved_rings[i].get("refinement", 0)), 0, 5),
 			}
 
 	var dmg_dict: Dictionary = parsed.get("gesture_base_damage", {})

@@ -8,6 +8,9 @@ const START_MENU_SCENE_PATH := "res://scenes/start_menu.tscn"
 const CharacterVoiceUtil := preload("res://scripts/audio/character_voice.gd")
 const ShopTooltipUtil := preload("res://scripts/ui/shop_tooltip.gd")
 const TutorialOverlayType := preload("res://scripts/ui/tutorial_overlay.gd")
+const DialogButtonScene := preload("res://scenes/ui/dialog_button.tscn")
+const FONT_TITLE := preload("res://assets/fonts/DelaGothicOne-Regular.ttf")
+const FONT_BODY := preload("res://assets/fonts/DaysOne-Regular.ttf")
 const TEX_BELL_IDLE := preload("res://assets/ui/icons/icon_bell_idle.png")
 const TEX_BELL_RANG := preload("res://assets/ui/icons/icon_bell_rang.png")
 const TEX_SHOP_RING := preload("res://assets/shop/shop_ring_base.png")
@@ -42,6 +45,22 @@ var _pause_return_focus: Control = null
 var _voice_player: AudioStreamPlayer
 var _quip_state: Dictionary = {}
 var _last_displayed_coins: int = -1
+
+var _upgrade_popup: ColorRect = null
+var _upgrade_title_lbl: Label = null
+var _upgrade_glove_desc_lbl: Label = null
+var _upgrade_glove_btn: DialogButton = null
+var _upgrade_ring_desc_lbl: Label = null
+var _upgrade_ring_choices_box: VBoxContainer = null
+var _upgrade_ring_choice_btns: Array[Button] = []
+var _upgrade_ring_btn: DialogButton = null
+var _upgrade_gesture_desc_lbl: Label = null
+var _upgrade_gesture_choice_btns: Array[Button] = []
+var _upgrade_gesture_btn: DialogButton = null
+var _upgrade_defer_btn: DialogButton = null
+var _pending_upgrade_btn: DialogButton = null
+var _selected_refine_slot: int = -1
+var _selected_training_gesture: GameTypes.Gesture = GameTypes.Gesture.ROCK
 
 @onready var _btn_pause: TextureButton = %BtnPause
 @onready var _rings_row: HBoxContainer = %RingsRow
@@ -91,6 +110,7 @@ func _ready() -> void:
 		audio.mark_skip_auto_click(_shopkeeper_btn)
 		audio.play_shop_bgm()
 	_build_shop_slots()
+	_build_endless_upgrade_ui()
 	_voice_player = AudioStreamPlayer.new()
 	_voice_player.name = "ShopkeeperVoice"
 	_voice_player.bus = &"SFX"
@@ -107,6 +127,7 @@ func _ready() -> void:
 	run_state.save_to_disk(true)
 	_refresh_all()
 	_maybe_start_shop_tutorial()
+	_maybe_open_endless_upgrade_intermission()
 
 
 func _load_run_state() -> void:
@@ -172,6 +193,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_ESCAPE:
 				if _pause_popup.visible:
 					_close_pause_popup()
+				elif _upgrade_popup != null and _upgrade_popup.visible:
+					_close_endless_upgrade_popup()
 				elif _kb_selected_ring_idx != -1:
 					_clear_kb_selection("Pilihan dibatalkan.", true)
 				else:
@@ -533,6 +556,9 @@ func _sync_kb_selection_visuals() -> void:
 func _on_leave_shop_pressed() -> void:
 	if _is_shop_input_blocked():
 		return
+	if run_state != null and run_state.has_pending_endless_upgrade():
+		_open_endless_upgrade_popup()
+		return
 	_begin_scene_exit()
 	run_state.advance_after_shop()
 	RunState.active_run = run_state
@@ -593,14 +619,14 @@ func _maybe_start_shop_tutorial() -> void:
 			"pad": 10.0,
 			"anchor": "top_left",
 			"mood": "mystery",
-			"text": "Sebelum naruh cincin, ingat aturan jarinya. Cincin cuma nyala kalau jarinya [color=#7C00C8]terbuka[/color]. Pas main [color=#7C00C8]Batu[/color], semua jari mengepal, jadi cincinmu diam dan efek datang dari [color=#7C00C8]sarung tangan[/color].",
+			"text": "Sebelum naruh cincin, ingat aturan jarinya. Cincin nyala kalau jarinya [color=#7C00C8]terbuka[/color]. Pas main [color=#7C00C8]Batu[/color], cincin buku jari di [color=#7C00C8]Telunjuk & Tengah[/color] aktif dengan [color=#7C00C8]75% efek[/color].",
 		},
 		{
 			"nodes": [_ring_widgets[1], _ring_widgets[2]],
 			"pad": 10.0,
 			"anchor": "top_left",
 			"mood": "mystery",
-			"text": "Kalau pilih [color=#7C00C8]Gunting[/color], cuma jari [color=#7C00C8]Telunjuk dan Tengah[/color] yang terbuka. Cincin yang kepasang di dua jari itu bakal ke-picu [color=#7C00C8]dua kali lipat[/color].",
+			"text": "Kalau pilih [color=#7C00C8]Gunting[/color], cuma jari [color=#7C00C8]Telunjuk dan Tengah[/color] yang terbuka. Cincin Flat/Mult di dua jari itu bakal ke-picu [color=#7C00C8]dua kali lipat[/color].",
 		},
 		{
 			"nodes": [_rings_row],
@@ -651,7 +677,8 @@ func _maybe_start_shop_tutorial() -> void:
 
 func _is_shop_input_blocked() -> bool:
 	var tut_open := _tutorial_overlay != null and _tutorial_overlay.is_open()
-	return tut_open or _pause_popup.visible or _is_leaving_or_transitioning()
+	var upg_open := _upgrade_popup != null and _upgrade_popup.visible
+	return tut_open or upg_open or _pause_popup.visible or _is_leaving_or_transitioning()
 
 
 func _open_pause_popup() -> void:
@@ -711,6 +738,8 @@ func _sync_shop_interactivity() -> void:
 		_bell_btn.focus_mode = Control.FOCUS_NONE if modal_or_leaving else Control.FOCUS_ALL
 	if _next_layer_btn != null:
 		_next_layer_btn.focus_mode = Control.FOCUS_NONE if modal_or_leaving else Control.FOCUS_ALL
+	if _pending_upgrade_btn != null:
+		_pending_upgrade_btn.focus_mode = Control.FOCUS_NONE if modal_or_leaving else Control.FOCUS_ALL
 	_sync_shop_focus_navigation()
 
 
@@ -791,6 +820,11 @@ func _refresh_all() -> void:
 
 	for i in range(GameTypes.FINGER_COUNT):
 		_ring_widgets[i].refresh(run_state.ring_slots[i], false, false, true)
+	if _pending_upgrade_btn != null:
+		var has_pending := run_state != null and run_state.has_pending_endless_upgrade() and (_upgrade_popup == null or not _upgrade_popup.visible)
+		_pending_upgrade_btn.visible = has_pending
+		if has_pending:
+			_pending_upgrade_btn.label_text = "Klaim Upgrade L%d!" % run_state.layer
 	_sync_kb_selection_visuals()
 	_sync_shop_focus_navigation()
 
@@ -823,8 +857,11 @@ func _on_ring_slot_hover_changed(slot_idx: int, hovered: bool) -> void:
 		return
 	var def := GameCatalog.get_ring(slot_data["id"])
 	var ember := int(slot_data.get("ember_bonus", 0))
+	var refine := run_state.get_ring_refinement(slot_idx)
 	var refund := int(floor(float(def.shop_cost) * 0.5))
 	var stats := _ring_stats_rows(def)
+	if refine > 0:
+		stats.insert(0, {"icon": "atk_up", "text": "Refinement Lv.%d (+%d%% efek)" % [refine, refine * 10], "color": UiTheme.COL_GOLD})
 	if ember > 0:
 		stats.insert(0, {"icon": "atk_up", "text": "+%d Bonus Bara Api terkumpul" % ember, "color": Color("ff9e5e")})
 	if def.id == "mirror":
@@ -832,7 +869,9 @@ func _on_ring_slot_hover_changed(slot_idx: int, hovered: bool) -> void:
 		if mirror_target.is_empty():
 			stats.append({"icon": "ring", "text": "Target saat ini: Kosong (tidak ada di sebelah kanan / arah Jempol).", "color": UiTheme.COL_TEXT_MUTED})
 		else:
-			stats.append({"icon": "magic", "text": "Saat ini meniru %s (%s)." % [mirror_target["ring_name"], GameTypes.finger_name(int(mirror_target["finger"]))], "color": Color("92f0b5")})
+			var t_ref := run_state.get_ring_refinement(int(mirror_target["finger"]))
+			var ref_note := " [Ref Lv.%d]" % t_ref if t_ref > 0 else ""
+			stats.append({"icon": "magic", "text": "Saat ini meniru %s (%s)%s." % [mirror_target["ring_name"], GameTypes.finger_name(int(mirror_target["finger"])), ref_note], "color": Color("92f0b5")})
 	stats.append({"icon": "ring", "text": "Terpasang di jari %s" % GameTypes.finger_name(slot_idx), "color": UiTheme.COL_TEXT_MUTED})
 	_shop_tooltip.show_item({
 		"category": "CINCIN TERPASANG",
@@ -868,16 +907,20 @@ func _show_equipped_glove_tooltip() -> void:
 	if _is_shop_input_blocked():
 		return
 	var g_def := GameCatalog.get_glove(run_state.glove_id)
+	var g_stats := ShopTooltipUtil.glove_stats_rows(g_def)
+	var mastery := run_state.get_glove_mastery(g_def.id)
+	if mastery > 0:
+		g_stats.insert(0, {"icon": "atk_up", "text": "Endless Mastery Lv.%d (+%d%% efek utama)" % [mastery, mastery * 10], "color": UiTheme.COL_GOLD})
 	_shop_tooltip.show_item({
 		"category": "SARUNG AKTIF",
 		"title": g_def.display_name,
 		"thumb": SHOP_GLOVE_TEX.get(g_def.id, ShopTooltipUtil.stat_icon("glove")),
 		"thumb_tint": Color.WHITE,
 		"accent": UiTheme.COL_GOLD,
-		"badge": "DIPAKAI",
+		"badge": "DIPAKAI" if mastery == 0 else "LV.%d" % mastery,
 		"badge_col": UiTheme.COL_GREEN,
 		"badge_bg": Color(0.08, 0.24, 0.14, 1.0),
-		"stats": ShopTooltipUtil.glove_stats_rows(g_def),
+		"stats": g_stats,
 	}, _glove_badge_btn.get_global_rect())
 
 
@@ -994,9 +1037,9 @@ func _ring_stats_rows(r_def: GameCatalog.RingDef) -> Array:
 	if r_def.id == "tense":
 		rows.append({"icon": "hp", "text": "Aktif otomatis pada HP kritis."})
 	elif r_def.id == "glass":
-		rows.append({"icon": "def", "text": "Risiko pecah bila kalah saat terbuka."})
+		rows.append({"icon": "def", "text": "Risiko pecah bila kalah (termasuk tiruan Cermin)."})
 	elif r_def.id == "needle":
-		rows.append({"icon": "ring", "text": "Optimal di Telunjuk / Tengah."})
+		rows.append({"icon": "ring", "text": "Optimal jika sumber di Telunjuk / Tengah."})
 	return rows
 
 
@@ -1027,6 +1070,8 @@ func _collect_shop_focus_chain() -> Array[Control]:
 			var rw := ch as RingSlotWidget
 			if rw != null and _can_control_focus(rw):
 				ordered.append(rw)
+	if _can_control_focus(_pending_upgrade_btn):
+		ordered.append(_pending_upgrade_btn)
 	if _can_control_focus(_next_layer_btn):
 		ordered.append(_next_layer_btn)
 	if _can_control_focus(_bell_btn):
@@ -1065,4 +1110,371 @@ func _focus_fallback_after_slot_sold(sold_idx: int) -> void:
 			rw.grab_focus()
 			return
 	if _can_control_focus(_next_layer_btn):
+		_next_layer_btn.grab_focus()
+
+
+func _build_endless_upgrade_ui() -> void:
+	_pending_upgrade_btn = DialogButtonScene.instantiate() as DialogButton
+	_pending_upgrade_btn.name = "PendingEndlessUpgradeBtn"
+	_pending_upgrade_btn.label_text = "Klaim Upgrade!"
+	_pending_upgrade_btn.position = Vector2(676.0, 586.0)
+	_pending_upgrade_btn.size = Vector2(267.0, 42.0)
+	_pending_upgrade_btn.visible = false
+	_pending_upgrade_btn.pressed.connect(_open_endless_upgrade_popup)
+	add_child(_pending_upgrade_btn)
+
+	_upgrade_popup = ColorRect.new()
+	_upgrade_popup.name = "EndlessUpgradePopup"
+	_upgrade_popup.visible = false
+	_upgrade_popup.z_index = 28
+	_upgrade_popup.color = Color(0.03, 0.02, 0.06, 0.80)
+	_upgrade_popup.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(_upgrade_popup)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_upgrade_popup.add_child(center)
+
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(920.0, 470.0)
+	var card_sb := StyleBoxFlat.new()
+	card_sb.bg_color = Color(0.11, 0.07, 0.16, 1.0)
+	card_sb.border_color = Color.BLACK
+	card_sb.set_border_width_all(3)
+	card_sb.set_corner_radius_all(4)
+	card_sb.shadow_color = Color(0.0, 0.0, 0.0, 0.94)
+	card_sb.shadow_offset = Vector2(7, 7)
+	card.add_theme_stylebox_override("panel", card_sb)
+	center.add_child(card)
+
+	var root_vb := VBoxContainer.new()
+	root_vb.add_theme_constant_override("separation", 0)
+	card.add_child(root_vb)
+
+	var hdr := PanelContainer.new()
+	hdr.custom_minimum_size = Vector2(0.0, 52.0)
+	var hdr_sb := StyleBoxFlat.new()
+	hdr_sb.bg_color = Color("5e00a3")
+	hdr_sb.border_color = Color.BLACK
+	hdr_sb.border_width_bottom = 3
+	hdr_sb.content_margin_left = 18.0
+	hdr_sb.content_margin_right = 18.0
+	hdr.add_theme_stylebox_override("panel", hdr_sb)
+	root_vb.add_child(hdr)
+
+	_upgrade_title_lbl = Label.new()
+	_upgrade_title_lbl.add_theme_font_override("font", FONT_TITLE)
+	_upgrade_title_lbl.add_theme_font_size_override("font_size", 18)
+	_upgrade_title_lbl.add_theme_color_override("font_color", UiTheme.COL_GOLD)
+	_upgrade_title_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	hdr.add_child(_upgrade_title_lbl)
+
+	var margin := MarginContainer.new()
+	margin.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	margin.add_theme_constant_override("margin_left", 18)
+	margin.add_theme_constant_override("margin_right", 18)
+	margin.add_theme_constant_override("margin_top", 14)
+	margin.add_theme_constant_override("margin_bottom", 14)
+	root_vb.add_child(margin)
+
+	var body_vb := VBoxContainer.new()
+	body_vb.add_theme_constant_override("separation", 12)
+	margin.add_child(body_vb)
+
+	var sub_lbl := Label.new()
+	sub_lbl.text = "Hadiah Milestone Endless (Gratis — Pilih 1 dari 3 Jalur Upgrade):"
+	sub_lbl.add_theme_font_override("font", FONT_BODY)
+	sub_lbl.add_theme_font_size_override("font_size", 13)
+	sub_lbl.add_theme_color_override("font_color", Color("e8dff5"))
+	body_vb.add_child(sub_lbl)
+
+	var cols := HBoxContainer.new()
+	cols.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	cols.add_theme_constant_override("separation", 12)
+	body_vb.add_child(cols)
+
+	# Card A: Glove Mastery
+	var glove_card := _make_upgrade_option_card("A. GLOVE MASTERY", Color("ffd24a"))
+	cols.add_child(glove_card)
+	var glove_vb: VBoxContainer = glove_card.get_child(0)
+	_upgrade_glove_desc_lbl = _make_upgrade_desc_label()
+	glove_vb.add_child(_upgrade_glove_desc_lbl)
+	var g_sp := Control.new()
+	g_sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	glove_vb.add_child(g_sp)
+	_upgrade_glove_btn = DialogButtonScene.instantiate() as DialogButton
+	_upgrade_glove_btn.custom_minimum_size = Vector2(0.0, 42.0)
+	_upgrade_glove_btn.label_text = "Pilih Mastery"
+	_upgrade_glove_btn.pressed.connect(func() -> void: _on_upgrade_glove_chosen())
+	glove_vb.add_child(_upgrade_glove_btn)
+
+	# Card B: Ring Refinement
+	var ring_card := _make_upgrade_option_card("B. RING REFINEMENT", Color("7af5ff"))
+	cols.add_child(ring_card)
+	var ring_vb: VBoxContainer = ring_card.get_child(0)
+	_upgrade_ring_desc_lbl = _make_upgrade_desc_label()
+	ring_vb.add_child(_upgrade_ring_desc_lbl)
+	_upgrade_ring_choices_box = VBoxContainer.new()
+	_upgrade_ring_choices_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_upgrade_ring_choices_box.add_theme_constant_override("separation", 4)
+	ring_vb.add_child(_upgrade_ring_choices_box)
+	_upgrade_ring_btn = DialogButtonScene.instantiate() as DialogButton
+	_upgrade_ring_btn.custom_minimum_size = Vector2(0.0, 42.0)
+	_upgrade_ring_btn.label_text = "Pilih Refinement"
+	_upgrade_ring_btn.pressed.connect(func() -> void: _on_upgrade_ring_chosen())
+	ring_vb.add_child(_upgrade_ring_btn)
+
+	# Card C: Gesture Training
+	var gesture_card := _make_upgrade_option_card("C. GESTURE TRAINING", Color("ff6b8b"))
+	cols.add_child(gesture_card)
+	var gesture_vb: VBoxContainer = gesture_card.get_child(0)
+	_upgrade_gesture_desc_lbl = _make_upgrade_desc_label()
+	_upgrade_gesture_desc_lbl.text = "Latih permanen Base ATK satu gestur (+8 Batu, +5 Gunting/Kertas)."
+	gesture_vb.add_child(_upgrade_gesture_desc_lbl)
+	var g_btns_vb := VBoxContainer.new()
+	g_btns_vb.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	g_btns_vb.add_theme_constant_override("separation", 5)
+	gesture_vb.add_child(g_btns_vb)
+	for g_opt in [GameTypes.Gesture.ROCK, GameTypes.Gesture.SCISSORS, GameTypes.Gesture.PAPER]:
+		var btn := _make_choice_pill_btn()
+		btn.pressed.connect(func() -> void:
+			_selected_training_gesture = g_opt
+			_refresh_endless_upgrade_popup()
+		)
+		g_btns_vb.add_child(btn)
+		_upgrade_gesture_choice_btns.append(btn)
+	_upgrade_gesture_btn = DialogButtonScene.instantiate() as DialogButton
+	_upgrade_gesture_btn.custom_minimum_size = Vector2(0.0, 42.0)
+	_upgrade_gesture_btn.label_text = "Pilih Training"
+	_upgrade_gesture_btn.pressed.connect(func() -> void: _on_upgrade_gesture_chosen())
+	gesture_vb.add_child(_upgrade_gesture_btn)
+
+	var footer := HBoxContainer.new()
+	footer.alignment = BoxContainer.ALIGNMENT_END
+	body_vb.add_child(footer)
+	_upgrade_defer_btn = DialogButtonScene.instantiate() as DialogButton
+	_upgrade_defer_btn.custom_minimum_size = Vector2(230.0, 38.0)
+	_upgrade_defer_btn.label_text = "Belanja Dulu"
+	_upgrade_defer_btn.pressed.connect(_close_endless_upgrade_popup)
+	footer.add_child(_upgrade_defer_btn)
+
+
+func _make_upgrade_option_card(title_txt: String, accent_col: Color) -> PanelContainer:
+	var pc := PanelContainer.new()
+	pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.16, 0.11, 0.22, 1.0)
+	sb.border_color = accent_col
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(4)
+	sb.content_margin_left = 12.0
+	sb.content_margin_right = 12.0
+	sb.content_margin_top = 10.0
+	sb.content_margin_bottom = 10.0
+	pc.add_theme_stylebox_override("panel", sb)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 8)
+	pc.add_child(vb)
+
+	var hdr := Label.new()
+	hdr.text = title_txt
+	hdr.add_theme_font_override("font", FONT_TITLE)
+	hdr.add_theme_font_size_override("font_size", 14)
+	hdr.add_theme_color_override("font_color", accent_col)
+	vb.add_child(hdr)
+	return pc
+
+
+func _make_upgrade_desc_label() -> Label:
+	var lbl := Label.new()
+	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lbl.add_theme_font_override("font", FONT_BODY)
+	lbl.add_theme_font_size_override("font_size", 12)
+	lbl.add_theme_color_override("font_color", Color("d8d0e8"))
+	return lbl
+
+
+func _make_choice_pill_btn() -> Button:
+	var btn := Button.new()
+	btn.custom_minimum_size = Vector2(0.0, 28.0)
+	btn.focus_mode = Control.FOCUS_ALL
+	btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	btn.add_theme_font_override("font", FONT_BODY)
+	btn.add_theme_font_size_override("font_size", 11)
+	UiTheme.attach_focus_ring(btn, 2.0, UiTheme.COL_GOLD, 2.0)
+	return btn
+
+
+func _style_choice_pill_btn(btn: Button, selected: bool, disabled_opt: bool = false) -> void:
+	btn.disabled = disabled_opt
+	var sb := StyleBoxFlat.new()
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(3)
+	sb.content_margin_left = 8.0
+	sb.content_margin_right = 8.0
+	if disabled_opt:
+		sb.bg_color = Color(0.12, 0.10, 0.14, 0.7)
+		sb.border_color = Color(0.28, 0.25, 0.32, 1.0)
+		btn.add_theme_color_override("font_color", Color("7a7288"))
+	elif selected:
+		sb.bg_color = Color(0.38, 0.06, 0.62, 1.0)
+		sb.border_color = UiTheme.COL_GOLD
+		btn.add_theme_color_override("font_color", UiTheme.COL_GOLD)
+	else:
+		sb.bg_color = Color(0.22, 0.16, 0.28, 1.0)
+		sb.border_color = Color.BLACK
+		btn.add_theme_color_override("font_color", Color.WHITE)
+	btn.add_theme_stylebox_override("normal", sb)
+	btn.add_theme_stylebox_override("hover", sb)
+	btn.add_theme_stylebox_override("pressed", sb)
+	btn.add_theme_stylebox_override("disabled", sb)
+
+
+func _maybe_open_endless_upgrade_intermission() -> void:
+	if run_state != null and run_state.has_pending_endless_upgrade():
+		_open_endless_upgrade_popup()
+
+
+func _open_endless_upgrade_popup() -> void:
+	if _upgrade_popup == null or run_state == null or not run_state.has_pending_endless_upgrade():
+		return
+	_clear_kb_selection()
+	_hide_tooltip()
+	_selected_refine_slot = -1
+	for i in range(GameTypes.FINGER_COUNT):
+		if run_state.is_ring_refinable(i):
+			_selected_refine_slot = i
+			break
+	_refresh_endless_upgrade_popup()
+	_upgrade_popup.visible = true
+	_sync_shop_interactivity()
+	_refresh_all()
+	if is_inside_tree():
+		if _upgrade_glove_btn != null and not _upgrade_glove_btn.disabled:
+			_upgrade_glove_btn.grab_focus()
+		elif _upgrade_ring_btn != null and not _upgrade_ring_btn.disabled:
+			_upgrade_ring_btn.grab_focus()
+		elif _upgrade_gesture_btn != null:
+			_upgrade_gesture_btn.grab_focus()
+
+
+func _close_endless_upgrade_popup() -> void:
+	if _upgrade_popup != null:
+		_upgrade_popup.visible = false
+	_sync_shop_interactivity()
+	_refresh_all()
+	if is_inside_tree() and _can_control_focus(_pending_upgrade_btn):
+		_pending_upgrade_btn.grab_focus()
+
+
+func _refresh_endless_upgrade_popup() -> void:
+	if _upgrade_popup == null or run_state == null:
+		return
+	_upgrade_title_lbl.text = "INTERMISI ENDLESS — LAYER %d SELESAI!" % run_state.layer
+
+	# Option A: Glove Mastery
+	var g_def := GameCatalog.get_glove(run_state.glove_id)
+	var cur_m := run_state.get_glove_mastery(run_state.glove_id)
+	if cur_m >= 5:
+		_upgrade_glove_desc_lbl.text = "%s\nMastery Lv.V (MAKSIMAL +50%%)." % g_def.display_name
+		_upgrade_glove_btn.label_text = "Maksimal (Lv.V)"
+		_upgrade_glove_btn.disabled = true
+	else:
+		_upgrade_glove_desc_lbl.text = "%s\nLv.%d (+%d%%) -> Lv.%d (+%d%%) efek numerik utama." % [g_def.display_name, cur_m, cur_m * 10, cur_m + 1, (cur_m + 1) * 10]
+		_upgrade_glove_btn.label_text = "Pilih Mastery Lv.%d" % (cur_m + 1)
+		_upgrade_glove_btn.disabled = false
+
+	# Option B: Ring Refinement
+	for ch in _upgrade_ring_choices_box.get_children():
+		ch.queue_free()
+	_upgrade_ring_choice_btns.clear()
+	if _selected_refine_slot != -1 and not run_state.is_ring_refinable(_selected_refine_slot):
+		_selected_refine_slot = -1
+		for i in range(GameTypes.FINGER_COUNT):
+			if run_state.is_ring_refinable(i):
+				_selected_refine_slot = i
+				break
+
+	var any_ring := false
+	for i in range(GameTypes.FINGER_COUNT):
+		var sd = run_state.ring_slots[i]
+		if sd == null:
+			continue
+		any_ring = true
+		var rdef := GameCatalog.get_ring(str(sd.get("id", "")))
+		var ref_lvl := run_state.get_ring_refinement(i)
+		var btn := _make_choice_pill_btn()
+		var refinable := run_state.is_ring_refinable(i)
+		if str(sd.get("id", "")) == "mirror":
+			btn.text = "%s: %s (Tiru target)" % [GameTypes.finger_name(i), rdef.display_name]
+		elif ref_lvl >= 5:
+			btn.text = "%s: %s (Lv.V MAKS)" % [GameTypes.finger_name(i), rdef.display_name]
+		else:
+			btn.text = "%s: %s Lv.%d -> Lv.%d (+%d%%)" % [GameTypes.finger_name(i), rdef.display_name, ref_lvl, ref_lvl + 1, (ref_lvl + 1) * 10]
+		_style_choice_pill_btn(btn, _selected_refine_slot == i, not refinable)
+		if refinable:
+			var slot_idx := i
+			btn.pressed.connect(func() -> void:
+				_selected_refine_slot = slot_idx
+				_refresh_endless_upgrade_popup()
+			)
+		_upgrade_ring_choices_box.add_child(btn)
+		_upgrade_ring_choice_btns.append(btn)
+
+	if not any_ring:
+		_upgrade_ring_desc_lbl.text = "Belum ada cincin terpasang (pilih 'Belanja Dulu' untuk beli cincin)."
+		_upgrade_ring_btn.label_text = "Tak Ada Cincin"
+		_upgrade_ring_btn.disabled = true
+	elif _selected_refine_slot == -1:
+		_upgrade_ring_desc_lbl.text = "Tidak ada cincin terpasang yang dapat di-Refine (Cermin meniru targetnya)."
+		_upgrade_ring_btn.label_text = "Tidak Tersedia"
+		_upgrade_ring_btn.disabled = true
+	else:
+		_upgrade_ring_desc_lbl.text = "Pilih 1 cincin terpasang untuk +10%% Refinement (hingga Lv.V):"
+		_upgrade_ring_btn.label_text = "Pilih Refinement"
+		_upgrade_ring_btn.disabled = false
+
+	# Option C: Gesture Training
+	var g_list := [GameTypes.Gesture.ROCK, GameTypes.Gesture.SCISSORS, GameTypes.Gesture.PAPER]
+	for idx in range(mini(g_list.size(), _upgrade_gesture_choice_btns.size())):
+		var g_item: GameTypes.Gesture = g_list[idx]
+		var cur_atk := int(run_state.gesture_base_damage.get(g_item, GameTypes.BASE_GESTURE_DAMAGE))
+		var add_amt := 8 if g_item == GameTypes.Gesture.ROCK else 5
+		var cbtn := _upgrade_gesture_choice_btns[idx]
+		cbtn.text = "%s: %d -> %d Base ATK (+%d)" % [GameTypes.gesture_name(g_item), cur_atk, cur_atk + add_amt, add_amt]
+		_style_choice_pill_btn(cbtn, _selected_training_gesture == g_item, false)
+	_upgrade_gesture_btn.label_text = "Latih %s" % GameTypes.gesture_name(_selected_training_gesture)
+
+
+func _on_upgrade_glove_chosen() -> void:
+	if run_state != null and run_state.claim_endless_upgrade_glove():
+		_finish_endless_upgrade_claim("Mastery %s Lv.%d!" % [GameCatalog.get_glove(run_state.glove_id).display_name, run_state.get_glove_mastery()])
+
+
+func _on_upgrade_ring_chosen() -> void:
+	if run_state != null and _selected_refine_slot != -1 and run_state.claim_endless_upgrade_ring(_selected_refine_slot):
+		var sd = run_state.ring_slots[_selected_refine_slot]
+		var rname := GameCatalog.get_ring(str(sd["id"])).display_name
+		_finish_endless_upgrade_claim("%s Lv.%d!" % [rname, run_state.get_ring_refinement(_selected_refine_slot)])
+
+
+func _on_upgrade_gesture_chosen() -> void:
+	if run_state != null and run_state.claim_endless_upgrade_gesture(_selected_training_gesture):
+		var amt := 8 if _selected_training_gesture == GameTypes.Gesture.ROCK else 5
+		_finish_endless_upgrade_claim("%s +%d ATK!" % [GameTypes.gesture_name(_selected_training_gesture), amt])
+
+
+func _finish_endless_upgrade_claim(label_txt: String) -> void:
+	if _upgrade_popup != null:
+		_upgrade_popup.visible = false
+	run_state.save_to_disk(true)
+	var audio := _get_audio()
+	if audio != null:
+		audio.play_shop_confirm(1.25)
+	_say_shopkeeper("Mantap! Upgrade %s" % label_txt, "smug")
+	_sync_shop_interactivity()
+	_refresh_all()
+	if is_inside_tree() and _can_control_focus(_next_layer_btn):
 		_next_layer_btn.grab_focus()
