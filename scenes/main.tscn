@@ -1,4 +1,4 @@
-[gd_scene load_steps=52 format=3]
+[gd_scene load_steps=54 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/main_prototype.gd" id="1_main"]
 [ext_resource type="Texture2D" path="res://assets/ui/backgrounds/bg_table.png" id="2_bg"]
@@ -30,6 +30,7 @@
 [ext_resource type="Shader" path="res://shaders/special_hp_bar.gdshader" id="32_hpbar_shader"]
 [ext_resource type="Texture2D" path="res://assets/ui/icons/icon_bell_idle.png" id="33_bell"]
 [ext_resource type="Texture2D" path="res://assets/ui/icons/icon_bell_rang.png" id="34_bell_rang"]
+[ext_resource type="Shader" path="res://shaders/hand_forearm_taper.gdshader" id="35_hand_taper"]
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_bar"]
 
@@ -136,6 +137,12 @@ shader_parameter/hide_flat_leg = false
 shader = SubResource("Shader_arrow_mask")
 shader_parameter/hide_arrow_leg = false
 shader_parameter/hide_flat_leg = false
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_hand_taper"]
+shader = ExtResource("35_hand_taper")
+shader_parameter/wrist_center_x = 0.528
+shader_parameter/taper_start_y = 0.48
+shader_parameter/forearm_scale = 1.58
 
 [sub_resource type="Gradient" id="Gradient_ambient_red"]
 offsets = PackedFloat32Array(0, 0.6, 1)
@@ -548,11 +555,11 @@ stretch_mode = 5
 [node name="PlayerHand" type="Control" parent="TabletopArea"]
 unique_name_in_owner = true
 layout_mode = 0
-offset_left = 336.0
-offset_top = 468.0
-offset_right = 656.0
-offset_bottom = 788.0
-pivot_offset = Vector2(160, 160)
+offset_left = 318.0
+offset_top = 450.0
+offset_right = 674.0
+offset_bottom = 806.0
+pivot_offset = Vector2(178, 178)
 mouse_filter = 2
 
 [node name="HandVisual" type="Control" parent="TabletopArea/PlayerHand"]
@@ -564,11 +571,13 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 rotation = 3.1415927
-pivot_offset = Vector2(160, 160)
+pivot_offset = Vector2(178, 178)
 mouse_filter = 2
 
 [node name="BaseHand" type="TextureRect" parent="TabletopArea/PlayerHand/HandVisual"]
 unique_name_in_owner = true
+texture_filter = 4
+material = SubResource("ShaderMaterial_hand_taper")
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -1143,86 +1152,5 @@ label_text = "Restart Run"
 unique_name_in_owner = true
 layout_mode = 2
 label_text = "Main Menu"
-
-[node name="EndOverlay" type="ColorRect" parent="."]
-unique_name_in_owner = true
-visible = false
-z_index = 30
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-color = Color(0, 0, 0, 0.78)
-
-[node name="EndCenter" type="CenterContainer" parent="EndOverlay"]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-
-[node name="EndCard" type="PanelContainer" parent="EndOverlay/EndCenter"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(480, 240)
-layout_mode = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_dialog_body")
-
-[node name="EndVBox" type="VBoxContainer" parent="EndOverlay/EndCenter/EndCard"]
-layout_mode = 2
-theme_override_constants/separation = 0
-
-[node name="HeaderBar" type="PanelContainer" parent="EndOverlay/EndCenter/EndCard/EndVBox"]
-custom_minimum_size = Vector2(0, 44)
-layout_mode = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_dialog_header")
-
-[node name="EndTitleLabel" type="Label" parent="EndOverlay/EndCenter/EndCard/EndVBox/HeaderBar"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_fonts/font = ExtResource("24_font_title")
-theme_override_font_sizes/font_size = 18
-text = "GAME OVER"
-vertical_alignment = 1
-
-[node name="Margin" type="MarginContainer" parent="EndOverlay/EndCenter/EndCard/EndVBox"]
-layout_mode = 2
-size_flags_vertical = 3
-theme_override_constants/margin_left = 24
-theme_override_constants/margin_top = 18
-theme_override_constants/margin_right = 24
-theme_override_constants/margin_bottom = 20
-
-[node name="BodyVBox" type="VBoxContainer" parent="EndOverlay/EndCenter/EndCard/EndVBox/Margin"]
-layout_mode = 2
-theme_override_constants/separation = 14
-alignment = 1
-
-[node name="EndDescLabel" type="Label" parent="EndOverlay/EndCenter/EndCard/EndVBox/Margin/BodyVBox"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_colors/font_color = Color(0, 0, 0, 1)
-theme_override_fonts/font = ExtResource("25_font_body")
-theme_override_font_sizes/font_size = 14
-horizontal_alignment = 1
-autowrap_mode = 3
-
-[node name="EndBtns" type="VBoxContainer" parent="EndOverlay/EndCenter/EndCard/EndVBox/Margin/BodyVBox"]
-layout_mode = 2
-theme_override_constants/separation = 8
-alignment = 1
-
-[node name="EndlessBtn" parent="EndOverlay/EndCenter/EndCard/EndVBox/Margin/BodyVBox/EndBtns" instance=ExtResource("28_dialog_btn")]
-unique_name_in_owner = true
-layout_mode = 2
-label_text = "Endless Mode (Lapisan 6+)"
-
-[node name="RetryBtn" parent="EndOverlay/EndCenter/EndCard/EndVBox/Margin/BodyVBox/EndBtns" instance=ExtResource("28_dialog_btn")]
-unique_name_in_owner = true
-layout_mode = 2
-label_text = "COBA LAGI"
 
 [node name="CrtVhsOverlay" parent="." instance=ExtResource("29_crt")]

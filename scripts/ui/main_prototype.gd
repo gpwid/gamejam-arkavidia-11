@@ -3,7 +3,10 @@ extends Control
 ## Battle & Shop controller wired to the 720p tabletop art scene (scenes/main.tscn).
 
 const START_MENU_SCENE_PATH := "res://scenes/start_menu.tscn"
+const CUTSCENE_SCENE_PATH := "res://scenes/intro_cutscene.tscn"
 const SHOP_SCENE_PATH := "res://scenes/shop.tscn"
+const END_SCREEN_SCENE_PATH := "res://scenes/end_screen.tscn"
+const CharacterVoiceUtil := preload("res://scripts/audio/character_voice.gd")
 
 const TEX_EH_ROCK := preload("res://assets/characters/hands/enemy/enemy_hand_rock.png")
 const TEX_EH_SCISSOR := preload("res://assets/characters/hands/enemy/enemy_hand_scissors.png")
@@ -64,13 +67,21 @@ const TEX_TURN_PLAYER := preload("res://assets/ui/cards/card_turn_player.png")
 const TEX_TURN_ENEMY := preload("res://assets/ui/cards/card_turn_enemy.png")
 const TEX_BELL_IDLE := preload("res://assets/ui/icons/icon_bell_idle.png")
 const TEX_BELL_RANG := preload("res://assets/ui/icons/icon_bell_rang.png")
+const SFX_LAW_FLIP := preload("res://assets/audio/sfx/swich_gesture.wav")
+const SFX_LAW_BREAK := preload("res://assets/audio/sfx/574821__wenpire__slash1.ogg")
+const SFX_LAW_BONG := preload("res://assets/audio/sfx/bong_001.ogg")
 
 const LAYER_TITLES := ["1 - Limbo", "2 - Lust", "3 - Gluttony", "4 - Greed", "5 - Wrath", "Endless"]
 
-const PLAYER_HAND_READY_Y := 468.0
+const PLAYER_HAND_READY_Y := 450.0
 const PLAYER_HAND_HIDDEN_Y := 760.0
-const PLAYER_HAND_PULL_Y := 512.0
-const PLAYER_HAND_CLASH_Y := 424.0
+const PLAYER_HAND_PULL_Y := 494.0
+const PLAYER_HAND_CLASH_Y := 406.0
+const HAND_TAPER_PARAMS := {
+	GameTypes.Gesture.ROCK: {"cx": 0.528, "scale": 1.58},
+	GameTypes.Gesture.PAPER: {"cx": 0.502, "scale": 1.66},
+	GameTypes.Gesture.SCISSORS: {"cx": 0.485, "scale": 1.68},
+}
 const ENEMY_HAND_HIDDEN_Y := -290.0
 const ENEMY_HAND_CLASH_Y := -18.0
 const AVATAR_RED_FLASH := Color(1.0, 0.25, 0.25, 1.0)
@@ -106,6 +117,12 @@ var _dial_icon_fx_tweens: Dictionary = {}
 var _dial_icon_base_pos: Dictionary = {}
 var _dial_icon_targets: Dictionary = {}
 var _last_dial_icon_fx: Dictionary = {}
+var _voice_player: AudioStreamPlayer
+var _law_sfx_player: AudioStreamPlayer
+var _law_sfx_chime: AudioStreamPlayer
+var _law_tween: Tween = null
+var _last_boss_law_fx: String = ""
+var _quip_state: Dictionary = {}
 var _hand_tex_cache_glove: String = ""
 var _hand_tex_cache: Dictionary = {}
 var _ring_tex_cache: Dictionary = {}
@@ -167,12 +184,6 @@ var _ring_tex_cache: Dictionary = {}
 @onready var _restart_btn: DialogButton = %RestartBtn
 @onready var _menu_btn: DialogButton = %MenuBtn
 
-@onready var _end_overlay: ColorRect = %EndOverlay
-@onready var _end_title_lbl: Label = %EndTitleLabel
-@onready var _end_desc_lbl: Label = %EndDescLabel
-@onready var _endless_btn: DialogButton = %EndlessBtn
-@onready var _retry_btn: DialogButton = %RetryBtn
-
 
 func _ready() -> void:
 	rng.randomize()
@@ -193,6 +204,18 @@ func _ready() -> void:
 		audio.mark_skip_auto_click(_bell_btn)
 		audio.mark_skip_auto_click(_enemy_portrait_btn)
 		audio.mark_skip_auto_click(_magician_btn)
+	_voice_player = AudioStreamPlayer.new()
+	_voice_player.name = "EnemyVoice"
+	_voice_player.bus = &"SFX"
+	add_child(_voice_player)
+	_law_sfx_player = AudioStreamPlayer.new()
+	_law_sfx_player.name = "LawCuePrimary"
+	_law_sfx_player.bus = &"SFX"
+	add_child(_law_sfx_player)
+	_law_sfx_chime = AudioStreamPlayer.new()
+	_law_sfx_chime.name = "LawCueChime"
+	_law_sfx_chime.bus = &"SFX"
+	add_child(_law_sfx_chime)
 	_connect_signals()
 
 	if RunState.active_run != null:
@@ -212,9 +235,18 @@ func _ready() -> void:
 	_start_new_run()
 
 
+func _process(delta: float) -> void:
+	if _pause_popup.visible or _leaving:
+		return
+	var voice_id := combat.enemy_def.id if combat != null and combat.enemy_def != null else "bruiser"
+	CharacterVoiceUtil.tick_bubble(delta, _quip_state, _enemy_quip_lbl, _voice_player, voice_id)
+
+
+func _speak_enemy_quip(text: String) -> void:
+	CharacterVoiceUtil.start_bubble(_quip_state, _enemy_quip_lbl, text)
 func _connect_signals() -> void:
 	_btn_pause.pressed.connect(func() -> void:
-		if _resolving_turn or _end_overlay.visible or _is_leaving_or_transitioning():
+		if _resolving_turn or _is_leaving_or_transitioning():
 			return
 		_open_pause_popup()
 	)
@@ -235,12 +267,6 @@ func _connect_signals() -> void:
 	_bell_btn.mouse_entered.connect(func() -> void: _bell_btn.scale = Vector2(1.05, 1.05))
 	_bell_btn.mouse_exited.connect(func() -> void: _bell_btn.scale = Vector2.ONE)
 	_magician_btn.pressed.connect(_on_magician_flip_pressed)
-	_endless_btn.pressed.connect(_on_enter_endless)
-	_retry_btn.pressed.connect(func() -> void:
-		if _is_leaving_or_transitioning():
-			return
-		_start_new_run()
-	)
 	_hp_bar.value_changed.connect(func(_v: float) -> void: _sync_hp_bar_shader(_hp_bar, _player_hp_graphic))
 	_enemy_hp_bar.value_changed.connect(func(_v: float) -> void: _sync_hp_bar_shader(_enemy_hp_bar, _enemy_hp_graphic))
 
@@ -249,7 +275,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _is_leaving_or_transitioning():
 		return
 	if event is InputEventKey and event.pressed and not event.echo and not _has_shortcut_modifier(event) and event.keycode == KEY_ESCAPE:
-		if not _end_overlay.visible and not _resolving_turn:
+		if not _resolving_turn:
 			if _pause_popup.visible:
 				_close_pause_popup()
 			else:
@@ -257,7 +283,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_mark_input_handled()
 		return
 
-	if _end_overlay.visible or _pause_popup.visible or _resolving_turn:
+	if _pause_popup.visible or _resolving_turn:
 		return
 
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -310,7 +336,6 @@ func _start_new_run() -> void:
 	run_state.reset_run()
 	_last_enemy_id = ""
 	_leaving = false
-	_end_overlay.visible = false
 	_close_pause_popup()
 	_start_next_battle()
 
@@ -338,9 +363,11 @@ func _start_next_battle() -> void:
 	_dial_result_lbl.visible = false
 	_dial_sub_lbl.visible = false
 	_triangle_visuals.modulate.a = 1.0
+	_last_boss_law_fx = ""
+	_law_dial.rotation = 0.0
 	_reset_dial_gesture_icons()
 	_card_turn.texture = TEX_TURN_PLAYER
-	_enemy_quip_lbl.text = _pick_quip("intro", "...")
+	_speak_enemy_quip(_pick_quip("intro", "..."))
 	_reset_avatar_feedback(_player_portrait_frame, _player_portrait)
 	_reset_avatar_feedback(_enemy_portrait_frame, _enemy_portrait_btn)
 	_set_enemy_portrait_state("neutral")
@@ -357,7 +384,7 @@ func _start_next_battle() -> void:
 		_player_hand.position.y = PLAYER_HAND_READY_Y
 
 	if combat.battle_over and not combat.player_won_battle:
-		_show_game_over()
+		_go_to_game_over()
 		return
 	var audio := _get_audio()
 	if audio != null:
@@ -437,7 +464,7 @@ func _cycle_gesture(dir: int, silent: bool = false) -> void:
 
 
 func _on_poke_enemy() -> void:
-	if combat == null or _resolving_turn or _pause_popup.visible or _end_overlay.visible or _is_leaving_or_transitioning():
+	if combat == null or _resolving_turn or _pause_popup.visible or _is_leaving_or_transitioning():
 		return
 	var audio := _get_audio()
 	if audio != null:
@@ -445,7 +472,7 @@ func _on_poke_enemy() -> void:
 	_set_enemy_portrait_state("hurt")
 	_enemy_fx_icon.texture = TEX_FX_EXCLAIM
 	_enemy_fx_icon.visible = true
-	_enemy_quip_lbl.text = _pick_quip("poke", "Jangan sentuh!")
+	_speak_enemy_quip(_pick_quip("poke", "Jangan sentuh!"))
 
 
 func _ring_bell_visual() -> void:
@@ -466,7 +493,7 @@ func _ring_bell_visual() -> void:
 
 
 func _on_magician_flip_pressed() -> void:
-	if _resolving_turn or _pause_popup.visible or _end_overlay.visible or _is_leaving_or_transitioning():
+	if _resolving_turn or _pause_popup.visible or _is_leaving_or_transitioning():
 		return
 	if combat != null and combat.try_magician_flip():
 		var audio := _get_audio()
@@ -477,7 +504,7 @@ func _on_magician_flip_pressed() -> void:
 
 
 func _on_bell_pressed() -> void:
-	if combat == null or combat.battle_over or _resolving_turn or _pause_popup.visible or _end_overlay.visible or _is_leaving_or_transitioning():
+	if combat == null or combat.battle_over or _resolving_turn or _pause_popup.visible or _is_leaving_or_transitioning():
 		return
 	if not combat.can_player_pick_gesture(selected_gesture):
 		_cycle_gesture(1)
@@ -490,6 +517,9 @@ func _on_bell_pressed() -> void:
 	_ring_bell_visual()
 
 	var rep := combat.resolve_turn(selected_gesture)
+	run_state.total_damage_dealt += int(rep.get("damage_to_enemy", 0))
+	if int(rep.get("outcome", -1)) == int(GameTypes.Outcome.WIN):
+		run_state.rounds_won += 1
 	_update_enemy_hand_texture(rep["enemy_gesture"] as GameTypes.Gesture)
 	var rock_newly_locked: bool = (
 		combat.forbidden_rock_turns > 0
@@ -622,7 +652,7 @@ func _complete_turn_resolution(rock_newly_locked: bool) -> void:
 		if combat.player_won_battle:
 			_handle_battle_victory()
 		else:
-			_show_game_over()
+			_go_to_game_over()
 	else:
 		_card_turn.texture = TEX_TURN_PLAYER
 		if rock_newly_locked:
@@ -691,12 +721,69 @@ func _apply_turn_visuals(
 			quip_text = enrage_q
 
 	if quip_text != "":
-		_enemy_quip_lbl.text = quip_text
+		_speak_enemy_quip(quip_text)
 
-	_play_dial_impact(main_txt, sub_txt, impact_col, ring_cnt, hurt_flash)
+	var boss_ev := str(rep.get("boss_event", ""))
+	var has_law_fx := (boss_ev == "invert" or boss_ev == "break_edge")
+	_play_dial_impact(main_txt, sub_txt, impact_col, ring_cnt, hurt_flash, has_law_fx)
+	if has_law_fx:
+		_play_boss_law_effect(boss_ev)
 
 
-func _play_dial_impact(main_text: String, sub_text: String, col: Color, ring_count: int, hurt_flash: bool) -> void:
+func _play_boss_law_effect(boss_ev: String) -> void:
+	_last_boss_law_fx = boss_ev
+	if _law_sfx_player != null:
+		_law_sfx_player.stream = SFX_LAW_FLIP if boss_ev == "invert" else SFX_LAW_BREAK
+		_law_sfx_player.volume_db = -3.0
+		_law_sfx_player.pitch_scale = 0.62 if boss_ev == "invert" else 1.15
+		_law_sfx_player.play()
+	if _law_sfx_chime != null:
+		_law_sfx_chime.stream = SFX_LAW_BONG
+		_law_sfx_chime.volume_db = -4.0
+		_law_sfx_chime.pitch_scale = 0.66 if boss_ev == "invert" else 0.54
+		_law_sfx_chime.play()
+
+	if combat != null:
+		_update_law_triangle(combat.triangle_mode == GameTypes.TriangleMode.INVERTED, combat.broken_pair)
+
+	if DisplayServer.get_name() == "headless":
+		return
+
+	var aura_col := Color(0.28, 0.82, 1.0, 1.0) if boss_ev == "invert" else Color(1.0, 0.28, 0.62, 1.0)
+	_play_avatar_feedback(_enemy_portrait_frame, _enemy_portrait_btn, aura_col, true)
+	_dial_flash.color = Color(aura_col.r, aura_col.g, aura_col.b, 0.78)
+	_triangle_visuals.modulate.a = 1.0
+
+	if _law_tween != null and _law_tween.is_valid():
+		_law_tween.kill()
+	_law_tween = create_tween().set_parallel(true)
+	_law_tween.tween_property(_dial_flash, "color:a", 0.0, 0.55).set_trans(Tween.TRANS_QUAD)
+
+	_law_dial.pivot_offset = _law_dial.size * 0.5
+	if boss_ev == "invert":
+		_law_dial.rotation = deg_to_rad(-180.0)
+		_law_dial.scale = Vector2(1.30, 1.30)
+		_law_tween.tween_property(_law_dial, "rotation", 0.0, 0.46).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_law_tween.tween_property(_law_dial, "scale", Vector2.ONE, 0.44).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+		_arrow_group.modulate = Color(1.7, 2.0, 2.5, 1.0)
+		_law_tween.tween_property(_arrow_group, "modulate", Color(0.35, 0.72, 1.0) if (combat != null and combat.triangle_mode == GameTypes.TriangleMode.INVERTED) else Color.WHITE, 0.55)
+	else:
+		_law_dial.scale = Vector2(1.22, 1.22)
+		_law_tween.tween_property(_law_dial, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+		if _broken_edge_icon != null:
+			_broken_edge_icon.pivot_offset = _broken_edge_icon.size * 0.5
+			_broken_edge_icon.scale = Vector2(2.3, 2.3)
+			_law_tween.tween_property(_broken_edge_icon, "scale", Vector2.ONE, 0.36).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+	if _dial_shake_tween != null and _dial_shake_tween.is_valid():
+		_dial_shake_tween.kill()
+	var big_shake := create_tween()
+	_dial_shake_tween = big_shake
+	for off in [Vector2(11, -7), Vector2(-11, 7), Vector2(8, 5), Vector2(-8, -4), Vector2(4, 2), Vector2.ZERO]:
+		big_shake.tween_property(_tabletop_area, "position", off, 0.04)
+
+
+func _play_dial_impact(main_text: String, sub_text: String, col: Color, ring_count: int, hurt_flash: bool, skip_dial_tween: bool = false) -> void:
 	_impact_seq += 1
 	var my_seq := _impact_seq
 	if _impact_tween != null and _impact_tween.is_valid():
@@ -717,15 +804,17 @@ func _play_dial_impact(main_text: String, sub_text: String, col: Color, ring_cou
 	_dial_sub_lbl.visible = sub_text != ""
 	_dial_sub_lbl.modulate.a = 1.0
 
-	_dial_flash.color = Color(col.r, col.g, col.b, 0.50)
-	_law_dial.scale = Vector2(1.12, 1.12)
+	if not skip_dial_tween:
+		_dial_flash.color = Color(col.r, col.g, col.b, 0.50)
+		_law_dial.scale = Vector2(1.12, 1.12)
 	_triangle_visuals.modulate.a = 0.18
 
 	_impact_tween = create_tween().set_parallel(true)
 	_impact_tween.tween_property(_dial_result_lbl, "scale", Vector2(1.22, 1.22), 0.10).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_impact_tween.tween_property(_dial_result_lbl, "scale", Vector2.ONE, 0.10).set_delay(0.10)
-	_impact_tween.tween_property(_law_dial, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
-	_impact_tween.tween_property(_dial_flash, "color:a", 0.0, 0.30)
+	if not skip_dial_tween:
+		_impact_tween.tween_property(_law_dial, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+		_impact_tween.tween_property(_dial_flash, "color:a", 0.0, 0.30)
 
 	# Micro screen-shake on TabletopArea.
 	var shake_tw := create_tween()
@@ -777,6 +866,11 @@ func _sync_player_hand_pose() -> void:
 		for g: GameTypes.Gesture in [GameTypes.Gesture.ROCK, GameTypes.Gesture.SCISSORS, GameTypes.Gesture.PAPER]:
 			_hand_tex_cache[g] = GameCatalog.get_player_hand_texture(g_id, g)
 	_base_hand.texture = _hand_tex_cache.get(selected_gesture, GameCatalog.get_player_hand_texture(g_id, selected_gesture))
+	var mat := _base_hand.material as ShaderMaterial
+	if mat != null:
+		var tp: Dictionary = HAND_TAPER_PARAMS.get(selected_gesture, {"cx": 0.505, "scale": 1.55})
+		mat.set_shader_parameter("wrist_center_x", float(tp["cx"]))
+		mat.set_shader_parameter("forearm_scale", float(tp["scale"]))
 	_sync_player_hand_rings()
 
 
@@ -889,10 +983,11 @@ func _handle_battle_victory() -> void:
 	var enc := run_state.current_encounter_type()
 	var clear_coins := 4 if enc == GameTypes.EncounterType.NORMAL else (6 if enc == GameTypes.EncounterType.ELITE else 10)
 	run_state.coins += clear_coins
+	run_state.battles_won += 1
 
-	if run_state.layer == 5 and enc == GameTypes.EncounterType.BOSS and not run_state.endless_unlocked:
+	if run_state.layer == 5 and enc == GameTypes.EncounterType.BOSS:
 		run_state.endless_unlocked = true
-		_show_victory_screen()
+		_go_to_ending_cutscene()
 		return
 
 	var go_shop := run_state.advance_after_win()
@@ -900,6 +995,19 @@ func _handle_battle_victory() -> void:
 		_go_to_shop()
 	else:
 		_start_next_battle()
+
+
+func debug_skip_battle() -> void:
+	if not OS.is_debug_build() or combat == null or _is_leaving_or_transitioning():
+		return
+	_turn_seq += 1
+	_resolving_turn = false
+	if _pause_popup.visible:
+		_close_pause_popup()
+	combat.enemy_hp = 0
+	combat.battle_over = true
+	combat.player_won_battle = true
+	_handle_battle_victory()
 
 
 func _go_to_shop() -> void:
@@ -910,10 +1018,39 @@ func _go_to_shop() -> void:
 	_impact_seq += 1
 	_kill_battle_tweens()
 	_close_pause_popup()
-	_end_overlay.visible = false
 	RunState.active_run = run_state
 	run_state.save_to_disk(true)
 	_goto_scene(SHOP_SCENE_PATH)
+
+
+func _go_to_ending_cutscene() -> void:
+	if _is_leaving_or_transitioning():
+		return
+	_leaving = true
+	_turn_seq += 1
+	_impact_seq += 1
+	_kill_battle_tweens()
+	_close_pause_popup()
+	RunState.active_run = run_state
+	RunState.cutscene_mode = "ending"
+	RunState.end_screen_mode = "victory"
+	RunState.end_enemy_name = ""
+	_goto_scene(CUTSCENE_SCENE_PATH)
+
+
+func _go_to_game_over() -> void:
+	if _is_leaving_or_transitioning():
+		return
+	_leaving = true
+	_turn_seq += 1
+	_impact_seq += 1
+	_kill_battle_tweens()
+	_close_pause_popup()
+	RunState.end_enemy_name = combat.enemy_def.display_name if combat != null and combat.enemy_def != null else "Musuh"
+	RunState.end_screen_mode = "gameover"
+	RunState.active_run = run_state
+	RunState.clear_save()
+	_goto_scene(END_SCREEN_SCENE_PATH)
 
 
 func _goto_scene(path: String) -> void:
@@ -922,46 +1059,6 @@ func _goto_scene(path: String) -> void:
 		gs.transition_to_scene(path)
 	else:
 		get_tree().change_scene_to_file(path)
-
-
-func _show_victory_screen() -> void:
-	_close_pause_popup()
-	_end_title_lbl.text = "DIMENSI DITAKLUKKAN!"
-	_end_desc_lbl.text = "Kamu mengalahkan Hakim Dimensi di Lapisan 5 dengan sisa %d Nyawa dan $%d." % [run_state.lives, run_state.coins]
-	_endless_btn.visible = true
-	_retry_btn.label_text = "Main Lagi"
-	_end_overlay.visible = true
-	_sync_end_overlay_focus_neighbors()
-	_refresh_all()
-	if is_inside_tree():
-		_endless_btn.grab_focus()
-
-
-func _show_game_over() -> void:
-	_close_pause_popup()
-	RunState.clear_save()
-	var enemy_name := combat.enemy_def.display_name if combat != null else "Musuh"
-	_end_title_lbl.text = "GAME OVER"
-	_end_desc_lbl.text = "%s mengakhiri run kamu di Lapisan %d.\nPermadeath: semua sarung tangan dan cincin rontok!" % [enemy_name, run_state.layer]
-	_endless_btn.visible = false
-	_retry_btn.label_text = "COBA LAGI"
-	_end_overlay.visible = true
-	_sync_end_overlay_focus_neighbors()
-	_refresh_all()
-	if is_inside_tree():
-		_retry_btn.grab_focus()
-
-
-func _on_enter_endless() -> void:
-	if _is_leaving_or_transitioning():
-		return
-	_end_overlay.visible = false
-	if is_inside_tree():
-		var vp := get_viewport()
-		if vp != null:
-			vp.gui_release_focus()
-	run_state.endless_mode = true
-	_go_to_shop()
 
 
 func _on_menu_pressed() -> void:
@@ -973,8 +1070,7 @@ func _on_menu_pressed() -> void:
 	_kill_battle_tweens()
 	_close_pause_popup()
 	RunState.active_run = null
-	if not _end_overlay.visible:
-		run_state.save_to_disk(false)
+	run_state.save_to_disk(false)
 	_goto_scene(START_MENU_SCENE_PATH)
 
 
@@ -1073,24 +1169,6 @@ func _setup_modal_focus_navigation() -> void:
 		cur.focus_neighbor_bottom = nxt.get_path()
 		cur.focus_previous = prev.get_path()
 		cur.focus_next = nxt.get_path()
-	_sync_end_overlay_focus_neighbors()
-
-
-func _sync_end_overlay_focus_neighbors() -> void:
-	if _endless_btn.visible:
-		_endless_btn.focus_neighbor_top = _retry_btn.get_path()
-		_endless_btn.focus_neighbor_bottom = _retry_btn.get_path()
-		_endless_btn.focus_previous = _retry_btn.get_path()
-		_endless_btn.focus_next = _retry_btn.get_path()
-		_retry_btn.focus_neighbor_top = _endless_btn.get_path()
-		_retry_btn.focus_neighbor_bottom = _endless_btn.get_path()
-		_retry_btn.focus_previous = _endless_btn.get_path()
-		_retry_btn.focus_next = _endless_btn.get_path()
-	else:
-		_retry_btn.focus_neighbor_top = _retry_btn.get_path()
-		_retry_btn.focus_neighbor_bottom = _retry_btn.get_path()
-		_retry_btn.focus_previous = _retry_btn.get_path()
-		_retry_btn.focus_next = _retry_btn.get_path()
 
 
 func _open_pause_popup() -> void:
@@ -1130,6 +1208,10 @@ func _kill_battle_tweens() -> void:
 	_reset_player_hand_feedback()
 	if _law_dial != null:
 		_law_dial.scale = Vector2.ONE
+		_law_dial.rotation = 0.0
+	if _law_tween != null and _law_tween.is_valid():
+		_law_tween.kill()
+	_law_tween = null
 	if _dial_flash != null:
 		_dial_flash.color.a = 0.0
 

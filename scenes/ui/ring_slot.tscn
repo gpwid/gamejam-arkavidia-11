@@ -1,28 +1,31 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/ring_slot_widget.gd" id="1_script"]
+[ext_resource type="FontFile" path="res://assets/fonts/DelaGothicOne-Regular.ttf" id="2_font_title"]
+[ext_resource type="FontFile" path="res://assets/fonts/DaysOne-Regular.ttf" id="3_font_body"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_slot"]
 content_margin_left = 5.0
 content_margin_top = 4.0
 content_margin_right = 5.0
 content_margin_bottom = 4.0
-bg_color = Color(0.109804, 0.0980392, 0.133333, 1)
+bg_color = Color(0.84, 0.82, 0.87, 1)
 border_width_left = 2
 border_width_top = 2
 border_width_right = 2
 border_width_bottom = 2
-border_color = Color(0.196078, 0.176471, 0.239216, 1)
-corner_radius_top_left = 3
-corner_radius_top_right = 3
-corner_radius_bottom_right = 3
-corner_radius_bottom_left = 3
-shadow_color = Color(0.03, 0.02, 0.05, 0.9)
+border_color = Color(0, 0, 0, 1)
+corner_radius_top_left = 1
+corner_radius_top_right = 1
+corner_radius_bottom_right = 1
+corner_radius_bottom_left = 1
+skew = Vector2(0.12, 0)
+shadow_color = Color(0, 0, 0, 0.92)
 shadow_size = 0
-shadow_offset = Vector2(3, 3)
+shadow_offset = Vector2(4, 4)
 
 [node name="RingSlot" type="PanelContainer"]
-custom_minimum_size = Vector2(118, 66)
+custom_minimum_size = Vector2(78, 68)
 mouse_filter = 0
 mouse_default_cursor_shape = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_slot")
@@ -37,20 +40,26 @@ alignment = 1
 [node name="HeaderLabel" type="Label" parent="VBox"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 10
+theme_override_colors/font_color = Color(0.08, 0.06, 0.1, 1)
+theme_override_fonts/font = ExtResource("2_font_title")
+theme_override_font_sizes/font_size = 9
 text = "1. JEMPOL"
 horizontal_alignment = 1
 
 [node name="TitleLabel" type="Label" parent="VBox"]
 unique_name_in_owner = true
 layout_mode = 2
+theme_override_colors/font_color = Color(0.05, 0.04, 0.08, 1)
+theme_override_fonts/font = ExtResource("3_font_body")
 theme_override_font_sizes/font_size = 11
-text = "— Kosong —"
+text = "Kosong"
 horizontal_alignment = 1
 clip_text = true
 
 [node name="SubLabel" type="Label" parent="VBox"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 10
+theme_override_colors/font_color = Color(0.45, 0.04, 0.72, 1)
+theme_override_fonts/font = ExtResource("2_font_title")
+theme_override_font_sizes/font_size = 9
 horizontal_alignment = 1

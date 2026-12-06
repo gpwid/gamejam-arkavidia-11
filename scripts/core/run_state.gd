@@ -4,8 +4,12 @@ extends RefCounted
 ## Persistent player & progression state across a single run.
 
 const SAVE_PATH := "user://save_run.json"
+const HIGH_SCORE_PATH := "user://high_score.json"
 static var pending_load_from_save: bool = false
 static var active_run: RunState = null
+static var cutscene_mode: String = "intro"
+static var end_screen_mode: String = "victory"
+static var end_enemy_name: String = ""
 
 var layer: int = 1
 var encounter_index: int = 0 # 0: Normal, 1: Elite, 2: Boss
@@ -15,6 +19,9 @@ var endless_unlocked: bool = false
 var lives: int = GameTypes.MAX_LIVES
 var current_life_hp: int = GameTypes.LIFE_MAX_HP
 var coins: int = 0
+var battles_won: int = 0
+var rounds_won: int = 0
+var total_damage_dealt: int = 0
 
 var glove_id: String = "bare_hands"
 var ring_slots: Array = [null, null, null, null, null]
@@ -32,6 +39,9 @@ func reset_run() -> void:
 	lives = GameTypes.MAX_LIVES
 	current_life_hp = GameTypes.LIFE_MAX_HP
 	coins = 0
+	battles_won = 0
+	rounds_won = 0
+	total_damage_dealt = 0
 	glove_id = "bare_hands"
 	ring_slots = [null, null, null, null, null]
 	gesture_base_damage = {
@@ -174,6 +184,26 @@ static func clear_save() -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
 
 
+func compute_score() -> int:
+	return coins * 20 + layer * 120 + battles_won * 80 + total_damage_dealt + lives * 100
+
+
+static func get_high_score() -> int:
+	if not FileAccess.file_exists(HIGH_SCORE_PATH):
+		return 0
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(HIGH_SCORE_PATH))
+	return int(parsed.get("high_score", 0)) if typeof(parsed) == TYPE_DICTIONARY else 0
+
+
+func record_high_score() -> int:
+	var cur := compute_score()
+	var best := maxi(cur, get_high_score())
+	var f := FileAccess.open(HIGH_SCORE_PATH, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify({"high_score": best}))
+	return best
+
+
 func save_to_disk(in_shop: bool = false) -> void:
 	var data := {
 		"layer": layer,
@@ -183,6 +213,9 @@ func save_to_disk(in_shop: bool = false) -> void:
 		"lives": lives,
 		"current_life_hp": current_life_hp,
 		"coins": coins,
+		"battles_won": battles_won,
+		"rounds_won": rounds_won,
+		"total_damage_dealt": total_damage_dealt,
 		"glove_id": glove_id,
 		"ring_slots": ring_slots,
 		"gesture_base_damage": {
@@ -212,6 +245,9 @@ func load_from_disk() -> Dictionary:
 	lives = int(parsed.get("lives", GameTypes.MAX_LIVES))
 	current_life_hp = int(parsed.get("current_life_hp", GameTypes.LIFE_MAX_HP))
 	coins = int(parsed.get("coins", 0))
+	battles_won = int(parsed.get("battles_won", 0))
+	rounds_won = int(parsed.get("rounds_won", 0))
+	total_damage_dealt = int(parsed.get("total_damage_dealt", 0))
 	glove_id = str(parsed.get("glove_id", "bare_hands"))
 
 	var saved_rings: Array = parsed.get("ring_slots", [])

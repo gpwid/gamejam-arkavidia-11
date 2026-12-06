@@ -48,6 +48,13 @@ var _transition_layer: CanvasLayer = null
 var _transition_rect: ColorRect = null
 var _transition_mat: ShaderMaterial = null
 var _transitioning: bool = false
+var _debug_layer: CanvasLayer = null
+var _debug_panel: PanelContainer = null
+var _debug_skip_btn: Button = null
+var _debug_shop_btn: Button = null
+var _debug_victory_btn: Button = null
+var _debug_gameover_btn: Button = null
+var _last_transition_color: Color = Color.BLACK
 var keyboard_focus_visible: bool = true
 
 signal input_modality_changed(keyboard_active: bool)
@@ -57,6 +64,7 @@ func _ready() -> void:
 	load_and_apply()
 	_init_cursors()
 	_init_transition()
+	_init_debug_overlay()
 
 
 func _exit_tree() -> void:
@@ -76,6 +84,13 @@ func _input(event: InputEvent) -> void:
 			if vp != null:
 				vp.set_input_as_handled()
 		return
+	if OS.is_debug_build() and event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_QUOTELEFT or event.physical_keycode == KEY_QUOTELEFT:
+			_toggle_debug_panel()
+			var vp_dbg := get_viewport()
+			if vp_dbg != null:
+				vp_dbg.set_input_as_handled()
+			return
 	if event is InputEventMouseButton and event.pressed:
 		set_keyboard_focus_visible(false)
 	elif (event is InputEventKey and event.pressed and not event.echo) or (event is InputEventAction and event.pressed):
@@ -224,16 +239,21 @@ func is_transitioning() -> bool:
 	return _transitioning
 
 
-func transition_to_scene(scene_path: String, duration: float = 0.34) -> void:
+func transition_to_scene(scene_path: String, duration: float = 0.34, fill_color: Color = Color.BLACK) -> void:
 	if _transitioning:
 		return
 	var tree := get_tree()
 	if tree == null:
 		return
 	_transitioning = true
+	_last_transition_color = fill_color
+	if _transition_mat != null:
+		_transition_mat.set_shader_parameter("fill_color", fill_color)
+	_hide_debug_panel()
 	if DisplayServer.get_name() == "headless" or _transition_mat == null:
 		tree.change_scene_to_file(scene_path)
 		_transitioning = false
+		call_deferred("_sync_debug_buttons")
 		return
 
 	var vp_size := get_viewport().get_visible_rect().size
@@ -275,3 +295,183 @@ func transition_to_scene(scene_path: String, duration: float = 0.34) -> void:
 	_transition_layer.visible = false
 	_transition_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_transitioning = false
+	_sync_debug_buttons()
+
+
+func _init_debug_overlay() -> void:
+	if not OS.is_debug_build() or Engine.is_editor_hint():
+		return
+	_debug_layer = CanvasLayer.new()
+	_debug_layer.layer = 120
+	_debug_layer.visible = false
+	add_child(_debug_layer)
+
+	_debug_panel = PanelContainer.new()
+	_debug_panel.position = Vector2(12.0, 12.0)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.08, 0.04, 0.1, 0.94)
+	sb.border_color = Color("ffd24a")
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(4)
+	sb.content_margin_left = 8.0
+	sb.content_margin_right = 8.0
+	sb.content_margin_top = 8.0
+	sb.content_margin_bottom = 8.0
+	_debug_panel.add_theme_stylebox_override("panel", sb)
+	_debug_layer.add_child(_debug_panel)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 6)
+	_debug_panel.add_child(vbox)
+
+	var hdr := Label.new()
+	hdr.text = "DEBUG"
+	hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hdr.add_theme_font_size_override("font_size", 11)
+	hdr.add_theme_color_override("font_color", Color("ffd24a"))
+	vbox.add_child(hdr)
+
+	_debug_skip_btn = Button.new()
+	_debug_skip_btn.text = "Skip Battle"
+	_debug_skip_btn.focus_mode = Control.FOCUS_NONE
+	_debug_skip_btn.add_theme_font_size_override("font_size", 12)
+	_debug_skip_btn.pressed.connect(debug_skip_battle)
+	vbox.add_child(_debug_skip_btn)
+
+	_debug_shop_btn = Button.new()
+	_debug_shop_btn.text = "Langsung ke Shop"
+	_debug_shop_btn.focus_mode = Control.FOCUS_NONE
+	_debug_shop_btn.add_theme_font_size_override("font_size", 12)
+	_debug_shop_btn.pressed.connect(debug_go_to_shop)
+	vbox.add_child(_debug_shop_btn)
+
+	_debug_victory_btn = Button.new()
+	_debug_victory_btn.text = "Preview Victory"
+	_debug_victory_btn.focus_mode = Control.FOCUS_NONE
+	_debug_victory_btn.add_theme_font_size_override("font_size", 12)
+	_debug_victory_btn.pressed.connect(debug_preview_victory)
+	vbox.add_child(_debug_victory_btn)
+
+	_debug_gameover_btn = Button.new()
+	_debug_gameover_btn.text = "Preview Game Over"
+	_debug_gameover_btn.focus_mode = Control.FOCUS_NONE
+	_debug_gameover_btn.add_theme_font_size_override("font_size", 12)
+	_debug_gameover_btn.pressed.connect(debug_preview_game_over)
+	vbox.add_child(_debug_gameover_btn)
+
+
+func _hide_debug_panel() -> void:
+	if _debug_layer != null:
+		_debug_layer.visible = false
+
+
+func _toggle_debug_panel() -> void:
+	if _debug_layer == null:
+		return
+	_debug_layer.visible = not _debug_layer.visible
+	if _debug_layer.visible:
+		_sync_debug_buttons()
+
+
+func _sync_debug_buttons() -> void:
+	var tree := get_tree()
+	var cur := tree.current_scene if tree != null else null
+	if _debug_skip_btn != null:
+		_debug_skip_btn.disabled = cur == null or not cur.has_method("debug_skip_battle")
+	if _debug_shop_btn != null:
+		_debug_shop_btn.disabled = cur == null or cur.name == "ShopScreen"
+
+
+func debug_skip_battle() -> void:
+	if not OS.is_debug_build() or _transitioning:
+		return
+	var tree := get_tree()
+	var cur := tree.current_scene if tree != null else null
+	if cur != null and cur.has_method("debug_skip_battle"):
+		cur.debug_skip_battle()
+		_sync_debug_buttons()
+
+
+func debug_go_to_shop() -> void:
+	if not OS.is_debug_build() or _transitioning:
+		return
+	var tree := get_tree()
+	if tree == null or tree.current_scene == null:
+		return
+	var cur := tree.current_scene
+	if cur.name == "ShopScreen":
+		return
+	if cur.has_method("_stop_menu_bgm"):
+		cur._stop_menu_bgm()
+	if cur.get("run_state") is RunState:
+		var rs: RunState = cur.run_state
+		RunState.active_run = rs
+		rs.save_to_disk(true)
+	else:
+		var rs := RunState.new()
+		rs.coins = 30
+		RunState.active_run = rs
+		RunState.pending_load_from_save = false
+		rs.save_to_disk(true)
+	_hide_debug_panel()
+	transition_to_scene("res://scenes/shop.tscn")
+
+
+func _snapshot_debug_run_state(as_victory: bool) -> RunState:
+	var tree := get_tree()
+	var cur := tree.current_scene if tree != null else null
+	var rs: RunState = null
+	if cur != null and cur.get("run_state") is RunState:
+		rs = cur.run_state
+	else:
+		rs = RunState.new()
+	rs.layer = 5 if as_victory else maxi(rs.layer, 2)
+	rs.coins = maxi(rs.coins, 48 if as_victory else 14)
+	rs.battles_won = maxi(rs.battles_won, 15 if as_victory else 4)
+	rs.rounds_won = maxi(rs.rounds_won, 38 if as_victory else 11)
+	rs.total_damage_dealt = maxi(rs.total_damage_dealt, 1850 if as_victory else 420)
+	if rs.first_empty_ring_slot() == 0:
+		rs.equip_ring(0, "gold")
+		rs.equip_ring(1, "nail")
+	if as_victory:
+		rs.endless_unlocked = true
+		rs.lives = maxi(rs.lives, 2)
+		rs.current_life_hp = maxi(rs.current_life_hp, 45)
+	else:
+		rs.lives = 0
+		rs.current_life_hp = 0
+	return rs
+
+
+func debug_preview_victory() -> void:
+	if not OS.is_debug_build() or _transitioning:
+		return
+	var tree := get_tree()
+	if tree == null or tree.current_scene == null:
+		return
+	var rs := _snapshot_debug_run_state(true)
+	RunState.active_run = rs
+	RunState.cutscene_mode = "ending"
+	RunState.end_screen_mode = "victory"
+	RunState.end_enemy_name = ""
+	_hide_debug_panel()
+	transition_to_scene("res://scenes/intro_cutscene.tscn")
+
+
+func debug_preview_game_over() -> void:
+	if not OS.is_debug_build() or _transitioning:
+		return
+	var tree := get_tree()
+	if tree == null or tree.current_scene == null:
+		return
+	var cur := tree.current_scene
+	var enemy_name := "Si Penjudi"
+	var c = cur.get("combat")
+	if c != null and c.get("enemy_def") != null:
+		enemy_name = String(c.enemy_def.display_name)
+	var rs := _snapshot_debug_run_state(false)
+	RunState.active_run = rs
+	RunState.end_screen_mode = "gameover"
+	RunState.end_enemy_name = enemy_name
+	_hide_debug_panel()
+	transition_to_scene("res://scenes/end_screen.tscn")

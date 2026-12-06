@@ -14,7 +14,7 @@
 [ext_resource type="Texture2D" uid="uid://bfbkrp1k4e4k7" path="res://assets/ui/buttons/btn_opt_left_hover.png" id="12_quit_hov"]
 [ext_resource type="Texture2D" uid="uid://dpm32kg6gfs8t" path="res://assets/ui/buttons/btn_opt_right_normal.png" id="13_set_norm"]
 [ext_resource type="Texture2D" uid="uid://bgm5bd3286rbv" path="res://assets/ui/buttons/btn_opt_right_hover.png" id="14_set_hov"]
-[ext_resource type="Texture2D" uid="uid://c8smdpta4mdvl" path="res://assets/ui/menu/menu_hero_portrait.png" id="15_char"]
+[ext_resource type="Texture2D" uid="uid://bm42ned2jewy2" path="res://assets/ui/menu/mainmenu_witheffect.png" id="15_char"]
 [ext_resource type="Texture2D" uid="uid://bfg06in1bfaxt" path="res://assets/ui/menu/logo_bare_hands.png" id="16_logo"]
 [ext_resource type="PackedScene" path="res://scenes/effects/crt_vhs_overlay.tscn" id="17_crt"]
 [ext_resource type="PackedScene" path="res://scenes/ui/dialog_button.tscn" id="18_dialog_btn"]
@@ -73,6 +73,22 @@ offset_bottom = 877.0
 pivot_offset = Vector2(405.5, 460.5)
 mouse_filter = 2
 texture = ExtResource("3_spiral")
+
+[node name="MenuSparks" type="CPUParticles2D" parent="."]
+position = Vector2(980, 410)
+amount = 18
+lifetime = 2.6
+preprocess = 1.2
+emission_shape = 1
+emission_sphere_radius = 240.0
+direction = Vector2(0, -1)
+spread = 32.0
+gravity = Vector2(0, -14)
+initial_velocity_min = 14.0
+initial_velocity_max = 36.0
+scale_amount_min = 2.5
+scale_amount_max = 6.5
+color = Color(0.86, 0.56, 1, 0.72)
 
 [node name="BtnContinue" type="TextureButton" parent="." unique_id=38261114]
 unique_name_in_owner = true
@@ -147,12 +163,17 @@ stretch_mode = 3
 
 [node name="CharPortrait" type="TextureRect" parent="." unique_id=2045782698]
 unique_name_in_owner = true
+texture_filter = 4
 layout_mode = 0
-offset_left = 586.0
-offset_right = 1408.0
-offset_bottom = 827.0
+offset_left = 618.0
+offset_top = 4.0
+offset_right = 1276.0
+offset_bottom = 738.0
+pivot_offset = Vector2(329, 367)
 mouse_filter = 2
 texture = ExtResource("15_char")
+expand_mode = 1
+stretch_mode = 5
 
 [node name="LogoBareHands" type="TextureRect" parent="." unique_id=1383509300]
 unique_name_in_owner = true

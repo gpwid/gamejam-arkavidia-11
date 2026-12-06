@@ -1,0 +1,218 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/end_screen.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/ui/menu/spiral_ring.png" id="2_spiral"]
+[ext_resource type="Texture2D" path="res://assets/ui/cards/card_cutscene_dialogue.png" id="3_dialog_card"]
+[ext_resource type="FontFile" path="res://assets/fonts/DelaGothicOne-Regular.ttf" id="4_font_title"]
+[ext_resource type="FontFile" path="res://assets/fonts/DaysOne-Regular.ttf" id="5_font_body"]
+[ext_resource type="PackedScene" path="res://scenes/ui/dialog_button.tscn" id="6_dialog_btn"]
+[ext_resource type="PackedScene" path="res://scenes/effects/crt_vhs_overlay.tscn" id="7_crt"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_mag_speaker"]
+content_margin_left = 16.0
+content_margin_top = 4.0
+content_margin_right = 16.0
+content_margin_bottom = 5.0
+bg_color = Color(0.08, 0.03, 0.14, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.75, 0.18, 1, 1)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+skew = Vector2(0.12, 0)
+shadow_color = Color(0, 0, 0, 0.7)
+shadow_offset = Vector2(4, 4)
+
+[node name="EndScreen" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_script")
+
+[node name="EndBgRect" type="ColorRect" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.909804, 0.243137, 0.619608, 1)
+
+[node name="SpiralWatermark" type="TextureRect" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -460.0
+offset_top = -460.0
+offset_right = 460.0
+offset_bottom = 460.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("2_spiral")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="ContentVBox" type="VBoxContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_top = 48.0
+offset_bottom = 580.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_constants/separation = 18
+alignment = 1
+
+[node name="TitleWrap" type="Control" parent="ContentVBox"]
+custom_minimum_size = Vector2(0, 74)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="EndTitleLabel" type="Label" parent="ContentVBox/TitleWrap"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+rotation = -0.035
+pivot_offset = Vector2(640, 37)
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.92)
+theme_override_constants/outline_size = 10
+theme_override_constants/shadow_offset_x = 6
+theme_override_constants/shadow_offset_y = 6
+theme_override_fonts/font = ExtResource("4_font_title")
+theme_override_font_sizes/font_size = 54
+text = "KAMU MENANG!"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="EndSubtitleLabel" type="Label" parent="ContentVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 5
+theme_override_fonts/font = ExtResource("5_font_body")
+theme_override_font_sizes/font_size = 18
+text = "Selamat pulang, Nora!"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="EndStatsGrid" type="GridContainer" parent="ContentVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 4
+mouse_filter = 2
+theme_override_constants/h_separation = 20
+theme_override_constants/v_separation = 16
+columns = 2
+
+[node name="BtnsSpacer" type="Control" parent="ContentVBox"]
+custom_minimum_size = Vector2(0, 6)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="BtnRow" type="HBoxContainer" parent="ContentVBox"]
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_constants/separation = 34
+alignment = 1
+
+[node name="RetryBtn" parent="ContentVBox/BtnRow" instance=ExtResource("6_dialog_btn")]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(280, 44)
+layout_mode = 2
+label_text = "Main Lagi"
+
+[node name="MenuBtn" parent="ContentVBox/BtnRow" instance=ExtResource("6_dialog_btn")]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(280, 44)
+layout_mode = 2
+label_text = "Menu Utama"
+
+[node name="MagicianBox" type="Control" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -460.0
+offset_top = -176.0
+offset_right = 460.0
+offset_bottom = -18.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+
+[node name="CardBg" type="TextureRect" parent="MagicianBox"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = 12.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("3_dialog_card")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="SpeakerBadge" type="PanelContainer" parent="MagicianBox"]
+layout_mode = 0
+offset_left = 56.0
+offset_top = -4.0
+offset_right = 236.0
+offset_bottom = 34.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_mag_speaker")
+
+[node name="SpeakerLbl" type="Label" parent="MagicianBox/SpeakerBadge"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.88, 0.68, 1, 1)
+theme_override_fonts/font = ExtResource("4_font_title")
+theme_override_font_sizes/font_size = 16
+text = "PESULAP"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="MagicianText" type="Label" parent="MagicianBox"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 74.0
+offset_top = 42.0
+offset_right = 846.0
+offset_bottom = 132.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.08, 0.05, 0.12, 1)
+theme_override_fonts/font = ExtResource("5_font_body")
+theme_override_font_sizes/font_size = 20
+text = "Sayang sekali, Nona."
+vertical_alignment = 1
+autowrap_mode = 3
+
+[node name="CrtVhsOverlay" parent="." instance=ExtResource("7_crt")]

@@ -3,9 +3,11 @@ extends Control
 ## Start Menu behaviors: pixel-accurate trapezoid click masks, idle motion, save check, and navigation.
 
 const MAIN_SCENE_PATH := "res://scenes/main.tscn"
+const CUTSCENE_SCENE_PATH := "res://scenes/intro_cutscene.tscn"
 const SHOP_SCENE_PATH := "res://scenes/shop.tscn"
 
 @onready var _spiral_ring: TextureRect = %SpiralRing
+@onready var _char_portrait: TextureRect = %CharPortrait
 @onready var _logo: TextureRect = %LogoBareHands
 @onready var _btn_continue: TextureButton = %BtnContinue
 @onready var _btn_new_game: TextureButton = %BtnNewGame
@@ -30,6 +32,7 @@ const SHOP_SCENE_PATH := "res://scenes/shop.tscn"
 
 var _time: float = 0.0
 var _logo_base_y: float = 0.0
+var _char_base_pos: Vector2 = Vector2.ZERO
 var _leaving: bool = false
 var _closing_settings: bool = false
 var _modal_return_focus: Control = null
@@ -37,6 +40,14 @@ var _modal_return_focus: Control = null
 
 func _ready() -> void:
 	_logo_base_y = _logo.position.y
+	if _char_portrait != null:
+		_char_base_pos = _char_portrait.position
+		if DisplayServer.get_name() != "headless":
+			_char_portrait.position.x = _char_base_pos.x + 28.0
+			_char_portrait.modulate.a = 0.0
+			var intro_tw := create_tween().set_parallel(true)
+			intro_tw.tween_property(_char_portrait, "position:x", _char_base_pos.x, 0.42).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			intro_tw.tween_property(_char_portrait, "modulate:a", 1.0, 0.30).set_trans(Tween.TRANS_QUAD)
 	_setup_click_masks()
 	_setup_focus_visuals()
 	_refresh_continue_state()
@@ -67,9 +78,18 @@ func _on_input_modality_changed(_keyboard_active: bool) -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
+	var glow := 0.5 + 0.5 * sin(_time * 2.4)
 	var pulse := 1.0 + sin(_time * 2.4) * 0.025
 	_spiral_ring.scale = Vector2(pulse, pulse)
+	_spiral_ring.modulate = Color(1.0 + glow * 0.08, 0.96 + glow * 0.04, 1.0 + glow * 0.12)
 	_logo.position.y = _logo_base_y + sin(_time * 1.8) * 3.0
+	if _char_portrait != null and _char_portrait.modulate.a >= 0.99:
+		var bob := sin(_time * 2.0 + 0.7) * 4.0
+		var tilt := deg_to_rad(sin(_time * 1.15) * 0.75)
+		var breath := 1.0 + sin(_time * 2.2 + 0.3) * 0.010
+		_char_portrait.position = _char_base_pos + Vector2(0.0, bob)
+		_char_portrait.rotation = tilt
+		_char_portrait.scale = Vector2(breath, breath)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -243,12 +263,15 @@ func _on_new_game_pressed() -> void:
 	_begin_scene_exit()
 	RunState.active_run = null
 	RunState.pending_load_from_save = false
+	RunState.cutscene_mode = "intro"
+	RunState.end_screen_mode = "victory"
+	RunState.end_enemy_name = ""
 	RunState.clear_save()
 	var gs := _get_settings()
 	if gs != null and gs.has_method("transition_to_scene"):
-		gs.transition_to_scene(MAIN_SCENE_PATH)
+		gs.transition_to_scene(CUTSCENE_SCENE_PATH)
 	else:
-		get_tree().change_scene_to_file(MAIN_SCENE_PATH)
+		get_tree().change_scene_to_file(CUTSCENE_SCENE_PATH)
 
 
 func _on_open_credit() -> void:

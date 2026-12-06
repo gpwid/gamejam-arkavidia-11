@@ -192,6 +192,8 @@ func _test_prototype_scene_and_shop() -> void:
 
 func _test_start_menu_and_save() -> void:
 	RunState.clear_save()
+	if FileAccess.file_exists(RunState.HIGH_SCORE_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(RunState.HIGH_SCORE_PATH))
 	var gs := root.get_node_or_null("GameSettings")
 	_check(gs != null, "GameSettings autoload exists")
 	gs.config_path = "user://test_settings.cfg"
@@ -262,6 +264,8 @@ func _test_start_menu_and_save() -> void:
 	_check(rs_loaded.layer == 3 and rs_loaded.coins == 22, "Save restores layer and coins")
 	_check(rs_loaded.ring_slots[0] != null and rs_loaded.ring_slots[0]["id"] == "coal", "Save restores equipped ring")
 	RunState.clear_save()
+	if FileAccess.file_exists(RunState.HIGH_SCORE_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(RunState.HIGH_SCORE_PATH))
 
 	# Verify full scene transition lifecycle, Audio Bus routing, Settings UI, and Persistence
 	_check(gs._transition_layer != null and gs._transition_mat != null, "Checkerboard transition layer and ShaderMaterial initialized")
@@ -352,8 +356,31 @@ func _test_start_menu_and_save() -> void:
 	s1._btn_new_game.pressed.emit()
 	await process_frame
 	await process_frame
+	var s_cut := current_scene
+	_check(s_cut != null and s_cut.name == "IntroCutscene", "New Game transitions to IntroCutscene scene")
+	_check(s_cut.find_child("ChapterBanner", true, false) == null, "Cutscene has no ADEGAN banner")
+	_check(s_cut.get_mode() == "intro" and s_cut.get_step_count() == 19 and s_cut.get_current_scene_id() == 1, "Intro cutscene loads 19 Bahasa Indonesia steps across Scenes 1-6")
+	var click_ev := InputEventMouseButton.new()
+	click_ev.button_index = MOUSE_BUTTON_LEFT
+	click_ev.pressed = true
+	click_ev.position = Vector2(640.0, 360.0)
+	root.push_input(click_ev) # finish transition
+	await process_frame
+	click_ev.position = Vector2(640.0, 600.0) # click right over DialogCard
+	root.push_input(click_ev) # finish typewriter
+	await process_frame
+	root.push_input(click_ev) # advance to step 1 (Magician)
+	await process_frame
+	_check(s_cut.get_current_step_index() == 1, "Mouse left click anywhere on screen advances cutscene dialogue")
+	# Walk all remaining Intro steps (Scenes 1-6) to verify completion transition
+	var safety := 0
+	while current_scene == s_cut and safety < 80:
+		s_cut.advance()
+		await process_frame
+		safety += 1
+	await process_frame
 	var s_main := current_scene
-	_check(s_main != null and s_main.name == "MainPrototype", "Transitioned to MainPrototype gameplay scene")
+	_check(s_main != null and s_main.name == "MainPrototype" and safety < 80, "Completing Intro Scenes 1-6 transitions cleanly to MainPrototype")
 	_check(s_main.find_child("BgmPlayer", true, false) == null and s_main.find_child("BattleBgmPlayer", true, false) == null, "No per-scene BgmPlayer created in gameplay scene")
 	_check(absf(AudioServer.get_bus_volume_db(mu_idx) - linear_to_db(0.5)) < 0.05, "Audio Bus settings persist across scene change")
 
@@ -499,12 +526,23 @@ func _test_start_menu_and_save() -> void:
 	p_fx = s_main._last_avatar_fx.get(s_main._player_portrait, {})
 	_check(p_fx.get("color") == s_main.AVATAR_RED_FLASH and p_fx.get("shake") == true, "Player avatar flashes red with shake on damage")
 	_check(e_fx.get("color") == s_main.AVATAR_GREEN_FLASH and e_fx.get("shake") == false, "Enemy avatar flashes green without shake when smug")
+	var cv := preload("res://scripts/audio/character_voice.gd")
 	for eid in ["bruiser", "tailor", "stamper", "mimic", "gambler", "judge"]:
 		var edef := GameCatalog.get_enemy(eid)
 		for qk in ["intro", "poke", "win", "hurt", "draw"]:
 			var qv = edef.quips.get(qk, [])
 			_check(qv is Array and qv.size() >= 3, "Enemy %s has 3+ quips for %s" % [eid, qk])
+		_check(cv.get_syllable_stream(eid) is AudioStreamWAV, "CharacterVoice generates WAV syllable for %s" % eid)
+	_check(cv.get_profile("nora")["hz"] > cv.get_profile("magician")["hz"], "Nora voice pitch is higher than Magician voice pitch")
+	_check(cv.get_profile("tailor")["hz"] > cv.get_profile("bruiser")["hz"], "Tailor voice pitch is higher than Bruiser voice pitch")
+	_check(cv.intonation_pitch("Kenapa?", 0.95) > cv.intonation_pitch("Kenapa?", 0.1), "Question intonation rises toward end of sentence")
+	_check(cv.intonation_pitch("Capek...", 0.95) < cv.intonation_pitch("Capek...", 0.1), "Trailing intonation drops toward end of sentence")
+	cv.clear_cache()
 	_check(s_main._pick_quip("hurt", "") != "", "_pick_quip returns non-empty hurt quip")
+	s_main._apply_turn_visuals({"damage_to_enemy": 0, "damage_to_player": 0, "boss_event": "invert", "poisoned": false}, GameTypes.Outcome.DRAW, "2x", "SERI!", Color.BLUE, 0, false)
+	_check(s_main._last_boss_law_fx == "invert" and s_main._law_sfx_player.stream == s_main.SFX_LAW_FLIP and s_main._law_sfx_chime.stream == s_main.SFX_LAW_BONG, "Judge invert plays audio cue and triggers law flip FX")
+	s_main._apply_turn_visuals({"damage_to_enemy": 0, "damage_to_player": 0, "boss_event": "break_edge", "poisoned": false}, GameTypes.Outcome.DRAW, "2x", "SERI!", Color.BLUE, 0, false)
+	_check(s_main._last_boss_law_fx == "break_edge" and s_main._law_sfx_player.stream == s_main.SFX_LAW_BREAK, "Judge break_edge plays slash audio cue and triggers FX")
 	_check(gs._cursor_point != null and gs._cursor_pinch != null and gs._cursor_grab != null, "GameSettings loaded all 3 hand cursor textures")
 	_check(gs._cursor_point.get_size() == Vector2(48, 48) and gs._cursor_pinch.get_size() == Vector2(48, 48) and gs._cursor_grab.get_size() == Vector2(48, 48), "Cursor textures resized to 48x48")
 	_check(s_main._bell_btn is TextureButton and s_main._bell_btn.texture_normal == s_main.TEX_BELL_IDLE, "BellBtn renders bell.png TextureButton")
@@ -534,6 +572,10 @@ func _test_start_menu_and_save() -> void:
 	await process_frame
 	await process_frame
 	_check(current_scene != null and current_scene.name == "ShopScreen", "Transition switches to standalone ShopScreen")
+	_check(current_scene.find_child("ShopStatusLabel", true, false) == null and current_scene.find_child("PlayerStatsDock", true, false) != null, "ShopScreen uses icon PlayerStatsDock instead of top status text bar")
+	current_scene._on_shop_slot_hover_changed(0, true)
+	_check(current_scene._shop_tooltip.visible and current_scene._shop_tooltip._rows_vbox.get_child_count() > 0, "ShopTooltip shows immediately with iconified stat rows on hover")
+	current_scene._on_shop_slot_hover_changed(0, false)
 	_check(current_scene.find_child("BgmPlayer", true, false) == null and current_scene.find_child("SfxPlayer", true, false) == null, "No per-scene audio players created in ShopScreen")
 	current_scene.run_state.advance_after_shop()
 	RunState.active_run = current_scene.run_state
@@ -541,6 +583,57 @@ func _test_start_menu_and_save() -> void:
 	await process_frame
 	await process_frame
 	_check(current_scene != null and current_scene.name == "MainPrototype" and current_scene.run_state.layer == 4, "Transition returns to MainPrototype on next layer")
+	# Debug features: Skip Battle through encounters to Shop, and direct Debug jump from StartMenu to Shop
+	var dbg_coins_before: int = current_scene.run_state.coins
+	gs.debug_skip_battle() # Normal -> Elite (+4 coins)
+	_check(current_scene.run_state.encounter_index == 1 and current_scene.run_state.coins == dbg_coins_before + 4, "Debug skip battle wins encounter, awards coins, and advances encounter")
+	gs.debug_skip_battle() # Elite -> Boss (+6 coins)
+	gs.debug_skip_battle() # Boss -> Shop (+10 coins)
+	await process_frame
+	await process_frame
+	_check(current_scene != null and current_scene.name == "ShopScreen" and current_scene.run_state.coins == dbg_coins_before + 20, "Debug skipping Boss enters ShopScreen with rewards")
+	# Test Layer 5 Boss clear -> Ending Cutscene (Scene 7) -> Victory Overlay
+	current_scene.run_state.layer = 5
+	current_scene.run_state.encounter_index = 2
+	RunState.active_run = current_scene.run_state
+	gs.transition_to_scene("res://scenes/main.tscn")
+	await process_frame
+	await process_frame
+	_check(current_scene != null and current_scene.name == "MainPrototype" and current_scene.run_state.layer == 5, "Loaded Layer 5 Boss encounter")
+	gs.debug_skip_battle()
+	await process_frame
+	await process_frame
+	var s_end_cut := current_scene
+	_check(s_end_cut != null and s_end_cut.name == "IntroCutscene" and s_end_cut.get_mode() == "ending" and s_end_cut.get_current_scene_id() == 7 and s_end_cut.get_step_count() == 3, "Clearing Layer 5 Boss triggers Ending Cutscene (cs_win, 3 lines)")
+	var expected_pink := Color("e83e9e")
+	var end_safety := 0
+	while current_scene == s_end_cut and end_safety < 20:
+		s_end_cut.advance()
+		await process_frame
+		end_safety += 1
+	await process_frame
+	_check(gs._last_transition_color.is_equal_approx(expected_pink), "Ending Cutscene uses solid pink checkerboard transition into EndScreen")
+	_check(current_scene != null and current_scene.name == "EndScreen" and current_scene.get_mode() == "victory" and current_scene._bg_rect.color.is_equal_approx(expected_pink) and current_scene._title_lbl.text == "KAMU MENANG!" and current_scene._stats_grid.get_child_count() == 4 and current_scene.find_child("EndlessBtn", true, false) == null, "Ending Cutscene opens standalone solid-pink Victory EndScreen with 4 cards and no EndlessBtn")
+	current_scene._menu_btn.pressed.emit()
+	await process_frame
+	await process_frame
+	_check(current_scene != null and current_scene.name == "StartMenu", "Returned to StartMenu via Victory MenuBtn")
+	gs.debug_preview_victory()
+	await process_frame
+	await process_frame
+	_check(current_scene != null and current_scene.name == "IntroCutscene" and current_scene.get_mode() == "ending", "Debug Preview Victory launches win cutscene")
+	gs.debug_preview_game_over()
+	await process_frame
+	await process_frame
+	_check(current_scene != null and current_scene.name == "EndScreen" and current_scene.get_mode() == "gameover" and current_scene._bg_rect.color.is_equal_approx(Color("07050a")) and current_scene._title_lbl.text == "GAME OVER" and current_scene._magician_box.visible and current_scene._stats_grid.get_child_count() == 4 and current_scene.find_child("EndlessBtn", true, false) == null, "Debug Preview Game Over opens standalone solid-black EndScreen with stats and Magician dialog")
+	current_scene._menu_btn.pressed.emit()
+	await process_frame
+	await process_frame
+	_check(current_scene != null and current_scene.name == "StartMenu", "Returned to StartMenu before direct Debug Shop test")
+	gs.debug_go_to_shop()
+	await process_frame
+	await process_frame
+	_check(current_scene != null and current_scene.name == "ShopScreen" and current_scene.run_state.coins == 30, "Debug Go to Shop from StartMenu opens ShopScreen with $30 test coins")
 	RunState.active_run = null
 	if current_scene != null:
 		current_scene.queue_free()
@@ -553,6 +646,8 @@ func _test_start_menu_and_save() -> void:
 	gs.config_path = gs.DEFAULT_SETTINGS_PATH
 	gs.load_and_apply()
 	RunState.clear_save()
+	if FileAccess.file_exists(RunState.HIGH_SCORE_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(RunState.HIGH_SCORE_PATH))
 
 
 func _test_bgm_crossfade() -> void:

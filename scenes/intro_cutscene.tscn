@@ -1,0 +1,379 @@
+[gd_scene load_steps=12 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/intro_cutscene.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/ui/cards/card_cutscene_dialogue.png" id="2_dialog_card"]
+[ext_resource type="Texture2D" path="res://assets/ui/buttons/btn_pause_normal.png" id="3_pause_n"]
+[ext_resource type="Texture2D" path="res://assets/ui/buttons/btn_pause_hover.png" id="4_pause_h"]
+[ext_resource type="FontFile" path="res://assets/fonts/DelaGothicOne-Regular.ttf" id="5_font_title"]
+[ext_resource type="FontFile" path="res://assets/fonts/DaysOne-Regular.ttf" id="6_font_body"]
+[ext_resource type="PackedScene" path="res://scenes/ui/dialog_button.tscn" id="7_dialog_btn"]
+[ext_resource type="PackedScene" path="res://scenes/effects/crt_vhs_overlay.tscn" id="8_crt"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_speaker_badge"]
+content_margin_left = 18.0
+content_margin_top = 4.0
+content_margin_right = 18.0
+content_margin_bottom = 6.0
+bg_color = Color(0.04, 0.04, 0.05, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.74902, 0.180392, 1, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+shadow_color = Color(0, 0, 0, 0.6)
+shadow_offset = Vector2(4, 4)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_skip_normal"]
+content_margin_left = 14.0
+content_margin_top = 6.0
+content_margin_right = 14.0
+content_margin_bottom = 6.0
+bg_color = Color(0.08, 0.04, 0.12, 0.86)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.75, 0.22, 1, 0.9)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+shadow_color = Color(0, 0, 0, 0.55)
+shadow_offset = Vector2(3, 3)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_skip_hover"]
+content_margin_left = 14.0
+content_margin_top = 6.0
+content_margin_right = 14.0
+content_margin_bottom = 6.0
+bg_color = Color(0.66, 0.12, 0.92, 0.95)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(1, 1, 1, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+shadow_color = Color(0, 0, 0, 0.65)
+shadow_offset = Vector2(4, 4)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_dialog_body"]
+bg_color = Color(0.878431, 0.878431, 0.878431, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0, 0, 0, 1)
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+shadow_color = Color(0, 0, 0, 0.55)
+shadow_offset = Vector2(6, 6)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_dialog_header"]
+content_margin_left = 18.0
+content_margin_top = 6.0
+content_margin_right = 18.0
+content_margin_bottom = 8.0
+bg_color = Color(0, 0, 0, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+
+[node name="IntroCutscene" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_script")
+
+[node name="BackdropFill" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.025, 0.015, 0.04, 1)
+
+[node name="ArtViewport" type="Control" parent="."]
+unique_name_in_owner = true
+clip_contents = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="ArtCurr" type="TextureRect" parent="ArtViewport"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+pivot_offset = Vector2(640, 360)
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 6
+
+[node name="ArtNext" type="TextureRect" parent="ArtViewport"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+pivot_offset = Vector2(640, 360)
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 6
+
+[node name="FlashOverlay" type="ColorRect" parent="ArtViewport"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.85, 0.35, 1, 0)
+
+[node name="UpperLid" type="ColorRect" parent="ArtViewport"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchor_right = 1.0
+anchor_bottom = 0.5
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.015, 0.01, 0.03, 1)
+
+[node name="LowerLid" type="ColorRect" parent="ArtViewport"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchor_top = 0.5
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.015, 0.01, 0.03, 1)
+
+[node name="DarkWipeOverlay" type="ColorRect" parent="ArtViewport"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.025, 0.015, 0.04, 1)
+
+[node name="BtnPause" type="TextureButton" parent="."]
+unique_name_in_owner = true
+z_index = 10
+layout_mode = 0
+offset_left = 26.0
+offset_top = 20.0
+offset_right = 67.0
+offset_bottom = 56.0
+mouse_default_cursor_shape = 2
+texture_normal = ExtResource("3_pause_n")
+texture_hover = ExtResource("4_pause_h")
+ignore_texture_size = true
+stretch_mode = 3
+
+[node name="BtnSkip" type="Button" parent="."]
+unique_name_in_owner = true
+z_index = 10
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -152.0
+offset_top = 20.0
+offset_right = -26.0
+offset_bottom = 56.0
+grow_horizontal = 0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
+theme_override_fonts/font = ExtResource("6_font_body")
+theme_override_font_sizes/font_size = 14
+theme_override_styles/normal = SubResource("StyleBoxFlat_skip_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_skip_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_skip_hover")
+text = "Lewati >>"
+
+[node name="DialogRig" type="Control" parent="."]
+unique_name_in_owner = true
+z_index = 8
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -593.0
+offset_top = -222.0
+offset_right = 593.0
+offset_bottom = -12.0
+grow_horizontal = 2
+grow_vertical = 0
+pivot_offset = Vector2(593, 105)
+mouse_filter = 2
+
+[node name="DialogCardTex" type="TextureRect" parent="DialogRig"]
+layout_mode = 0
+offset_left = 0.0
+offset_top = 14.0
+offset_right = 1186.0
+offset_bottom = 208.0
+mouse_filter = 2
+texture = ExtResource("2_dialog_card")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="SpeakerBadge" type="PanelContainer" parent="DialogRig"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 28.0
+offset_top = -4.0
+offset_right = 276.0
+offset_bottom = 36.0
+pivot_offset = Vector2(124, 20)
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_speaker_badge")
+
+[node name="SpeakerLabel" type="Label" parent="DialogRig/SpeakerBadge"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.96, 0.88, 1)
+theme_override_fonts/font = ExtResource("5_font_title")
+theme_override_font_sizes/font_size = 17
+text = "NORA"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="DialogueText" type="RichTextLabel" parent="DialogRig"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 56.0
+offset_top = 56.0
+offset_right = 1124.0
+offset_bottom = 172.0
+mouse_filter = 2
+theme_override_colors/default_color = Color(0.07, 0.06, 0.1, 1)
+theme_override_fonts/normal_font = ExtResource("6_font_body")
+theme_override_fonts/italics_font = ExtResource("6_font_body")
+theme_override_font_sizes/normal_font_size = 24
+theme_override_font_sizes/italics_font_size = 24
+bbcode_enabled = true
+text = "..."
+scroll_active = false
+
+[node name="AdvancePrompt" type="Label" parent="DialogRig"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 810.0
+offset_top = 160.0
+offset_right = 1090.0
+offset_bottom = 186.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.38, 0.06, 0.62, 1)
+theme_override_fonts/font = ExtResource("6_font_body")
+theme_override_font_sizes/font_size = 13
+text = "[SPASI / Klik] Lanjut >>"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="PausePopup" type="ColorRect" parent="."]
+unique_name_in_owner = true
+visible = false
+z_index = 30
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.72)
+
+[node name="Center" type="CenterContainer" parent="PausePopup"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Card" type="PanelContainer" parent="PausePopup/Center"]
+custom_minimum_size = Vector2(400, 250)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_dialog_body")
+
+[node name="VBox" type="VBoxContainer" parent="PausePopup/Center/Card"]
+layout_mode = 2
+theme_override_constants/separation = 0
+
+[node name="HeaderBar" type="PanelContainer" parent="PausePopup/Center/Card/VBox"]
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_dialog_header")
+
+[node name="Title" type="Label" parent="PausePopup/Center/Card/VBox/HeaderBar"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_fonts/font = ExtResource("5_font_title")
+theme_override_font_sizes/font_size = 18
+text = "Jeda"
+vertical_alignment = 1
+
+[node name="Margin" type="MarginContainer" parent="PausePopup/Center/Card/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 18
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 20
+
+[node name="Btns" type="VBoxContainer" parent="PausePopup/Center/Card/VBox/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 10
+alignment = 1
+
+[node name="ResumeBtn" parent="PausePopup/Center/Card/VBox/Margin/Btns" instance=ExtResource("7_dialog_btn")]
+unique_name_in_owner = true
+layout_mode = 2
+label_text = "Lanjutkan"
+
+[node name="SkipPauseBtn" parent="PausePopup/Center/Card/VBox/Margin/Btns" instance=ExtResource("7_dialog_btn")]
+unique_name_in_owner = true
+layout_mode = 2
+label_text = "Lewati Cutscene"
+
+[node name="MenuBtn" parent="PausePopup/Center/Card/VBox/Margin/Btns" instance=ExtResource("7_dialog_btn")]
+unique_name_in_owner = true
+layout_mode = 2
+label_text = "Menu Utama"
+
+[node name="CrtVhsOverlay" parent="." instance=ExtResource("8_crt")]

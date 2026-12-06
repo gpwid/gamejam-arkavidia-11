@@ -5,10 +5,14 @@ extends Control
 const MAIN_SCENE_PATH := "res://scenes/main.tscn"
 const START_MENU_SCENE_PATH := "res://scenes/start_menu.tscn"
 
+const CharacterVoiceUtil := preload("res://scripts/audio/character_voice.gd")
+const ShopTooltipUtil := preload("res://scripts/ui/shop_tooltip.gd")
 const TEX_BELL_IDLE := preload("res://assets/ui/icons/icon_bell_idle.png")
 const TEX_BELL_RANG := preload("res://assets/ui/icons/icon_bell_rang.png")
 const TEX_SHOP_RING := preload("res://assets/shop/shop_ring_base.png")
 const TEX_SHOP_PILL := preload("res://assets/shop/shop_pill_base.png")
+const TEX_HEART_FULL := preload("res://assets/ui/icons/icon_heart_full.png")
+const TEX_HEART_BROKEN := preload("res://assets/ui/icons/icon_heart_broken.png")
 
 const SHOP_GLOVE_IDS := ["boxing", "medic", "magician", "iron"]
 const SHOP_GLOVE_TEX := {
@@ -26,9 +30,9 @@ const PILL_COLORS := [
 ]
 const SHOPKEEPER_QUIPS := [
 	"Selamat datang..",
-	"Pilih sarung, cincin, atau pil.",
-	"Seret cincin ke jari atau ke Sell.",
-	"Gebrak bel untuk reroll ($3).",
+	"Pilih yang pas buat strategimu.",
+	"Atur posisi cincinmu dulu.",
+	"Bunyiin bel kalau mau stok baru ($3).",
 ]
 
 var run_state: RunState = RunState.new()
@@ -39,13 +43,24 @@ var _bell_ring_seq: int = 0
 var _leaving: bool = false
 var _kb_selected_ring_idx: int = -1
 var _pause_return_focus: Control = null
+var _voice_player: AudioStreamPlayer
+var _quip_state: Dictionary = {}
 
 @onready var _btn_pause: TextureButton = %BtnPause
 @onready var _rings_row: HBoxContainer = %RingsRow
 @onready var _ring_widgets: Array[RingSlotWidget] = [
 	%RingSlot0, %RingSlot1, %RingSlot2, %RingSlot3, %RingSlot4
 ]
-@onready var _shop_status_lbl: Label = %ShopStatusLabel
+@onready var _hp_stat_icon: TextureRect = %HpStatIcon
+@onready var _hp_bar_fill: ColorRect = %HpBarFill
+@onready var _hp_lbl: Label = %HpLabel
+@onready var _heart_icons: Array[TextureRect] = [%Heart0, %Heart1, %Heart2]
+@onready var _atk_sword_icon: TextureRect = %AtkSwordIcon
+@onready var _atk_rock_lbl: Label = %AtkRockLabel
+@onready var _atk_scissors_lbl: Label = %AtkScissorsLabel
+@onready var _atk_paper_lbl: Label = %AtkPaperLabel
+@onready var _glove_badge_btn: TextureButton = %GloveBadgeBtn
+@onready var _shop_tooltip: PanelContainer = %ShopTooltip
 @onready var _sell_zone: DropZoneWidget = %SellZone
 @onready var _shop_slots_root: Control = %ShopSlots
 @onready var _next_layer_btn: DialogButton = %NextLayerBtn
@@ -77,11 +92,18 @@ func _ready() -> void:
 		audio.mark_skip_auto_click(_shopkeeper_btn)
 		audio.play_shop_bgm()
 	_build_shop_slots()
+	_voice_player = AudioStreamPlayer.new()
+	_voice_player.name = "ShopkeeperVoice"
+	_voice_player.bus = &"SFX"
+	add_child(_voice_player)
 	_connect_signals()
-	_shopkeeper_btn.tooltip_text = UiTheme.wrap_tooltip("Shopkeeper\nKlik barang di rak untuk beli. Seret cincin ke jari atau ke Sell.")
+	_hp_stat_icon.texture = ShopTooltipUtil.stat_icon("hp")
+	_atk_sword_icon.texture = ShopTooltipUtil.stat_icon("atk")
+	_glove_badge_btn.focus_mode = Control.FOCUS_NONE
+	_shopkeeper_btn.tooltip_text = ""
 	_bell_hint_lbl.text = "REROLL $3"
-	_bell_btn.tooltip_text = UiTheme.wrap_tooltip("Reroll Stok Toko ($ 3) [R]\nMengocok ulang Cincin dan Pil di rak.")
-	_quip_lbl.text = "Selamat datang.."
+	_bell_btn.tooltip_text = ""
+	_say_shopkeeper("Selamat datang..")
 	_roll_shop_offers()
 	run_state.save_to_disk(true)
 	_refresh_all()
@@ -119,8 +141,16 @@ func _connect_signals() -> void:
 	_bell_btn.mouse_entered.connect(func() -> void:
 		if not _is_shop_input_blocked():
 			_bell_btn.scale = Vector2(1.05, 1.05)
+			_show_bell_tooltip()
 	)
-	_bell_btn.mouse_exited.connect(func() -> void: _bell_btn.scale = Vector2.ONE)
+	_bell_btn.mouse_exited.connect(func() -> void:
+		_bell_btn.scale = Vector2.ONE
+		_hide_tooltip()
+	)
+	_bell_btn.focus_entered.connect(_show_bell_tooltip)
+	_bell_btn.focus_exited.connect(_hide_tooltip)
+	_glove_badge_btn.mouse_entered.connect(_show_equipped_glove_tooltip)
+	_glove_badge_btn.mouse_exited.connect(_hide_tooltip)
 	_next_layer_btn.pressed.connect(_on_leave_shop_pressed)
 	_sell_zone.payload_dropped.connect(_on_sell_ring_dropped)
 	_sell_zone.zone_activated.connect(_on_sell_zone_keyboard_activated)
@@ -129,6 +159,7 @@ func _connect_signals() -> void:
 		rw.ring_moved.connect(_on_ring_moved)
 		rw.shop_ring_dropped_on_slot.connect(_on_shop_ring_dropped_on_slot)
 		rw.slot_activated.connect(_on_ring_slot_keyboard_activated)
+		rw.slot_hover_changed.connect(_on_ring_slot_hover_changed)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -168,14 +199,14 @@ func _mark_input_handled() -> void:
 func _build_shop_slots() -> void:
 	_shop_slots.clear()
 	for i in range(3):
-		_add_shop_slot(i, "ring", Vector2(588.0 + i * 82.0, 369.0), Vector2(78.0, 88.0))
+		_add_shop_slot(i, "ring", Vector2(588.0 + i * 82.0, 333.0), Vector2(78.0, 88.0))
 	for i in range(4):
-		_add_shop_slot(3 + i, "pill", Vector2(588.0 + i * 61.5, 511.0), Vector2(61.0, 102.0))
+		_add_shop_slot(3 + i, "pill", Vector2(588.0 + i * 61.5, 475.0), Vector2(61.0, 102.0))
 	var glove_coords := [
-		Vector2(102.0, 166.0),
-		Vector2(306.0, 166.0),
-		Vector2(102.0, 384.0),
-		Vector2(306.0, 384.0),
+		Vector2(102.0, 130.0),
+		Vector2(306.0, 130.0),
+		Vector2(102.0, 348.0),
+		Vector2(306.0, 348.0),
 	]
 	for i in range(SHOP_GLOVE_IDS.size()):
 		_add_shop_slot(7 + i, "glove", glove_coords[i], Vector2(192.0, 200.0))
@@ -186,6 +217,7 @@ func _add_shop_slot(idx: int, kind: String, pos: Vector2, sz: Vector2) -> void:
 	slot.position = pos
 	slot.configure(idx, kind, sz)
 	slot.slot_clicked.connect(_on_shop_quick_buy)
+	slot.slot_hover_changed.connect(_on_shop_slot_hover_changed)
 	_shop_slots_root.add_child(slot)
 	_shop_slots.append(slot)
 
@@ -297,6 +329,16 @@ func _ring_bell_visual() -> void:
 	)
 
 
+func _process(delta: float) -> void:
+	if _pause_popup.visible or _leaving:
+		return
+	CharacterVoiceUtil.tick_bubble(delta, _quip_state, _quip_lbl, _voice_player, "shopkeeper")
+
+
+func _say_shopkeeper(text: String) -> void:
+	CharacterVoiceUtil.start_bubble(_quip_state, _quip_lbl, text)
+
+
 func _on_poke_shopkeeper() -> void:
 	if _is_shop_input_blocked():
 		return
@@ -308,9 +350,9 @@ func _on_poke_shopkeeper() -> void:
 	for _i in range(4):
 		var candidate: String = SHOPKEEPER_QUIPS[rng.randi_range(0, SHOPKEEPER_QUIPS.size() - 1)]
 		if candidate != prev:
-			_quip_lbl.text = candidate
+			_say_shopkeeper(candidate)
 			return
-	_quip_lbl.text = SHOPKEEPER_QUIPS[0]
+	_say_shopkeeper(SHOPKEEPER_QUIPS[0])
 
 
 func _on_reroll_pressed() -> void:
@@ -321,7 +363,7 @@ func _on_reroll_pressed() -> void:
 	if run_state.coins < 3:
 		if audio != null:
 			audio.play_ui_click(0.75)
-		_quip_lbl.text = "Koin kurang untuk Reroll ($3)."
+		_say_shopkeeper("Koin kurang untuk Reroll ($3).")
 		return
 	run_state.coins -= 3
 	_ring_bell_visual()
@@ -329,7 +371,7 @@ func _on_reroll_pressed() -> void:
 		audio.play_bell(1.2)
 	_roll_shop_offers()
 	run_state.save_to_disk(true)
-	_quip_lbl.text = "Stok baru siap!"
+	_say_shopkeeper("Stok baru siap!")
 	_refresh_all()
 
 
@@ -359,14 +401,14 @@ func _buy_shop_offer(shop_idx: int, target_slot: int) -> void:
 	if offer.get("sold", false):
 		return
 	if offer["type"] == "glove" and offer["id"] == run_state.glove_id:
-		_quip_lbl.text = "Sarung ini sudah kamu pakai."
+		_say_shopkeeper("Sarung ini udah kepakai.")
 		return
 	var cost := int(offer["cost"])
 	var audio := _get_audio()
 	if run_state.coins < cost:
 		if audio != null:
 			audio.play_ui_click(0.75)
-		_quip_lbl.text = "Koin kurang (%d/%d)." % [run_state.coins, cost]
+		_say_shopkeeper("Koin kurang (%d/%d)." % [run_state.coins, cost])
 		return
 
 	match offer["type"]:
@@ -375,7 +417,7 @@ func _buy_shop_offer(shop_idx: int, target_slot: int) -> void:
 			if slot == -1 or not run_state.equip_ring(slot, offer["id"]):
 				if audio != null:
 					audio.play_ui_click(0.75)
-				_quip_lbl.text = "Jari penuh! Jual cincin lama dulu."
+				_say_shopkeeper("Jari penuh. Jual cincin lama dulu.")
 				return
 		"glove":
 			run_state.glove_id = offer["id"]
@@ -383,12 +425,12 @@ func _buy_shop_offer(shop_idx: int, target_slot: int) -> void:
 			run_state.upgrade_gesture(offer["gesture"])
 		"bandage":
 			if run_state.current_life_hp >= GameTypes.LIFE_MAX_HP:
-				_quip_lbl.text = "HP nyawa aktif sudah penuh."
+				_say_shopkeeper("HP masih penuh.")
 				return
 			run_state.heal_active_life(30)
 		"extra_life":
 			if not run_state.add_extra_life():
-				_quip_lbl.text = "Nyawa sudah maksimal (3)."
+				_say_shopkeeper("Nyawa sudah mentok (3).")
 				return
 
 	run_state.coins -= cost
@@ -397,7 +439,7 @@ func _buy_shop_offer(shop_idx: int, target_slot: int) -> void:
 	if audio != null:
 		audio.play_shop_confirm(1.0)
 	run_state.save_to_disk(true)
-	_quip_lbl.text = "Membeli %s!" % offer["title"]
+	_say_shopkeeper("Deal, %s!" % offer["title"])
 	_refresh_all()
 
 
@@ -410,7 +452,7 @@ func _on_ring_moved(from_idx: int, to_idx: int) -> void:
 		if audio != null:
 			audio.play_ui_click(1.1)
 		run_state.save_to_disk(true)
-		_quip_lbl.text = "Pindah ke %s." % GameTypes.finger_name(to_idx)
+		_say_shopkeeper("Geser ke %s." % GameTypes.finger_name(to_idx))
 		_refresh_all()
 
 
@@ -425,7 +467,7 @@ func _on_sell_ring_dropped(data: Dictionary) -> void:
 		if audio != null:
 			audio.play_shop_confirm(0.85)
 		run_state.save_to_disk(true)
-		_quip_lbl.text = "Cincin terjual +$%d!" % refund
+		_say_shopkeeper("Terjual +$%d." % refund)
 		_refresh_all()
 
 
@@ -437,11 +479,11 @@ func _on_ring_slot_keyboard_activated(slot_idx: int) -> void:
 		if run_state.ring_slots[slot_idx] == null:
 			if audio != null:
 				audio.play_ui_click(0.75)
-			_quip_lbl.text = "Slot jari ini kosong."
+			_say_shopkeeper("Slot jari ini kosong.")
 			return
 		_kb_selected_ring_idx = slot_idx
 		_sync_kb_selection_visuals()
-		_quip_lbl.text = "Pilih jari target, Sell Zone, atau [ESC] batal."
+		_say_shopkeeper("Pilih jari tujuan atau Sell.")
 		if audio != null:
 			audio.play_ui_click(1.15)
 	elif _kb_selected_ring_idx == slot_idx:
@@ -460,7 +502,7 @@ func _on_sell_zone_keyboard_activated() -> void:
 	var audio := _get_audio()
 	if audio != null:
 		audio.play_ui_click(0.75)
-	_quip_lbl.text = "Pilih cincin di slot jari dulu untuk dijual."
+	_say_shopkeeper("Pilih cincin di jari dulu.")
 
 
 func _clear_kb_selection(msg: String = "", play_cancel_sfx: bool = false) -> void:
@@ -468,7 +510,7 @@ func _clear_kb_selection(msg: String = "", play_cancel_sfx: bool = false) -> voi
 	_kb_selected_ring_idx = -1
 	_sync_kb_selection_visuals()
 	if had_selection and msg != "":
-		_quip_lbl.text = msg
+		_say_shopkeeper(msg)
 	if had_selection and play_cancel_sfx:
 		var audio := _get_audio()
 		if audio != null:
@@ -536,6 +578,7 @@ func _open_pause_popup() -> void:
 	else:
 		_pause_return_focus = null
 	_clear_kb_selection()
+	_hide_tooltip()
 	_pause_popup.visible = true
 	_bell_btn.scale = Vector2.ONE
 	_sync_shop_interactivity()
@@ -589,6 +632,7 @@ func _begin_scene_exit() -> void:
 	_leaving = true
 	_pause_return_focus = null
 	_clear_kb_selection()
+	_hide_tooltip()
 	_pause_popup.visible = false
 	_bell_btn.scale = Vector2.ONE
 	_sync_shop_interactivity()
@@ -606,18 +650,32 @@ func _goto_scene(path: String) -> void:
 		get_tree().change_scene_to_file(path)
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_DRAG_BEGIN:
+		_hide_tooltip()
+
+
 func _refresh_all() -> void:
 	_coins_lbl.text = "$ %d" % run_state.coins
 	_bell_btn.modulate = Color.WHITE if run_state.coins >= 3 else Color(0.68, 0.65, 0.70)
 
-	var g_def := GameCatalog.get_glove(run_state.glove_id)
+	var hp_ratio := clampf(float(run_state.current_life_hp) / float(GameTypes.LIFE_MAX_HP), 0.0, 1.0)
+	_hp_bar_fill.size.x = 96.0 * hp_ratio
+	_hp_lbl.text = "%d/%d" % [run_state.current_life_hp, GameTypes.LIFE_MAX_HP]
+	for h in range(_heart_icons.size()):
+		_heart_icons[h].texture = TEX_HEART_FULL if h < run_state.lives else TEX_HEART_BROKEN
+
 	var atk_r := int(run_state.gesture_base_damage.get(GameTypes.Gesture.ROCK, GameTypes.BASE_GESTURE_DAMAGE))
 	var atk_s := int(run_state.gesture_base_damage.get(GameTypes.Gesture.SCISSORS, GameTypes.BASE_GESTURE_DAMAGE))
 	var atk_p := int(run_state.gesture_base_damage.get(GameTypes.Gesture.PAPER, GameTypes.BASE_GESTURE_DAMAGE))
-	_shop_status_lbl.text = "HP %d/%d  •  Nyawa %d/%d  •  B:%d  G:%d  K:%d  •  %s" % [
-		run_state.current_life_hp, GameTypes.LIFE_MAX_HP, run_state.lives, GameTypes.MAX_LIVES,
-		atk_r, atk_s, atk_p, g_def.display_name
-	]
+	_atk_rock_lbl.text = "%d" % atk_r
+	_atk_scissors_lbl.text = "%d" % atk_s
+	_atk_paper_lbl.text = "%d" % atk_p
+	_atk_rock_lbl.add_theme_color_override("font_color", UiTheme.COL_GOLD if atk_r > GameTypes.BASE_GESTURE_DAMAGE else Color.WHITE)
+	_atk_scissors_lbl.add_theme_color_override("font_color", UiTheme.COL_GOLD if atk_s > GameTypes.BASE_GESTURE_DAMAGE else Color.WHITE)
+	_atk_paper_lbl.add_theme_color_override("font_color", UiTheme.COL_GOLD if atk_p > GameTypes.BASE_GESTURE_DAMAGE else Color.WHITE)
+
+	_glove_badge_btn.texture_normal = SHOP_GLOVE_TEX.get(run_state.glove_id, ShopTooltipUtil.stat_icon("glove"))
 
 	for i in range(mini(_shop_slots.size(), shop_offers.size())):
 		var offer := shop_offers[i]
@@ -629,27 +687,233 @@ func _refresh_all() -> void:
 
 		var tex: Texture2D = null
 		var tint := Color.WHITE
-		var extra_hint := "Klik untuk beli"
 		match offer["type"]:
 			"ring":
 				tex = TEX_SHOP_RING
 				tint = RING_COLORS.get(offer["id"], Color("ffd24a"))
-				extra_hint = "Klik untuk beli atau seret ke slot jari di bawah"
 			"glove":
 				tex = SHOP_GLOVE_TEX.get(offer["id"], null)
-				extra_hint = "Sudah dipakai" if run_state.glove_id == offer["id"] else "Klik untuk ganti sarung tangan"
 			"bandage", "upgrade", "extra_life":
 				tex = TEX_SHOP_PILL
 				tint = PILL_COLORS[clampi(i - 3, 0, PILL_COLORS.size() - 1)]
 
-		var price_tag := "DIPAKAI" if (offer["type"] == "glove" and run_state.glove_id == offer["id"]) else "$ %d" % int(offer["cost"])
-		var tip := UiTheme.wrap_tooltip("%s (%s)\n%s\n(%s)" % [offer["title"], price_tag, offer["desc"], extra_hint])
-		slot.refresh(offer, run_state.coins, run_state.glove_id, tex, tint, tip)
+		slot.refresh(offer, run_state.coins, run_state.glove_id, tex, tint, "")
 
 	for i in range(GameTypes.FINGER_COUNT):
 		_ring_widgets[i].refresh(run_state.ring_slots[i], false, false, true)
 	_sync_kb_selection_visuals()
 	_sync_shop_focus_navigation()
+
+
+func _hide_tooltip() -> void:
+	if _shop_tooltip != null:
+		_shop_tooltip.hide_tooltip()
+
+
+func _on_shop_slot_hover_changed(shop_idx: int, hovered: bool) -> void:
+	if not hovered or _is_shop_input_blocked() or shop_idx < 0 or shop_idx >= shop_offers.size() or shop_idx >= _shop_slots.size():
+		_hide_tooltip()
+		return
+	var slot := _shop_slots[shop_idx]
+	if slot == null or not slot.visible:
+		_hide_tooltip()
+		return
+	var payload := _build_offer_tooltip(shop_idx)
+	if not payload.is_empty():
+		_shop_tooltip.show_item(payload, slot.get_global_rect())
+
+
+func _on_ring_slot_hover_changed(slot_idx: int, hovered: bool) -> void:
+	if not hovered or _is_shop_input_blocked() or slot_idx < 0 or slot_idx >= _ring_widgets.size():
+		_hide_tooltip()
+		return
+	var slot_data = run_state.ring_slots[slot_idx]
+	if slot_data == null:
+		_hide_tooltip()
+		return
+	var def := GameCatalog.get_ring(slot_data["id"])
+	var ember := int(slot_data.get("ember_bonus", 0))
+	var refund := int(floor(float(def.shop_cost) * 0.5))
+	var stats := _ring_stats_rows(def)
+	if ember > 0:
+		stats.insert(0, {"icon": "atk_up", "text": "+%d Bonus Bara Api terkumpul" % ember, "color": Color("ff9e5e")})
+	stats.append({"icon": "ring", "text": "Terpasang di jari %s" % GameTypes.finger_name(slot_idx), "color": UiTheme.COL_TEXT_MUTED})
+	_shop_tooltip.show_item({
+		"category": "CINCIN TERPASANG",
+		"title": def.display_name,
+		"thumb": TEX_SHOP_RING,
+		"thumb_tint": RING_COLORS.get(def.id, UiTheme.COL_GOLD),
+		"accent": RING_COLORS.get(def.id, UiTheme.COL_GOLD),
+		"badge": "JUAL $%d" % refund,
+		"badge_col": UiTheme.COL_GOLD,
+		"badge_bg": Color(0.18, 0.12, 0.04, 1.0),
+		"stats": stats,
+	}, _ring_widgets[slot_idx].get_global_rect())
+
+
+func _show_equipped_glove_tooltip() -> void:
+	if _is_shop_input_blocked():
+		return
+	var g_def := GameCatalog.get_glove(run_state.glove_id)
+	_shop_tooltip.show_item({
+		"category": "SARUNG AKTIF",
+		"title": g_def.display_name,
+		"thumb": SHOP_GLOVE_TEX.get(g_def.id, ShopTooltipUtil.stat_icon("glove")),
+		"thumb_tint": Color.WHITE,
+		"accent": UiTheme.COL_GOLD,
+		"badge": "DIPAKAI",
+		"badge_col": UiTheme.COL_GREEN,
+		"badge_bg": Color(0.08, 0.24, 0.14, 1.0),
+		"stats": _glove_stats_rows(g_def),
+	}, _glove_badge_btn.get_global_rect())
+
+
+func _show_bell_tooltip() -> void:
+	if _is_shop_input_blocked():
+		return
+	var affordable := run_state.coins >= 3
+	_shop_tooltip.show_item({
+		"category": "TOKO",
+		"title": "Bell Reroll [R]",
+		"thumb": TEX_BELL_IDLE,
+		"thumb_tint": Color.WHITE,
+		"accent": UiTheme.COL_CRIMSON if not affordable else UiTheme.COL_GOLD,
+		"badge": "$ 3",
+		"badge_col": UiTheme.COL_GOLD if affordable else Color("ff6b7a"),
+		"badge_bg": Color(0.20, 0.05, 0.08, 1.0) if not affordable else Color(0.18, 0.12, 0.04, 1.0),
+		"stats": [
+			{"icon": "magic", "text": "Kocok ulang Cincin & Pil di rak."},
+			{"icon": "coin", "text": "Biaya $3 per tarikan bel."},
+		],
+	}, _bell_btn.get_global_rect())
+
+
+func _build_offer_tooltip(shop_idx: int) -> Dictionary:
+	var offer := shop_offers[shop_idx]
+	var cost := int(offer.get("cost", 0))
+	var affordable := run_state.coins >= cost
+	var price_col := UiTheme.COL_GOLD if affordable else Color("ff6b7a")
+	var price_bg := Color(0.18, 0.12, 0.04, 1.0) if affordable else Color(0.22, 0.05, 0.08, 1.0)
+
+	match String(offer.get("type", "")):
+		"glove":
+			var g_def := GameCatalog.get_glove(str(offer.get("id", "")))
+			var equipped := run_state.glove_id == g_def.id
+			return {
+				"category": "SARUNG TANGAN",
+				"title": g_def.display_name,
+				"thumb": SHOP_GLOVE_TEX.get(g_def.id, null),
+				"thumb_tint": Color.WHITE,
+				"accent": UiTheme.COL_GREEN if equipped else UiTheme.COL_GOLD,
+				"badge": "DIPAKAI" if equipped else "$ %d" % cost,
+				"badge_col": UiTheme.COL_GREEN if equipped else price_col,
+				"badge_bg": Color(0.08, 0.24, 0.14, 1.0) if equipped else price_bg,
+				"stats": _glove_stats_rows(g_def),
+			}
+		"ring":
+			var r_def := GameCatalog.get_ring(str(offer.get("id", "")))
+			var col: Color = RING_COLORS.get(r_def.id, UiTheme.COL_GOLD)
+			return {
+				"category": "CINCIN",
+				"title": r_def.display_name,
+				"thumb": TEX_SHOP_RING,
+				"thumb_tint": col,
+				"accent": col,
+				"badge": "$ %d" % cost,
+				"badge_col": price_col,
+				"badge_bg": price_bg,
+				"stats": _ring_stats_rows(r_def),
+			}
+		"bandage":
+			var full := run_state.current_life_hp >= GameTypes.LIFE_MAX_HP
+			return {
+				"category": "PIL PEMULIH",
+				"title": offer["title"],
+				"thumb": TEX_SHOP_PILL,
+				"thumb_tint": PILL_COLORS[0],
+				"accent": UiTheme.COL_GREEN,
+				"badge": "PENUH" if full else "$ %d" % cost,
+				"badge_col": UiTheme.COL_TEXT_MUTED if full else price_col,
+				"badge_bg": Color(0.14, 0.14, 0.18, 1.0) if full else price_bg,
+				"stats": [
+					{"icon": "hp", "text": "+30 HP untuk nyawa aktif."},
+				],
+			}
+		"upgrade":
+			var g_up: GameTypes.Gesture = offer["gesture"]
+			var g_icon := "rock" if g_up == GameTypes.Gesture.ROCK else ("scissors" if g_up == GameTypes.Gesture.SCISSORS else "paper")
+			var tint_c: Color = PILL_COLORS[clampi(shop_idx - 3, 0, PILL_COLORS.size() - 1)]
+			return {
+				"category": "PIL UPGRADE",
+				"title": offer["title"],
+				"thumb": TEX_SHOP_PILL,
+				"thumb_tint": tint_c,
+				"accent": Color("ff5c77"),
+				"badge": "$ %d" % cost,
+				"badge_col": price_col,
+				"badge_bg": price_bg,
+				"stats": [
+					{"icon": g_icon, "text": "Target: Gestur %s" % GameTypes.gesture_name(g_up)},
+					{"icon": "atk_up", "text": "+10 Base ATK permanen"},
+				],
+			}
+		"extra_life":
+			return {
+				"category": "PIL NYAWA",
+				"title": offer["title"],
+				"thumb": TEX_SHOP_PILL,
+				"thumb_tint": PILL_COLORS[3],
+				"accent": UiTheme.COL_CRIMSON,
+				"badge": "$ %d" % cost,
+				"badge_col": price_col,
+				"badge_bg": price_bg,
+				"stats": [
+					{"icon": "heart", "text": "+1 Nyawa ekstra (maks. 3)."},
+					{"icon": "hp", "text": "Mulai dengan 60 HP baru saat bangkit."},
+				],
+			}
+	return {}
+
+
+func _glove_stats_rows(g_def: GameCatalog.GloveDef) -> Array:
+	var gen_icon := "atk_up"
+	var rock_icon := "rock"
+	match g_def.id:
+		"bare_hands":
+			gen_icon = "coin"
+		"iron":
+			gen_icon = "atk"
+			rock_icon = "def"
+		"medic":
+			gen_icon = "magic"
+			rock_icon = "hp"
+		"magician":
+			gen_icon = "magic"
+	return [
+		{"icon": gen_icon, "text": g_def.general_desc},
+		{"icon": rock_icon, "text": "Batu: %s" % g_def.rock_desc},
+	]
+
+
+func _ring_stats_rows(r_def: GameCatalog.RingDef) -> Array:
+	var icon_key := "magic"
+	match r_def.category:
+		GameTypes.RingCategory.FLAT, GameTypes.RingCategory.SCALING:
+			icon_key = "atk"
+		GameTypes.RingCategory.ECONOMY:
+			icon_key = "coin"
+		GameTypes.RingCategory.ADD_MULT, GameTypes.RingCategory.MUL_MULT:
+			icon_key = "mult"
+		GameTypes.RingCategory.TRIGGER, GameTypes.RingCategory.TACTICAL:
+			icon_key = "ring" if r_def.id == "mirror" else "magic"
+	var rows := [{"icon": icon_key, "text": r_def.desc}]
+	if r_def.id == "tense":
+		rows.append({"icon": "hp", "text": "Aktif otomatis pada HP kritis."})
+	elif r_def.id == "glass":
+		rows.append({"icon": "def", "text": "Risiko pecah bila kalah saat terbuka."})
+	elif r_def.id == "needle":
+		rows.append({"icon": "ring", "text": "Optimal di Telunjuk / Tengah."})
+	return rows
 
 
 func _wire_pause_focus_navigation() -> void:

@@ -4,7 +4,9 @@ extends Control
 ## Interactive shelf slot inside the Shop Cabinet for Gloves, Rings, and Upgrade Pills.
 
 signal slot_clicked(shop_index: int)
+signal slot_hover_changed(shop_index: int, hovered: bool)
 
+const ShopTooltipUtil := preload("res://scripts/ui/shop_tooltip.gd")
 const TEX_PRICE_TAG := preload("res://assets/shop/shop_price_tag.png")
 const FONT_TITLE := preload("res://assets/fonts/DelaGothicOne-Regular.ttf")
 
@@ -99,6 +101,8 @@ func _build_visuals() -> void:
 
 	mouse_entered.connect(_on_mouse_entered)
 	mouse_exited.connect(_on_mouse_exited)
+	focus_entered.connect(func() -> void: slot_hover_changed.emit(shop_index, true))
+	focus_exited.connect(func() -> void: slot_hover_changed.emit(shop_index, false))
 
 
 func _make_tex_rect() -> TextureRect:
@@ -139,7 +143,7 @@ func refresh(p_offer: Dictionary, coins: int, equipped_glove_id: String, icon_te
 
 	visible = true
 	_sync_focus_mode()
-	tooltip_text = tip
+	tooltip_text = ""
 	var cost: int = int(offer.get("cost", 0))
 	var can_buy: bool = bool(offer.get("can_buy", true))
 	var affordable: bool = (coins >= cost) and can_buy and not is_equipped_glove
@@ -214,13 +218,17 @@ func _is_interaction_blocked() -> bool:
 
 
 func _on_mouse_entered() -> void:
-	if _is_interaction_blocked() or DisplayServer.get_name() == "headless":
+	if _is_interaction_blocked():
+		return
+	slot_hover_changed.emit(shop_index, true)
+	if DisplayServer.get_name() == "headless":
 		return
 	var tw := create_tween()
 	tw.tween_property(self, "scale", Vector2(1.07, 1.07), 0.09).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
 func _on_mouse_exited() -> void:
+	slot_hover_changed.emit(shop_index, false)
 	scale = Vector2.ONE
 
 
@@ -248,15 +256,12 @@ func _get_drag_data(_at_position: Vector2) -> Variant:
 		_pressing = false
 		return null
 	_pressing = false
-	var preview := TextureRect.new()
-	preview.texture = _item_tex.texture
-	preview.modulate = _item_tex.modulate
-	preview.custom_minimum_size = Vector2(44, 44)
-	preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	set_drag_preview(preview)
+	slot_hover_changed.emit(shop_index, false)
+	var ring_id := str(offer.get("id", ""))
+	set_drag_preview(ShopTooltipUtil.make_ring_drag_preview(ring_id, "$%d" % int(offer.get("cost", 0))))
 	return {
 		"kind": "shop_item",
 		"shop_index": shop_index,
 		"item_type": offer["type"],
+		"ring_id": ring_id,
 	}

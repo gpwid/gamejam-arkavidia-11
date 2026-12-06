@@ -1,4 +1,4 @@
-[gd_scene load_steps=30 format=3]
+[gd_scene load_steps=35 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/shop_screen.gd" id="1_script"]
 [ext_resource type="Texture2D" path="res://assets/ui/backgrounds/bg_table.png" id="2_bg"]
@@ -22,25 +22,27 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/drop_zone.tscn" id="20_drop_zone"]
 [ext_resource type="PackedScene" path="res://scenes/ui/dialog_button.tscn" id="21_dialog_btn"]
 [ext_resource type="PackedScene" path="res://scenes/effects/crt_vhs_overlay.tscn" id="22_crt"]
+[ext_resource type="Script" path="res://scripts/ui/shop_tooltip.gd" id="23_tooltip"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/icon_heart_full.png" id="24_heart"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/icon_rock.png" id="25_rock"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/icon_scissors.png" id="26_scissors"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/icon_paper.png" id="27_paper"]
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_shop_status"]
-content_margin_left = 14.0
-content_margin_top = 4.0
-content_margin_right = 14.0
-content_margin_bottom = 4.0
-bg_color = Color(0.11, 0.03, 0.09, 0.92)
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_player_dock"]
+bg_color = Color(0.56, 0.06, 0.86, 0.96)
 border_width_left = 2
 border_width_top = 2
 border_width_right = 2
 border_width_bottom = 2
 border_color = Color(0, 0, 0, 1)
-corner_radius_top_left = 4
-corner_radius_top_right = 4
-corner_radius_bottom_right = 4
-corner_radius_bottom_left = 4
-shadow_color = Color(0, 0, 0, 0.85)
+corner_radius_top_left = 1
+corner_radius_top_right = 1
+corner_radius_bottom_right = 1
+corner_radius_bottom_left = 1
+skew = Vector2(0.1, 0)
+shadow_color = Color(0, 0, 0, 0.92)
 shadow_size = 0
-shadow_offset = Vector2(3, 3)
+shadow_offset = Vector2(4, 4)
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_portrait_frame"]
 bg_color = Color(1, 1, 1, 1)
@@ -116,54 +118,33 @@ color = Color(0.06, 0.01, 0.05, 0.34)
 
 [node name="ShopCabinet" type="TextureRect" parent="."]
 texture_filter = 4
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
+layout_mode = 0
+offset_top = -36.0
+offset_right = 1280.0
+offset_bottom = 684.0
 mouse_filter = 2
 texture = ExtResource("5_shop_cab")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="ShopStatusBar" type="PanelContainer" parent="."]
-layout_mode = 0
-offset_left = 86.0
-offset_top = 18.0
-offset_right = 746.0
-offset_bottom = 56.0
-mouse_filter = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_shop_status")
-
-[node name="ShopStatusLabel" type="Label" parent="ShopStatusBar"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_fonts/font = ExtResource("18_font_body")
-theme_override_font_sizes/font_size = 13
-text = "HP 60/60  |  Nyawa 3/3  |  B:15 G:15 K:15  |  Tangan Kosong"
-horizontal_alignment = 1
-vertical_alignment = 1
-
 [node name="SellZone" parent="." instance=ExtResource("20_drop_zone")]
 unique_name_in_owner = true
 layout_mode = 0
 offset_left = 536.0
-offset_top = 160.0
+offset_top = 124.0
 offset_right = 884.0
-offset_bottom = 320.0
+offset_bottom = 284.0
 accepted_kind = "equipped_ring"
-zone_title = "SERET CINCIN KE SINI
-Jual = 50% Koin"
+zone_title = "Jual (+50% Koin)"
+diegetic_sell_style = true
 
 [node name="ShopTrayRings" type="TextureRect" parent="."]
 texture_filter = 4
 layout_mode = 0
 offset_left = 588.0
-offset_top = 360.0
+offset_top = 324.0
 offset_right = 835.0
-offset_bottom = 433.0
+offset_bottom = 397.0
 mouse_filter = 2
 texture = ExtResource("6_rings_tray")
 
@@ -171,9 +152,9 @@ texture = ExtResource("6_rings_tray")
 texture_filter = 4
 layout_mode = 0
 offset_left = 588.0
-offset_top = 502.0
+offset_top = 466.0
 offset_right = 834.0
-offset_bottom = 591.0
+offset_bottom = 555.0
 mouse_filter = 2
 texture = ExtResource("7_pills_tray")
 
@@ -190,10 +171,10 @@ mouse_filter = 2
 [node name="NextLayerBtn" parent="." instance=ExtResource("21_dialog_btn")]
 unique_name_in_owner = true
 layout_mode = 0
-offset_left = 674.0
-offset_top = 656.0
-offset_right = 941.0
-offset_bottom = 698.0
+offset_left = 676.0
+offset_top = 636.0
+offset_right = 943.0
+offset_bottom = 682.0
 label_text = "Lanjut Laga >>"
 
 [node name="BtnPause" type="TextureButton" parent="."]
@@ -210,42 +191,244 @@ texture_hover = ExtResource("4_pause_h")
 ignore_texture_size = true
 stretch_mode = 3
 
+[node name="PlayerStatsDock" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+z_index = 20
+layout_mode = 0
+offset_left = 26.0
+offset_top = 622.0
+offset_right = 250.0
+offset_bottom = 696.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_player_dock")
+
+[node name="Inner" type="Control" parent="PlayerStatsDock"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="HpStatIcon" type="TextureRect" parent="PlayerStatsDock/Inner"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 8.0
+offset_top = 8.0
+offset_right = 26.0
+offset_bottom = 26.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="HpTrack" type="ColorRect" parent="PlayerStatsDock/Inner"]
+layout_mode = 0
+offset_left = 30.0
+offset_top = 8.0
+offset_right = 130.0
+offset_bottom = 26.0
+mouse_filter = 2
+color = Color(0.04, 0.02, 0.06, 1)
+
+[node name="HpBarFill" type="ColorRect" parent="PlayerStatsDock/Inner/HpTrack"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 2.0
+offset_top = 2.0
+offset_right = 98.0
+offset_bottom = 16.0
+mouse_filter = 2
+color = Color(0.9, 0.16, 0.25, 1)
+
+[node name="HpLabel" type="Label" parent="PlayerStatsDock/Inner/HpTrack"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 3
+theme_override_fonts/font = ExtResource("18_font_body")
+theme_override_font_sizes/font_size = 11
+text = "60/60"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="HeartsRow" type="HBoxContainer" parent="PlayerStatsDock/Inner"]
+layout_mode = 0
+offset_left = 138.0
+offset_top = 8.0
+offset_right = 216.0
+offset_bottom = 26.0
+mouse_filter = 2
+theme_override_constants/separation = 3
+alignment = 2
+
+[node name="Heart0" type="TextureRect" parent="PlayerStatsDock/Inner/HeartsRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(18, 18)
+layout_mode = 2
+mouse_filter = 2
+texture = ExtResource("24_heart")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Heart1" type="TextureRect" parent="PlayerStatsDock/Inner/HeartsRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(18, 18)
+layout_mode = 2
+mouse_filter = 2
+texture = ExtResource("24_heart")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Heart2" type="TextureRect" parent="PlayerStatsDock/Inner/HeartsRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(18, 18)
+layout_mode = 2
+mouse_filter = 2
+texture = ExtResource("24_heart")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="AtkSwordIcon" type="TextureRect" parent="PlayerStatsDock/Inner"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 8.0
+offset_top = 40.0
+offset_right = 26.0
+offset_bottom = 58.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="RockStatIcon" type="TextureRect" parent="PlayerStatsDock/Inner"]
+layout_mode = 0
+offset_left = 30.0
+offset_top = 40.0
+offset_right = 46.0
+offset_bottom = 56.0
+mouse_filter = 2
+texture = ExtResource("25_rock")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="AtkRockLabel" type="Label" parent="PlayerStatsDock/Inner"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 47.0
+offset_top = 38.0
+offset_right = 76.0
+offset_bottom = 60.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 3
+theme_override_fonts/font = ExtResource("18_font_body")
+theme_override_font_sizes/font_size = 12
+text = "15"
+vertical_alignment = 1
+
+[node name="ScissorsStatIcon" type="TextureRect" parent="PlayerStatsDock/Inner"]
+layout_mode = 0
+offset_left = 78.0
+offset_top = 40.0
+offset_right = 94.0
+offset_bottom = 56.0
+mouse_filter = 2
+texture = ExtResource("26_scissors")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="AtkScissorsLabel" type="Label" parent="PlayerStatsDock/Inner"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 95.0
+offset_top = 38.0
+offset_right = 124.0
+offset_bottom = 60.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 3
+theme_override_fonts/font = ExtResource("18_font_body")
+theme_override_font_sizes/font_size = 12
+text = "15"
+vertical_alignment = 1
+
+[node name="PaperStatIcon" type="TextureRect" parent="PlayerStatsDock/Inner"]
+layout_mode = 0
+offset_left = 126.0
+offset_top = 40.0
+offset_right = 142.0
+offset_bottom = 56.0
+mouse_filter = 2
+texture = ExtResource("27_paper")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="AtkPaperLabel" type="Label" parent="PlayerStatsDock/Inner"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 143.0
+offset_top = 38.0
+offset_right = 172.0
+offset_bottom = 60.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 3
+theme_override_fonts/font = ExtResource("18_font_body")
+theme_override_font_sizes/font_size = 12
+text = "15"
+vertical_alignment = 1
+
+[node name="GloveBadgeBtn" type="TextureButton" parent="PlayerStatsDock/Inner"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 180.0
+offset_top = 34.0
+offset_right = 214.0
+offset_bottom = 66.0
+mouse_default_cursor_shape = 2
+ignore_texture_size = true
+stretch_mode = 5
+
 [node name="RingsRow" type="HBoxContainer" parent="."]
 unique_name_in_owner = true
 z_index = 20
 layout_mode = 0
-offset_left = 40.0
-offset_top = 646.0
-offset_right = 662.0
-offset_bottom = 712.0
-theme_override_constants/separation = 8
+offset_left = 256.0
+offset_top = 624.0
+offset_right = 668.0
+offset_bottom = 694.0
+theme_override_constants/separation = 5
 
 [node name="RingSlot0" parent="RingsRow" instance=ExtResource("19_ring_slot")]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(118, 66)
+custom_minimum_size = Vector2(79, 68)
 layout_mode = 2
 
 [node name="RingSlot1" parent="RingsRow" instance=ExtResource("19_ring_slot")]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(118, 66)
+custom_minimum_size = Vector2(79, 68)
 layout_mode = 2
 slot_index = 1
 
 [node name="RingSlot2" parent="RingsRow" instance=ExtResource("19_ring_slot")]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(118, 66)
+custom_minimum_size = Vector2(79, 68)
 layout_mode = 2
 slot_index = 2
 
 [node name="RingSlot3" parent="RingsRow" instance=ExtResource("19_ring_slot")]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(118, 66)
+custom_minimum_size = Vector2(79, 68)
 layout_mode = 2
 slot_index = 3
 
 [node name="RingSlot4" parent="RingsRow" instance=ExtResource("19_ring_slot")]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(118, 66)
+custom_minimum_size = Vector2(79, 68)
 layout_mode = 2
 slot_index = 4
 
@@ -253,9 +436,9 @@ slot_index = 4
 z_index = 10
 layout_mode = 0
 offset_left = 761.0
-offset_top = 31.0
+offset_top = 15.0
 offset_right = 985.0
-offset_bottom = 106.0
+offset_bottom = 90.0
 mouse_filter = 2
 
 [node name="BubbleBg" type="TextureRect" parent="SpeechBubble"]
@@ -510,5 +693,12 @@ label_text = "Restart Run"
 unique_name_in_owner = true
 layout_mode = 2
 label_text = "Main Menu"
+
+[node name="ShopTooltip" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+z_index = 45
+layout_mode = 0
+script = ExtResource("23_tooltip")
 
 [node name="CrtVhsOverlay" parent="." instance=ExtResource("22_crt")]
