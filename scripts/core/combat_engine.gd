@@ -61,9 +61,14 @@ func _init(
 		rng = RandomNumberGenerator.new()
 		rng.randomize()
 
-	enemy_max_hp = GameCatalog.enemy_max_hp(layer, encounter_type)
+	if run_state != null and run_state.endless_mode:
+		var b := run_state.current_endless_battle()
+		enemy_max_hp = GameCatalog.endless_enemy_max_hp(b, encounter_type)
+		enemy_attack = GameCatalog.endless_enemy_base_attack(b)
+	else:
+		enemy_max_hp = GameCatalog.enemy_max_hp(layer, encounter_type)
+		enemy_attack = GameCatalog.enemy_base_attack(layer)
 	enemy_hp = enemy_max_hp
-	enemy_attack = GameCatalog.enemy_base_attack(layer)
 
 	if has_curse("inverted"):
 		triangle_mode = GameTypes.TriangleMode.INVERTED

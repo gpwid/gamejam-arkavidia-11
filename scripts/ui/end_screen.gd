@@ -24,6 +24,7 @@ const COL_BG_GAMEOVER := Color("07050a")
 @onready var _menu_btn: DialogButton = %MenuBtn
 @onready var _magician_box: Control = %MagicianBox
 @onready var _magician_lbl: Label = %MagicianText
+@onready var _unlock_banner: PanelContainer = %UnlockBanner
 
 var run_state: RunState = RunState.new()
 var _mode: String = "victory"
@@ -68,12 +69,27 @@ func _render_screen() -> void:
 	_magician_box.visible = true
 
 	if is_win:
+		var first_unlock := RunState.consume_endless_just_unlocked()
+		run_state.endless_unlocked = RunState.is_endless_unlocked()
 		_title_lbl.text = "KAMU MENANG!"
 		_title_lbl.add_theme_color_override("font_color", Color.WHITE)
 		_retry_btn.label_text = "Main Lagi"
 		var win_msg := _pick_victory_quip(score, high_score)
 		CharacterVoiceUtil.start_bubble(_quip_state, _magician_lbl, win_msg, "smug", "magician")
+		if _unlock_banner != null:
+			_unlock_banner.visible = first_unlock
+			if first_unlock and DisplayServer.get_name() != "headless":
+				_unlock_banner.pivot_offset = _unlock_banner.size * 0.5
+				_unlock_banner.scale = Vector2(0.86, 0.86)
+				_unlock_banner.modulate.a = 0.0
+				var btw := create_tween().set_parallel(true)
+				btw.tween_property(_unlock_banner, "scale", Vector2.ONE, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+				btw.tween_property(_unlock_banner, "modulate:a", 1.0, 0.22).set_trans(Tween.TRANS_QUAD)
 	else:
+		if _unlock_banner != null:
+			_unlock_banner.visible = false
+		if run_state.endless_mode:
+			run_state.record_endless_best()
 		RunState.clear_save()
 		_title_lbl.text = "GAME OVER"
 		_title_lbl.add_theme_color_override("font_color", Color("ff4764"))
@@ -118,10 +134,17 @@ func _pick_gameover_quip() -> String:
 	var g_def := GameCatalog.get_glove(run_state.glove_id)
 	var glove_name := g_def.display_name if g_def != null else "Tangan Kosong"
 	var rings := _ring_count()
-	var pool: Array[String] = [
-		"Sayang sekali, Nona. %s ternyata masih terlalu alot buat %d ronde menangmu tadi." % [enemy_name, run_state.rounds_won],
-		"Sayang sekali, padahal Nona udah nyetak %d damage selama %d laga. Istirahat sebentar dulu." % [run_state.total_damage_dealt, run_state.battles_won],
-	]
+	var pool: Array[String] = []
+	if run_state.endless_mode:
+		pool = [
+			"Sayang sekali, Nona. %s memutus langkahmu di Endless Laga #%d." % [enemy_name, run_state.current_endless_battle()],
+			"Sayang sekali! Bertahan sampai Endless Laga #%d dengan %d total damage itu udah gila sih." % [run_state.current_endless_battle(), run_state.total_damage_dealt],
+		]
+	else:
+		pool = [
+			"Sayang sekali, Nona. %s ternyata masih terlalu alot buat %d ronde menangmu tadi." % [enemy_name, run_state.rounds_won],
+			"Sayang sekali, padahal Nona udah nyetak %d damage selama %d laga. Istirahat sebentar dulu." % [run_state.total_damage_dealt, run_state.battles_won],
+		]
 	if rings == 0:
 		pool.append("Sayang sekali. Nona nekat hadapin %s tanpa sebiji cincin pun di jari, ya jelas tumbang." % enemy_name)
 	else:
@@ -137,12 +160,13 @@ func _populate_stats(is_win: bool, score: int, high_score: int) -> void:
 	for ch in _stats_grid.get_children():
 		ch.queue_free()
 
+	var stage_label := "ENDLESS #%d" % run_state.current_endless_battle() if run_state.endless_mode else ("LAPISAN %d / 5" % mini(run_state.layer, 5))
 	var is_new_best := score >= high_score and score > 0
 	var items := [
 		{"icon": "mult", "title": "SKOR: %d" % score, "badge": Color("d4238c") if is_win else Color("8c14d8"), "highlight": false},
 		{"icon": "atk", "title": "REKOR BARU!" if is_new_best else "REKOR: %d" % high_score, "badge": Color("5e00a3") if is_new_best else Color("d62845"), "highlight": is_new_best},
 		{"icon": "coin", "title": "UANG: $ %d" % run_state.coins, "badge": Color("f0a500"), "highlight": false},
-		{"icon": "glove", "title": "LAPISAN %d / 5" % mini(run_state.layer, 5), "badge": Color("1f75d8"), "highlight": false},
+		{"icon": "glove", "title": stage_label, "badge": Color("1f75d8"), "highlight": false},
 	]
 	for item in items:
 		_stats_grid.add_child(_make_comic_stat_card(item))
@@ -229,6 +253,7 @@ func _on_retry_pressed() -> void:
 	_leaving = true
 	RunState.active_run = null
 	RunState.pending_load_from_save = false
+	RunState.pending_endless_start = run_state.endless_mode and _mode != "victory"
 	RunState.clear_save()
 	_goto_scene(MAIN_SCENE_PATH)
 
@@ -239,6 +264,7 @@ func _on_menu_pressed() -> void:
 	_leaving = true
 	RunState.active_run = null
 	RunState.pending_load_from_save = false
+	RunState.pending_endless_start = false
 	RunState.clear_save()
 	_goto_scene(START_MENU_SCENE_PATH)
 

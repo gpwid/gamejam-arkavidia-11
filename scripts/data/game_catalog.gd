@@ -313,6 +313,33 @@ static func enemy_base_attack(layer: int) -> int:
 	return 30 + 5 * int((layer - 4) / 2)
 
 
+## Controlled Endless-only HP scaling: fair early battles, smooth multi-cycle escalation, bounded growth in deep endless.
+static func endless_enemy_max_hp(battle_num: int, encounter: GameTypes.EncounterType) -> int:
+	var b := maxi(battle_num, 1)
+	var raw_base: float
+	if b <= 15:
+		raw_base = 60.0 * pow(1.205, float(b - 1))
+	else:
+		var pivot := 60.0 * pow(1.205, 14.0)
+		raw_base = pivot * pow(1.11, float(b - 15))
+	var mult := 1.0
+	match encounter:
+		GameTypes.EncounterType.ELITE:
+			mult = 1.5
+		GameTypes.EncounterType.BOSS:
+			mult = 2.2
+	return mini(int(round(raw_base * mult)), 999999999)
+
+
+## Controlled Endless-only ATK scaling: fair opener (25), then gradual steps (+5 every 6 battles) capped cleanly at 75.
+static func endless_enemy_base_attack(battle_num: int) -> int:
+	var b := maxi(battle_num, 1)
+	if b <= 6:
+		return 25
+	var tier := int((b - 1) / 6)
+	return mini(25 + 5 * tier, 75)
+
+
 ## Resolves the player hand texture path for a glove ID and gesture, falling back to bare_hands.
 static func get_player_hand_texture_path(glove_id: String, gesture: GameTypes.Gesture) -> String:
 	var glove_map: Dictionary = PLAYER_HAND_TEXTURE_PATHS.get(glove_id, PLAYER_HAND_TEXTURE_PATHS[DEFAULT_GLOVE_ID])

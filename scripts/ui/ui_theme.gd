@@ -70,6 +70,7 @@ static func is_focus_visual_active(target: Control) -> bool:
 		target != null
 		and is_instance_valid(target)
 		and target.is_visible_in_tree()
+		and not (target is BaseButton and target.disabled)
 		and target.has_focus()
 		and is_keyboard_focus_visible(target)
 	)

@@ -27,6 +27,25 @@ skew = Vector2(0.12, 0)
 shadow_color = Color(0, 0, 0, 0.7)
 shadow_offset = Vector2(4, 4)
 
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_unlock_banner"]
+content_margin_left = 20.0
+content_margin_top = 6.0
+content_margin_right = 20.0
+content_margin_bottom = 6.0
+bg_color = Color(0.368627, 0, 0.639216, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(1, 0.823529, 0.290196, 1)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
+skew = Vector2(0.11, 0)
+shadow_color = Color(0, 0, 0, 0.92)
+shadow_offset = Vector2(5, 5)
+
 [node name="EndScreen" type="Control"]
 layout_mode = 3
 anchors_preset = 15
@@ -216,3 +235,34 @@ vertical_alignment = 1
 autowrap_mode = 3
 
 [node name="CrtVhsOverlay" parent="." instance=ExtResource("7_crt")]
+
+[node name="UnlockBanner" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+z_index = 4
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -280.0
+offset_top = -246.0
+offset_right = 280.0
+offset_bottom = -198.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_unlock_banner")
+
+[node name="UnlockLabel" type="Label" parent="UnlockBanner"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.91, 0.45, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 5
+theme_override_fonts/font = ExtResource("4_font_title")
+theme_override_font_sizes/font_size = 18
+text = "MODE ENDLESS TERBUKA! Cek Menu Utama."
+horizontal_alignment = 1
+vertical_alignment = 1

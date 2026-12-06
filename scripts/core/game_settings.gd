@@ -54,6 +54,7 @@ var _debug_skip_btn: Button = null
 var _debug_shop_btn: Button = null
 var _debug_victory_btn: Button = null
 var _debug_gameover_btn: Button = null
+var _debug_endless_btn: Button = null
 var _last_transition_color: Color = Color.BLACK
 var keyboard_focus_visible: bool = false
 
@@ -359,6 +360,13 @@ func _init_debug_overlay() -> void:
 	_debug_gameover_btn.pressed.connect(debug_preview_game_over)
 	vbox.add_child(_debug_gameover_btn)
 
+	_debug_endless_btn = Button.new()
+	_debug_endless_btn.text = "Start Endless"
+	_debug_endless_btn.focus_mode = Control.FOCUS_NONE
+	_debug_endless_btn.add_theme_font_size_override("font_size", 12)
+	_debug_endless_btn.pressed.connect(debug_start_endless)
+	vbox.add_child(_debug_endless_btn)
+
 
 func _hide_debug_panel() -> void:
 	if _debug_layer != null:
@@ -434,7 +442,7 @@ func _snapshot_debug_run_state(as_victory: bool) -> RunState:
 		rs.equip_ring(0, "gold")
 		rs.equip_ring(1, "nail")
 	if as_victory:
-		rs.endless_unlocked = true
+		rs.endless_unlocked = RunState.is_endless_unlocked()
 		rs.lives = maxi(rs.lives, 2)
 		rs.current_life_hp = maxi(rs.current_life_hp, 45)
 	else:
@@ -456,6 +464,26 @@ func debug_preview_victory() -> void:
 	RunState.end_enemy_name = ""
 	_hide_debug_panel()
 	transition_to_scene("res://scenes/intro_cutscene.tscn")
+
+
+func debug_start_endless() -> void:
+	if not OS.is_debug_build() or _transitioning:
+		return
+	var tree := get_tree()
+	if tree == null or tree.current_scene == null:
+		return
+	var cur := tree.current_scene
+	if cur.has_method("_stop_menu_bgm"):
+		cur._stop_menu_bgm()
+	var rs := RunState.new()
+	rs.reset_endless_run()
+	RunState.active_run = rs
+	RunState.pending_load_from_save = false
+	RunState.pending_endless_start = false
+	RunState.tutorial_prompt_pending = false
+	RunState.clear_save()
+	_hide_debug_panel()
+	transition_to_scene("res://scenes/main.tscn")
 
 
 func debug_preview_game_over() -> void:

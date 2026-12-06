@@ -6,6 +6,8 @@ extends RefCounted
 const SAVE_PATH := "user://save_run.json"
 const HIGH_SCORE_PATH := "user://high_score.json"
 static var pending_load_from_save: bool = false
+static var pending_endless_start: bool = false
+static var endless_just_unlocked: bool = false
 static var active_run: RunState = null
 static var cutscene_mode: String = "intro"
 static var end_screen_mode: String = "victory"
@@ -16,6 +18,7 @@ var layer: int = 1
 var encounter_index: int = 0 # 0: Normal, 1: Elite, 2: Boss
 var endless_mode: bool = false
 var endless_unlocked: bool = false
+var endless_battle: int = 0
 var tutorial_active: bool = false
 var tutorial_shop_done: bool = false
 
@@ -39,6 +42,8 @@ func reset_run() -> void:
 	layer = 1
 	encounter_index = 0
 	endless_mode = false
+	endless_unlocked = is_endless_unlocked()
+	endless_battle = 0
 	tutorial_active = false
 	tutorial_shop_done = false
 	lives = GameTypes.MAX_LIVES
@@ -56,6 +61,21 @@ func reset_run() -> void:
 	}
 
 
+func reset_endless_run() -> void:
+	reset_run()
+	endless_mode = true
+	endless_unlocked = is_endless_unlocked()
+	endless_battle = 1
+	tutorial_active = false
+	tutorial_shop_done = true
+
+
+func current_endless_battle() -> int:
+	if not endless_mode:
+		return 0
+	return maxi(endless_battle, 1)
+
+
 func current_encounter_type() -> GameTypes.EncounterType:
 	match encounter_index:
 		0:
@@ -70,6 +90,8 @@ func current_encounter_type() -> GameTypes.EncounterType:
 func advance_after_win() -> bool:
 	if encounter_index < 2:
 		encounter_index += 1
+		if endless_mode:
+			endless_battle = maxi(endless_battle, 1) + 1
 		return false
 	return true
 
@@ -77,6 +99,8 @@ func advance_after_win() -> bool:
 func advance_after_shop() -> void:
 	layer += 1
 	encounter_index = 0
+	if endless_mode:
+		endless_battle = maxi(endless_battle, 1) + 1
 
 
 ## Applies damage respecting Health Gate (excess damage on a broken life is discarded).
@@ -193,19 +217,65 @@ func compute_score() -> int:
 	return coins * 20 + layer * 120 + battles_won * 80 + total_damage_dealt + lives * 100
 
 
-static func get_high_score() -> int:
+static func _read_meta() -> Dictionary:
 	if not FileAccess.file_exists(HIGH_SCORE_PATH):
-		return 0
+		return {}
 	var parsed = JSON.parse_string(FileAccess.get_file_as_string(HIGH_SCORE_PATH))
-	return int(parsed.get("high_score", 0)) if typeof(parsed) == TYPE_DICTIONARY else 0
+	return parsed if typeof(parsed) == TYPE_DICTIONARY else {}
+
+
+static func _write_meta(meta: Dictionary) -> void:
+	var f := FileAccess.open(HIGH_SCORE_PATH, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(meta))
+
+
+static func get_high_score() -> int:
+	return int(_read_meta().get("high_score", 0))
+
+
+static func is_endless_unlocked() -> bool:
+	return bool(_read_meta().get("endless_unlocked", false))
+
+
+## Persists Endless Mode unlock on first Normal Mode campaign completion. Returns true on initial false->true transition.
+static func unlock_endless() -> bool:
+	var meta := _read_meta()
+	if bool(meta.get("endless_unlocked", false)):
+		return false
+	meta["endless_unlocked"] = true
+	_write_meta(meta)
+	endless_just_unlocked = true
+	return true
+
+
+static func consume_endless_just_unlocked() -> bool:
+	var flag := endless_just_unlocked
+	endless_just_unlocked = false
+	return flag
+
+
+static func get_endless_best_battle() -> int:
+	return int(_read_meta().get("endless_best_battle", 0))
+
+
+func record_endless_best() -> int:
+	var meta := _read_meta()
+	var reached := maxi(battles_won, current_endless_battle()) if endless_mode else 0
+	var best := maxi(reached, int(meta.get("endless_best_battle", 0)))
+	if endless_mode:
+		meta["endless_best_battle"] = best
+		meta["endless_high_score"] = maxi(compute_score(), int(meta.get("endless_high_score", 0)))
+		_write_meta(meta)
+	return best
 
 
 func record_high_score() -> int:
 	var cur := compute_score()
-	var best := maxi(cur, get_high_score())
-	var f := FileAccess.open(HIGH_SCORE_PATH, FileAccess.WRITE)
-	if f != null:
-		f.store_string(JSON.stringify({"high_score": best}))
+	var meta := _read_meta()
+	var best := maxi(cur, int(meta.get("high_score", 0)))
+	meta["high_score"] = best
+	_write_meta(meta)
 	return best
 
 
@@ -214,7 +284,8 @@ func save_to_disk(in_shop: bool = false) -> void:
 		"layer": layer,
 		"encounter_index": encounter_index,
 		"endless_mode": endless_mode,
-		"endless_unlocked": endless_unlocked,
+		"endless_unlocked": is_endless_unlocked(),
+		"endless_battle": endless_battle,
 		"tutorial_active": tutorial_active,
 		"tutorial_shop_done": tutorial_shop_done,
 		"lives": lives,
@@ -248,7 +319,8 @@ func load_from_disk() -> Dictionary:
 	layer = int(parsed.get("layer", 1))
 	encounter_index = int(parsed.get("encounter_index", 0))
 	endless_mode = bool(parsed.get("endless_mode", false))
-	endless_unlocked = bool(parsed.get("endless_unlocked", false))
+	endless_unlocked = is_endless_unlocked()
+	endless_battle = int(parsed.get("endless_battle", (maxi(int(parsed.get("battles_won", 0)) + 1, 1) if endless_mode else 0)))
 	tutorial_active = bool(parsed.get("tutorial_active", false))
 	tutorial_shop_done = bool(parsed.get("tutorial_shop_done", false))
 	lives = int(parsed.get("lives", GameTypes.MAX_LIVES))

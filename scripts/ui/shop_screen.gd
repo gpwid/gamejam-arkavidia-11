@@ -546,6 +546,7 @@ func _on_restart_pressed() -> void:
 	_begin_scene_exit()
 	RunState.active_run = null
 	RunState.pending_load_from_save = false
+	RunState.pending_endless_start = run_state.endless_mode
 	RunState.clear_save()
 	_goto_scene(MAIN_SCENE_PATH)
 
@@ -555,6 +556,7 @@ func _on_menu_pressed() -> void:
 		return
 	_begin_scene_exit()
 	RunState.active_run = null
+	RunState.pending_endless_start = false
 	run_state.save_to_disk(true)
 	_goto_scene(START_MENU_SCENE_PATH)
 
@@ -744,6 +746,8 @@ func _notification(what: int) -> void:
 func _refresh_all() -> void:
 	_last_displayed_coins = UiTheme.update_coin_display(_coins_lbl, run_state.coins, _last_displayed_coins)
 	_bell_btn.modulate = Color.WHITE if run_state.coins >= 3 else Color(0.68, 0.65, 0.70)
+	if _next_layer_btn != null:
+		_next_layer_btn.label_text = "Endless #%d >>" % (run_state.current_endless_battle() + 1) if run_state.endless_mode else "Lanjut Laga >>"
 
 	var hp_ratio := clampf(float(run_state.current_life_hp) / float(GameTypes.LIFE_MAX_HP), 0.0, 1.0)
 	_hp_bar_fill.size.x = 96.0 * hp_ratio
