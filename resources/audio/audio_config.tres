@@ -10,12 +10,12 @@
 [ext_resource type="Resource" uid="uid://dj0oimlx55fqw" path="res://resources/audio/gestures/scissors_audio.tres" id="7_scissors"]
 [ext_resource type="Resource" uid="uid://c1i2if301c54l" path="res://resources/audio/gestures/paper_audio.tres" id="8_paper"]
 [ext_resource type="Script" uid="uid://c0hfpneybt015" path="res://scripts/audio/character_audio_entry.gd" id="9_char_script"]
-[ext_resource type="Resource" path="res://resources/audio/characters/bruiser_audio.tres" id="10_bruiser"]
-[ext_resource type="Resource" path="res://resources/audio/characters/tailor_audio.tres" id="11_tailor"]
-[ext_resource type="Resource" path="res://resources/audio/characters/stamper_audio.tres" id="12_stamper"]
-[ext_resource type="Resource" path="res://resources/audio/characters/mimic_audio.tres" id="13_mimic"]
-[ext_resource type="Resource" path="res://resources/audio/characters/gambler_audio.tres" id="14_gambler"]
-[ext_resource type="Resource" path="res://resources/audio/characters/judge_audio.tres" id="15_judge"]
+[ext_resource type="Resource" uid="uid://c6kolpcu5rd6w" path="res://resources/audio/characters/bruiser_audio.tres" id="10_bruiser"]
+[ext_resource type="Resource" uid="uid://brlilischnc7y" path="res://resources/audio/characters/tailor_audio.tres" id="11_tailor"]
+[ext_resource type="Resource" uid="uid://bsd86ehmplbnn" path="res://resources/audio/characters/stamper_audio.tres" id="12_stamper"]
+[ext_resource type="Resource" uid="uid://rm4x8sio0x1d" path="res://resources/audio/characters/mimic_audio.tres" id="13_mimic"]
+[ext_resource type="Resource" uid="uid://gbtuoyjth5bv" path="res://resources/audio/characters/gambler_audio.tres" id="14_gambler"]
+[ext_resource type="Resource" uid="uid://ctb000pw5bx8c" path="res://resources/audio/characters/judge_audio.tres" id="15_judge"]
 
 [resource]
 script = ExtResource("1_config")

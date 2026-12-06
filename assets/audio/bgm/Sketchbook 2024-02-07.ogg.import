@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://c45xojtgjj7s6"
+path="res://.godot/imported/Sketchbook 2024-02-07.ogg-54c9536cc2ff460b618f396a5183f4da.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/audio/bgm/Sketchbook 2024-02-07.ogg"
+dest_files=["res://.godot/imported/Sketchbook 2024-02-07.ogg-54c9536cc2ff460b618f396a5183f4da.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

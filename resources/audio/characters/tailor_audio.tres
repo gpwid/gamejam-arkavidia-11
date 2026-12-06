@@ -1,7 +1,7 @@
 [gd_resource type="Resource" script_class="CharacterAudioEntry" format=3 uid="uid://brlilischnc7y"]
 
 [ext_resource type="Script" uid="uid://c0hfpneybt015" path="res://scripts/audio/character_audio_entry.gd" id="1_script"]
-[ext_resource type="AudioStream" uid="uid://dp6ajn66tig7v" path="res://assets/audio/bgm/Patreon Challenge 11.ogg" id="1_wey1m"]
+[ext_resource type="AudioStream" uid="uid://7coe6g6h5uw2" path="res://assets/audio/bgm/Sketchbook 2024-06-19.ogg" id="1_wey1m"]
 
 [resource]
 script = ExtResource("1_script")

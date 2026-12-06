@@ -74,7 +74,7 @@ pivot_offset = Vector2(405.5, 460.5)
 mouse_filter = 2
 texture = ExtResource("3_spiral")
 
-[node name="MenuSparks" type="CPUParticles2D" parent="."]
+[node name="MenuSparks" type="CPUParticles2D" parent="." unique_id=1423153779]
 position = Vector2(980, 410)
 amount = 18
 lifetime = 2.6
