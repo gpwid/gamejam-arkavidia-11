@@ -50,19 +50,17 @@ func _build_visuals() -> void:
 			_icon_root.position = Vector2.ZERO
 			_icon_root.size = Vector2(size.x, size.y - 30.0)
 			_icon_root.pivot_offset = _icon_root.size * 0.5
+			var glove_w := size.x * 0.72
 			_glove_left = _make_tex_rect()
-			_glove_left.position = Vector2(size.x * 0.10, 2.0)
-			_glove_left.size = Vector2(size.x * 0.58, _icon_root.size.y - 4.0)
+			_glove_left.flip_h = false
+			_glove_left.position = Vector2((size.x - glove_w) * 0.5, 2.0)
+			_glove_left.size = Vector2(glove_w, _icon_root.size.y - 4.0)
 			_glove_left.pivot_offset = _glove_left.size * 0.5
-			_glove_left.rotation = deg_to_rad(-11.0)
+			_glove_left.rotation = 0.0
 			_icon_root.add_child(_glove_left)
 
 			_glove_right = _make_tex_rect()
-			_glove_right.flip_h = true
-			_glove_right.position = Vector2(size.x * 0.32, 2.0)
-			_glove_right.size = Vector2(size.x * 0.58, _icon_root.size.y - 4.0)
-			_glove_right.pivot_offset = _glove_right.size * 0.5
-			_glove_right.rotation = deg_to_rad(11.0)
+			_glove_right.visible = false
 			_icon_root.add_child(_glove_right)
 
 			_tag_panel = PanelContainer.new()
@@ -151,12 +149,12 @@ func refresh(p_offer: Dictionary, coins: int, equipped_glove_id: String, icon_te
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if _can_interact else Control.CURSOR_ARROW
 
 	if _slot_kind == "glove":
-		_icon_root.scale = Vector2(1.42, 1.42) if str(offer.get("id", "")) == "boxing" else Vector2.ONE
+		_icon_root.scale = Vector2(1.36, 1.36) if str(offer.get("id", "")) == "boxing" else Vector2.ONE
+		_glove_left.flip_h = false
 		_glove_left.texture = icon_tex
-		_glove_right.texture = icon_tex
+		_glove_right.visible = false
 		var col := Color.WHITE if affordable or is_equipped_glove else Color(0.68, 0.65, 0.72, 0.92)
 		_glove_left.modulate = col
-		_glove_right.modulate = col
 		if is_equipped_glove:
 			_apply_glove_tag_style(Color("1c6e3c"), Color("ffd24a"))
 			_price_lbl.text = "DIPAKAI"

@@ -404,22 +404,11 @@ offset_right = 668.0
 offset_bottom = 694.0
 theme_override_constants/separation = 5
 
-[node name="RingSlot0" parent="RingsRow" instance=ExtResource("19_ring_slot")]
+[node name="RingSlot4" parent="RingsRow" instance=ExtResource("19_ring_slot")]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(79, 68)
 layout_mode = 2
-
-[node name="RingSlot1" parent="RingsRow" instance=ExtResource("19_ring_slot")]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(79, 68)
-layout_mode = 2
-slot_index = 1
-
-[node name="RingSlot2" parent="RingsRow" instance=ExtResource("19_ring_slot")]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(79, 68)
-layout_mode = 2
-slot_index = 2
+slot_index = 4
 
 [node name="RingSlot3" parent="RingsRow" instance=ExtResource("19_ring_slot")]
 unique_name_in_owner = true
@@ -427,11 +416,22 @@ custom_minimum_size = Vector2(79, 68)
 layout_mode = 2
 slot_index = 3
 
-[node name="RingSlot4" parent="RingsRow" instance=ExtResource("19_ring_slot")]
+[node name="RingSlot2" parent="RingsRow" instance=ExtResource("19_ring_slot")]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(79, 68)
 layout_mode = 2
-slot_index = 4
+slot_index = 2
+
+[node name="RingSlot1" parent="RingsRow" instance=ExtResource("19_ring_slot")]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(79, 68)
+layout_mode = 2
+slot_index = 1
+
+[node name="RingSlot0" parent="RingsRow" instance=ExtResource("19_ring_slot")]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(79, 68)
+layout_mode = 2
 
 [node name="SpeechBubble" type="Control" parent="."]
 z_index = 10

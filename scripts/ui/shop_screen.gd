@@ -827,6 +827,12 @@ func _on_ring_slot_hover_changed(slot_idx: int, hovered: bool) -> void:
 	var stats := _ring_stats_rows(def)
 	if ember > 0:
 		stats.insert(0, {"icon": "atk_up", "text": "+%d Bonus Bara Api terkumpul" % ember, "color": Color("ff9e5e")})
+	if def.id == "mirror":
+		var mirror_target := _resolve_mirror_preview_target(slot_idx)
+		if mirror_target.is_empty():
+			stats.append({"icon": "ring", "text": "Target saat ini: Kosong (tidak ada di sebelah kanan / arah Jempol).", "color": UiTheme.COL_TEXT_MUTED})
+		else:
+			stats.append({"icon": "magic", "text": "Saat ini meniru %s (%s)." % [mirror_target["ring_name"], GameTypes.finger_name(int(mirror_target["finger"]))], "color": Color("92f0b5")})
 	stats.append({"icon": "ring", "text": "Terpasang di jari %s" % GameTypes.finger_name(slot_idx), "color": UiTheme.COL_TEXT_MUTED})
 	_shop_tooltip.show_item({
 		"category": "CINCIN TERPASANG",
@@ -839,6 +845,23 @@ func _on_ring_slot_hover_changed(slot_idx: int, hovered: bool) -> void:
 		"badge_bg": Color(0.18, 0.12, 0.04, 1.0),
 		"stats": stats,
 	}, _ring_widgets[slot_idx].get_global_rect())
+
+
+func _resolve_mirror_preview_target(slot_idx: int) -> Dictionary:
+	var cur := slot_idx - 1
+	while cur >= 0:
+		var candidate = run_state.ring_slots[cur]
+		if candidate == null:
+			return {}
+		var cid := str(candidate.get("id", ""))
+		if cid != "mirror":
+			var cdef := GameCatalog.get_ring(cid)
+			return {
+				"finger": cur,
+				"ring_name": cdef.display_name if cdef != null else cid,
+			}
+		cur -= 1
+	return {}
 
 
 func _show_equipped_glove_tooltip() -> void:
@@ -1008,9 +1031,11 @@ func _collect_shop_focus_chain() -> Array[Control]:
 	for idx in [0, 1, 2, 3, 4, 5, 6]:
 		if idx < _shop_slots.size() and _can_control_focus(_shop_slots[idx]):
 			ordered.append(_shop_slots[idx])
-	for rw in _ring_widgets:
-		if _can_control_focus(rw):
-			ordered.append(rw)
+	if _rings_row != null:
+		for ch in _rings_row.get_children():
+			var rw := ch as RingSlotWidget
+			if rw != null and _can_control_focus(rw):
+				ordered.append(rw)
 	if _can_control_focus(_next_layer_btn):
 		ordered.append(_next_layer_btn)
 	if _can_control_focus(_bell_btn):
